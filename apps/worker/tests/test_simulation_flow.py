@@ -1,0 +1,439 @@
+"""행사에서 실행, 워커 처리, 재생 파일까지의 흐름. 로컬 PostgreSQL의 별도 시험 DB를 사용합니다."""
+
+import json
+from importlib.metadata import version
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from edt_api.main import create_app
+from edt_api.settings import Settings
+from edt_api.sim_models import SimulationRun
+from edt_domain.simulation_input import ENGINE_VERSION, EngineSettings
+from edt_sim.engine import EngineConfig
+from edt_worker.main import Worker
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+
+ROOT = Path(__file__).parents[3]
+ADMIN_URL = "postgresql+psycopg://edt:edt@127.0.0.1:5445/postgres"
+TEST_URL = "postgresql+psycopg://edt:edt@127.0.0.1:5445/digitaltwin_sim_test"
+SAMPLE = json.loads((ROOT / "fixtures" / "venues" / "sample_hall" / "venue.json").read_text(encoding="utf-8"))
+STANDARD = {
+    "space/sp_hall/edge/0": 20.0,
+    "space/sp_hall/edge/1": 15.0,
+    "space/sp_hall/ceiling": 5.0,
+    "space/sp_lobby/ceiling": 2.7,
+    "opening/op_street/width": 2.0,
+    "opening/op_main/width": 2.0,
+    "opening/op_exit_e/width": 2.0,
+    "span/1,6,1,9": 3.0,
+}
+BASIC = {k: v for k, v in STANDARD.items() if "edge" in k}
+# 입장 30분과 체류 시간이 짧게 끝나도록 작은 행사로 시험합니다.
+EVENT = {"name": "시험", "event_type": "festival", "event_date": "2026-12-20", "starts_at": "14:00", "ends_at": "15:00", "expected_participants": 12}
+
+
+@pytest.fixture(scope="module")
+def settings(tmp_path_factory):
+    admin = create_engine(ADMIN_URL, isolation_level="AUTOCOMMIT")
+    with admin.connect() as connection:
+        connection.execute(text("DROP DATABASE IF EXISTS digitaltwin_sim_test WITH (FORCE)"))
+        connection.execute(text("CREATE DATABASE digitaltwin_sim_test"))
+    admin.dispose()
+    config = Config(str(ROOT / "apps" / "api" / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", TEST_URL)
+    command.upgrade(config, "head")
+    return Settings(database_url=TEST_URL, storage_dir=tmp_path_factory.mktemp("storage"))
+
+
+@pytest.fixture(scope="module")
+def client(settings):
+    app = create_app(settings)
+    with TestClient(app) as test_client:
+        yield test_client
+    app.state.engine.dispose()
+
+
+@pytest.fixture(scope="module")
+def worker(settings):
+    instance = Worker(settings)
+    yield instance
+    instance.engine.dispose()
+
+
+def new_layout(client, measures=None, participants=12, geometry=None, event_type="festival"):
+    venue = client.post("/v1/venues", json={"name": "홀", "venue_type": "hall"}).json()
+    version_id = venue["versions"][0]["id"]
+    editor = {"confirmations": {"fixtures_reviewed": True}}
+    body = {"revision": 0, "geometry": geometry or SAMPLE, "editor": editor}
+    assert client.put(f"/v1/venue-versions/{version_id}/geometry", json=body).status_code == 200
+    body = {"measurements": [{"target_ref": k, "measured_m": v} for k, v in (measures or STANDARD).items()]}
+    assert client.put(f"/v1/venue-versions/{version_id}/measurements", json=body).status_code == 200
+    client.post(f"/v1/venue-versions/{version_id}/compile")
+    assert client.post(f"/v1/venue-versions/{version_id}/approve").status_code == 200
+    event = client.post("/v1/events", json={**EVENT, "event_type": event_type, "expected_participants": participants, "venue_version_id": version_id}).json()
+    return event, event["layouts"][0]["id"]
+
+
+def add(kind, object_id, center, size=(3, 2)):
+    return {
+        "op": "add_object",
+        "object": {
+            "id": object_id,
+            "type": kind,
+            "label": object_id,
+            "footprint": {"shape": "rect", "center": center, "size": size, "rotation_deg": 0},
+            "height_m": 2.0,
+        },
+    }
+
+
+def place(client, layout_id, commands):
+    response = client.post(f"/v1/layouts/{layout_id}/commands", json={"base_revision": 0, "commands": commands})
+    assert response.status_code == 200, response.text
+
+
+def test_engine_settings_match_the_installed_engine():
+    assert version("jupedsim") == ENGINE_VERSION
+    settings, config = EngineSettings(), EngineConfig()
+    assert (settings.model, settings.dt_s, settings.time_gap_s, settings.radius_m) == (config.model, config.dt_s, config.time_gap_s, config.radius_m)
+
+
+def test_demand_defaults_until_saved(client):
+    event, _ = new_layout(client)
+    loaded = client.get(f"/v1/events/{event['id']}/demand").json()
+    assert loaded["is_default"] is True
+    assert sum(b["count"] for b in loaded["doc"]["arrival"]["bins"]) == 12
+    assert client.put(f"/v1/events/{event['id']}/demand", json=loaded["doc"]).json()["is_default"] is False
+    assert client.get(f"/v1/events/{event['id']}/demand").json()["is_default"] is False
+
+
+def test_invalid_demand_is_rejected(client):
+    event, _ = new_layout(client)
+    doc = client.get(f"/v1/events/{event['id']}/demand").json()["doc"]
+    doc["total_participants"] = 999
+    assert client.put(f"/v1/events/{event['id']}/demand", json=doc).status_code == 422
+
+
+def test_basic_tier_cannot_run(client):
+    _, layout_id = new_layout(client, measures=BASIC)
+    place(client, layout_id, [add("booth", "a", [8, 4])])
+    response = client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1})
+    assert response.status_code == 422
+    assert "Standard" in response.json()["detail"]
+
+
+def test_layout_with_errors_cannot_run(client):
+    _, layout_id = new_layout(client)
+    place(client, layout_id, [add("booth", "a", [8, 4]), add("booth", "b", [9, 4])])
+    assert client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1}).status_code == 422
+
+
+def test_empty_layout_cannot_run(client):
+    _, layout_id = new_layout(client)
+    assert client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1}).status_code == 422
+
+
+def test_batch_runs_to_completion_and_serves_playback(client, worker):
+    while worker.run_once():
+        pass
+    _, layout_id = new_layout(client)
+    place(client, layout_id, [add("reception", "r", [5, 8.5], (2.4, 0.7)), add("booth", "a", [8, 4]), add("booth", "b", [14, 4])])
+    batch = client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1}).json()
+    assert batch["status"] == "queued"
+    assert batch["defaults_used"] == ["r", "a", "b"]
+
+    # 같은 입력은 다시 실행하지 않습니다.
+    assert client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1}).json()["id"] == batch["id"]
+
+    assert worker.run_once() is True
+    finished = client.get(f"/v1/simulation-batches/{batch['id']}").json()
+    assert finished["status"] == "succeeded", finished
+    run = finished["runs"][0]
+    assert run["metrics"]["completion_ratio"] == 1.0
+    assert run["metrics"]["outside_walkable_samples"] == 0
+    assert run["metrics"]["stations"]["r"]["served"] == 12
+
+    manifest = client.get(f"/v1/simulation-runs/{run['id']}/playback/manifest.json").json()
+    assert manifest["n_agents"] == 12
+    assert manifest["density"]["nx"] > 0
+    chunk = client.get(f"/v1/simulation-runs/{run['id']}/playback/{manifest['chunks'][0]}")
+    assert len(chunk.content) % (12 * 5) == 0
+    density = client.get(f"/v1/simulation-runs/{run['id']}/playback/density.bin")
+    d = manifest["density"]
+    assert len(density.content) == d["frames"] * d["ny"] * d["nx"]
+
+    assert client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1}).json()["reused"] is True
+    assert client.get(f"/v1/layouts/{layout_id}/simulation-batches").json()[0]["id"] == batch["id"]
+
+
+def test_narrow_doors_still_admit_everyone(client, worker):
+    """폭 0.9m 문에서 아무도 입장하지 못하던 회귀를 막습니다."""
+    while worker.run_once():
+        pass
+    geometry = json.loads(json.dumps(SAMPLE))
+    for opening in geometry["floors"][0]["openings"]:
+        if opening["kind"] == "door":
+            opening["width_m"] = 0.9
+    measures = {**STANDARD, **{f"opening/{d}/width": 0.9 for d in ("op_street", "op_main", "op_exit_e")}}
+    _, layout_id = new_layout(client, measures=measures, geometry=geometry)
+    place(client, layout_id, [add("booth", "a", [8, 4])])
+    response = client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1})
+    assert response.status_code == 201, response.text
+    assert worker.run_once() is True
+    run = client.get(f"/v1/simulation-batches/{response.json()['id']}").json()["runs"][0]
+    assert run["status"] == "succeeded", run
+    assert run["metrics"]["entered"] == 12
+    assert run["metrics"]["completion_ratio"] == 1.0
+
+
+def run_all(worker):
+    while worker.run_once():
+        pass
+
+
+def configure_booth(object_id, units=1, service=(20, 30, 40)):
+    return {
+        "op": "configure_service",
+        "id": object_id,
+        "mode": "servers",
+        "hours": [{"start": "13:30", "end": "15:30"}],
+        "units": units,
+        "service_time_s": service,
+        "queue_length_m": 4,
+    }
+
+
+def test_repeated_runs_are_aggregated_with_a_representative(client, worker):
+    run_all(worker)
+    _, layout_id = new_layout(client)
+    place(client, layout_id, [add("booth", "a", [8, 4]), configure_booth("a")])
+    batch = client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 3}).json()
+    assert [r["seed"] for r in batch["runs"]] == [1001, 1002, 1003]
+    assert batch["trust"]["behavior_model_validated"] is False
+    assert batch["trust"]["run_count"] == 3
+    assert batch["trust"]["input_sources"]["default"] > 0
+    assert batch["defaults_used"] == []
+
+    run_all(worker)
+    done = client.get(f"/v1/simulation-batches/{batch['id']}").json()
+    assert done["status"] == "succeeded"
+    aggregate = done["aggregate"]
+    assert aggregate["run_count_effective"] == 3
+    wait = aggregate["objects"]["a"]["wait_mean_s"]
+    assert wait["p10"] <= wait["mean"] <= wait["p90"]
+
+    # 대표 회차만 재생 파일이 남습니다.
+    representative = done["representative_run_id"]
+    assert representative in [r["id"] for r in done["runs"]]
+    for run in done["runs"]:
+        expected = 200 if run["id"] == representative else 404
+        assert client.get(f"/v1/simulation-runs/{run['id']}/playback/manifest.json").status_code == expected
+
+
+def test_precheck_endpoint_uses_demand_and_capacity(client):
+    _, layout_id = new_layout(client)
+    place(client, layout_id, [add("booth", "a", [8, 4]), configure_booth("a", service=(1200, 1200, 1200))])
+    report = client.get(f"/v1/layouts/{layout_id}/precheck").json()
+    assert report["facilities"][0]["capacity_per_h"] == 3.0
+    assert report["entrance"]["capacity_per_min"] == 156.0
+
+
+def test_scenario_changes_input_and_is_recorded(client, worker):
+    run_all(worker)
+    _, layout_id = new_layout(client)
+    place(client, layout_id, [add("booth", "a", [8, 4])])
+    scenario = {"name": "참가자 30% 증가", "ops": [{"op": "scale_participants", "factor": 1.5}]}
+    batch = client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1, "scenario": scenario}).json()
+    assert batch["scenario_name"] == "참가자 30% 증가"
+    assert any("시나리오" in note for note in batch["trust"]["assumptions"])
+    run_all(worker)
+    run = client.get(f"/v1/simulation-batches/{batch['id']}").json()["runs"][0]
+    assert run["metrics"]["participants"] == 18
+
+
+def test_scenario_that_closes_the_only_exit_is_rejected(client):
+    _, layout_id = new_layout(client)
+    place(client, layout_id, [add("booth", "a", [8, 4])])
+    scenario = {"name": "출입구 제한", "ops": [{"op": "close_opening", "opening_id": "op_exit_e"}]}
+    assert client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1, "scenario": scenario}).status_code == 422
+
+
+def test_layouts_are_compared_on_the_same_seeds(client, worker):
+    run_all(worker)
+    event, layout_a = new_layout(client)
+    place(client, layout_a, [add("booth", "a", [8, 4]), configure_booth("a", units=1, service=(60, 90, 120))])
+    copy = client.post(f"/v1/events/{event['id']}/layouts", json={"name": "배치안 B", "copy_from_layout_id": layout_a}).json()
+    place(client, copy["id"], [configure_booth("a", units=3, service=(60, 90, 120))])
+    first = client.post("/v1/simulation-batches", json={"layout_id": layout_a, "run_count": 3}).json()
+    second = client.post("/v1/simulation-batches", json={"layout_id": copy["id"], "run_count": 3}).json()
+    run_all(worker)
+
+    result = client.post("/v1/comparisons", json={"batch_a": first["id"], "batch_b": second["id"]}).json()
+    assert result["paired_seeds"] == 3
+    assert result["same_scenario"] is True
+    wait = next(m for m in result["metrics"] if m["key"] == "wait_mean_s")
+    assert wait["a"]["mean"] > wait["b"]["mean"], wait
+    assert wait["b_better_runs"] == 3
+    assert wait["difference"]["mean"] < 0
+    listed = client.get(f"/v1/events/{event['id']}/simulation-batches").json()
+    assert {x["id"] for x in listed} == {first["id"], second["id"]}
+
+
+def test_comparison_needs_finished_batches(client):
+    _, layout_id = new_layout(client)
+    place(client, layout_id, [add("booth", "a", [8, 4])])
+    batch = client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 2}).json()
+    assert client.post("/v1/comparisons", json={"batch_a": batch["id"], "batch_b": batch["id"]}).status_code == 422
+
+
+def test_playback_rejects_path_tricks(client, worker):
+    _, layout_id = new_layout(client)
+    place(client, layout_id, [add("booth", "a", [8, 4])])
+    batch = client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1}).json()
+    worker.run_once()
+    run_id = batch["runs"][0]["id"]
+    assert client.get(f"/v1/simulation-runs/{run_id}/playback/input.json").status_code == 404
+    assert client.get(f"/v1/simulation-runs/{run_id}/playback/..%2F..%2Fsecret").status_code == 404
+
+
+def test_claiming_is_exclusive_and_stale_runs_recover(client, worker):
+    while worker.run_once():
+        pass
+    _, layout_id = new_layout(client)
+    place(client, layout_id, [add("booth", "a", [8, 4])])
+    client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1})
+    with worker.sessions() as db:
+        first = worker.claim(db)
+    with worker.sessions() as db:
+        assert worker.claim(db) is None
+        worker.recover_stale(db)
+        assert db.get(SimulationRun, first).status == "running"
+        row = db.get(SimulationRun, first)
+        row.heartbeat_at = row.created_at.replace(year=2020)
+        db.commit()
+        worker.recover_stale(db)
+        db.refresh(row)
+        assert row.status == "queued"
+    assert worker.run_once() is True
+
+
+@pytest.mark.slow
+def test_m3_exit_hundred_people_complete_a_placed_layout(client, worker):
+    """M3 종료 기준: 등록 공간과 배치안에서 100명, 벽·시설물 통과 0건, 완주율 99% 이상."""
+    while worker.run_once():
+        pass
+    _, layout_id = new_layout(client, participants=100)
+    place(
+        client,
+        layout_id,
+        [
+            add("reception", "r", [4, 8.5], (2.4, 0.7)),
+            add("booth", "a", [4.5, 3.9]),
+            add("booth", "b", [10.5, 3.9]),
+            add("booth", "c", [15.7, 3.9]),
+            add("booth", "d", [7, 11.5]),
+            add("booth", "e", [13, 11.5]),
+        ],
+    )
+    response = client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1})
+    assert response.status_code == 201, response.text
+    batch = response.json()
+    assert worker.run_once() is True
+    run = client.get(f"/v1/simulation-batches/{batch['id']}").json()["runs"][0]
+    assert run["status"] == "succeeded", run
+    metrics = run["metrics"]
+    assert metrics["participants"] == 100
+    assert metrics["completion_ratio"] >= 0.99, metrics
+    assert metrics["outside_walkable_samples"] == 0
+    assert metrics["stuck_ratio"] < 0.01
+
+
+def field_observations():
+    """12명 행사의 손으로 만든 현장 측정값입니다."""
+    return [
+        {"kind": "checkin_count", "t_start": "13:30", "t_end": "13:40", "value": 7, "method": "checkin_log"},
+        {"kind": "checkin_count", "t_start": "13:40", "t_end": "13:50", "value": 5, "method": "checkin_log"},
+        {"kind": "queue_count", "target_ref": "a", "t_start": "13:40", "value": 2},
+        {"kind": "queue_count", "target_ref": "a", "t_start": "13:50", "value": 1},
+        *[{"kind": "service_time", "target_ref": "a", "value": v, "method": "stopwatch"} for v in (40, 45, 50, 55, 60, 65)],
+        *[{"kind": "wait_time", "target_ref": "a", "value": v, "method": "stopwatch"} for v in (30, 60, 90)],
+        {"kind": "visitor_count", "target_ref": "a", "value": 12},
+        {"kind": "zone_count", "target_ref": "front", "t_start": "13:40", "value": 3},
+    ]
+
+
+def test_field_validation_flow(client, worker):
+    """예측 고정, 측정값 입력, 비교 리포트, 실측 입력 재실행, 행동 모델 보정까지의 흐름입니다."""
+    run_all(worker)
+    event, layout_id = new_layout(client, event_type="party")
+    front = {"op": "add_zone", "zone": {"id": "front", "label": "부스 앞", "polygon": [[5, 5], [11, 5], [11, 9], [5, 9]]}}
+    place(client, layout_id, [add("booth", "a", [8, 4]), configure_booth("a"), front])
+    batch = client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 3}).json()
+    predictions = f"/v1/events/{event['id']}/predictions"
+    assert client.post(predictions, json={"batch_id": batch["id"]}).status_code == 422
+    run_all(worker)
+    done = client.get(f"/v1/simulation-batches/{batch['id']}").json()
+    assert len(done["aggregate"]["series"]["queues"]["a"]) > 3
+    zone = done["aggregate"]["zones"]["front"]
+    assert zone["label"] == "부스 앞"
+    # 사람이 설 수 있는 면적만 세므로 부스와 맞닿은 가장자리만큼 줄어듭니다.
+    assert 22 < zone["area_m2"] <= 24.0
+    assert zone["peak_count"]["p90"] >= zone["peak_count"]["p10"] >= 0
+    assert len(done["aggregate"]["series"]["zones"]["front"]) == len(done["aggregate"]["series"]["entered"])
+
+    prediction = client.post(predictions, json={"batch_id": batch["id"], "note": "행사 전 고정"})
+    assert prediction.status_code == 201, prediction.text
+    prediction = prediction.json()
+    # 행사일(2026-12-20) 전이고 측정값이 없으므로 블라인드 예측입니다.
+    assert prediction["blind"] is True
+    assert client.post(predictions, json={"batch_id": batch["id"]}).json()["id"] == prediction["id"]
+    assert client.get(predictions).json()[0]["id"] == prediction["id"]
+
+    actuals = f"/v1/events/{event['id']}/actuals"
+    assert client.put(actuals, json={"observations": [{"kind": "queue_count", "value": 1, "t_start": "13:40"}]}).status_code == 422
+    saved = client.put(actuals, json={"observations": field_observations()}).json()
+    assert saved["synthetic"] is False
+    assert len(client.get(actuals).json()["observations"]) == len(field_observations())
+
+    report = client.get(f"/v1/predictions/{prediction['id']}/report").json()
+    fixed = report["fixed"]
+    assert report["rerun"] is None
+    assert {c["key"] for c in fixed["criteria"]} == {"coverage", "wait_error", "entry_complete", "top_zones"}
+    assert {p["kind"] for p in fixed["points"]} >= {"queue_count", "entry_cumulative", "wait_mean", "visitors", "zone_count"}
+    assert [z["zone_id"] for z in fixed["zones"]] == ["front"]
+    assert next(c for c in fixed["criteria"] if c["key"] == "top_zones")["verdict"] == "not_evaluated"
+    facility = next(f for f in fixed["facilities"] if f["object_id"] == "a")
+    assert facility["input_service_s"] == 30.0
+    assert facility["actual_service_s"] == 52.5
+
+    rerun = client.post(f"/v1/predictions/{prediction['id']}/rerun")
+    assert rerun.status_code == 201, rerun.text
+    assert rerun.json()["scenario_name"] == "실측 입력 재실행"
+    assert [r["seed"] for r in rerun.json()["runs"]] == [1001, 1002, 1003]
+    run_all(worker)
+    report = client.get(f"/v1/predictions/{prediction['id']}/report").json()
+    assert report["prediction"]["rerun_batch"]["status"] == "succeeded"
+    assert report["rerun"] is not None
+    split = {s["key"]: s for s in report["split"]}
+    assert split["wait_error"]["fixed"] is not None and split["wait_error"]["rerun"] is not None
+    assert client.post(predictions, json={"batch_id": rerun.json()["id"]}).status_code == 422
+
+    model = client.post(f"/v1/predictions/{prediction['id']}/calibration")
+    assert model.status_code == 201, model.text
+    model = model.json()
+    assert model["version"] == "party-cal-1"
+    assert model["params"]["types"]["booth"]["visit_probability"] == 1.0
+    assert model["calibrated_from_event_name"] == "시험"
+
+    # 같은 유형의 다른 행사에서 운영 설정이 없는 시설은 보정값을 씁니다.
+    _, other_layout = new_layout(client, event_type="party")
+    place(client, other_layout, [add("booth", "a", [8, 4])])
+    other = client.post("/v1/simulation-batches", json={"layout_id": other_layout, "run_count": 1}).json()
+    assert other["trust"]["behavior_model"]["version"] == "party-cal-1"
+    assert "보정한 party-cal-1" in other["trust"]["assumptions"][0]
+    assert client.delete(f"/v1/behavior-models/{model['id']}").status_code == 204
+    assert all(m["event_type"] != "party" for m in client.get("/v1/behavior-models").json())
+    run_all(worker)

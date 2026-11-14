@@ -1,0 +1,111 @@
+/* Event Twin — generated from tokens.json */
+:root {
+  --gray-0: #ffffff;
+  --gray-50: #f7f8fa;
+  --gray-100: #eef1f4;
+  --gray-200: #e1e5ea;
+  --gray-300: #ccd2d9;
+  --gray-400: #a3acb7;
+  --gray-500: #7b8592;
+  --gray-600: #58626e;
+  --gray-700: #3f4853;
+  --gray-800: #29303a;
+  --gray-900: #171c23;
+  --brand-50: #edf3fd;
+  --brand-100: #d5e2f9;
+  --brand-600: #2457c5;
+  --brand-700: #1b4499;
+  --success-bg: #e6f4f0;
+  --success-border: #5fae98;
+  --success-text: #0b6352;
+  --warning-bg: #fdf3dc;
+  --warning-border: #d9a02b;
+  --warning-text: #7a4b00;
+  --danger-bg: #fdeceb;
+  --danger-border: #e0786f;
+  --danger-text: #b42318;
+  --danger-700: #8f1c13;
+  --info-bg: #eef0fb;
+  --info-border: #8f9ade;
+  --info-text: #3440a0;
+  --flag-bg: #fff4cc;
+  --flag-stripe: #f5dc85;
+  --flag-stripe-soft: #fff8dd;
+  --flag-border: #a87800;
+  --flag-text: #5c3d00;
+  --density-1: #dce9f5;
+  --density-2: #eec04a;
+  --density-3: #e8893a;
+  --density-4: #bf3b2c;
+  --density-5: #5a1236;
+  --density-4-hatch: #a3271b;
+  --density-5-hatch: #2e0518;
+  --density-line: #171c23;
+  --chart-fixed-band: #c7d7f5;
+  --chart-fixed-mean: #2457c5;
+  --chart-rerun: #b45309;
+  --chart-actual: #171c23;
+  --chart-grid: #e1e5ea;
+  --series-a: #2457c5;
+  --series-b: #b45309;
+  --on-dark-muted: #c9d0d8;
+  --on-dark-success: #7dd3bd;
+  --on-dark-danger: #ff9f97;
+  --on-dark-info: #b9c2f2;
+  --on-dark-link: #9fc0ff;
+  --on-dark-hover: rgba(255, 255, 255, 0.08);
+  --swatch-border: rgba(23, 28, 35, 0.18);
+  --focus-ring: #2457c5;
+  --scrim: rgba(23, 28, 35, 0.48);
+  --canvas-bg: #f3f5f7;
+  --overlay-bg: rgba(255, 255, 255, 0.94);
+  --shadow-1: 0 1px 2px rgba(23, 28, 35, 0.06);
+  --shadow-2: 0 2px 8px rgba(23, 28, 35, 0.12), 0 0 0 1px rgba(23, 28, 35, 0.06);
+  --shadow-3: 0 8px 24px rgba(23, 28, 35, 0.16), 0 1px 3px rgba(23, 28, 35, 0.08);
+  --shadow-4: 0 20px 48px rgba(23, 28, 35, 0.22);
+  --space-0: 0px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-full: 999px;
+  --control-sm: 28px;
+  --control-md: 32px;
+  --control-lg: 40px;
+  --topbar-h: 48px;
+  --rail-w: 232px;
+  --panel-w: 360px;
+  --trust-w: 320px;
+  --border-hair: 1px;
+  --border-strong: 2px;
+  --focus-width: 2px;
+  --z-canvas: 0;
+  --z-overlay: 10;
+  --z-panel: 20;
+  --z-sticky: 30;
+  --z-dropdown: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+  --z-tooltip: 70;
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+.t-display { font-family: var(--font-sans); font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: -0.02em; }
+.t-title { font-family: var(--font-sans); font-size: 18px; line-height: 26px; font-weight: 700; letter-spacing: -0.01em; }
+.t-heading { font-family: var(--font-sans); font-size: 15px; line-height: 22px; font-weight: 600; }
+.t-metric { font-family: var(--font-sans); font-size: 28px; line-height: 32px; font-weight: 600; letter-spacing: -0.01em; }
+.t-body { font-family: var(--font-sans); font-size: 14px; line-height: 22px; font-weight: 400; }
+.t-body-strong { font-family: var(--font-sans); font-size: 14px; line-height: 22px; font-weight: 600; }
+.t-table { font-family: var(--font-sans); font-size: 13px; line-height: 20px; font-weight: 400; }
+.t-label { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 600; }
+.t-caption { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 400; }
+.t-mono { font-family: var(--font-mono); font-size: 12px; line-height: 18px; font-weight: 400; }

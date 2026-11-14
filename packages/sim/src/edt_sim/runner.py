@@ -1,0 +1,626 @@
+"""시뮬레이션 1회 실행. 1초 행동 틱과 보행 엔진 스텝을 번갈아 수행합니다."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import time
+from collections import deque
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+from edt_domain.compiler import CompiledSpace, CompileError, compile_space
+from edt_domain.geometry import queue_positions
+from edt_domain.schema import DemandPlan, LayoutDoc, OpenService, Point, VenueGeometry, clock_to_s
+from edt_domain.zones import resolve_zones
+from shapely import contains_xy
+from shapely.geometry import LineString, Polygon
+from shapely.ops import unary_union
+
+from .bottleneck import find_bottlenecks
+from .demand import build_agents
+from .density import DensityGrid, compute_density
+from .engine import Engine, EngineConfig
+from .model import Agent, State
+from .stations import QueuedStation, Station, build_stations
+from .zones import zone_counts, zone_summary
+
+# 현장 측정 간격(5분)에 맞춰 시계열을 남깁니다.
+SERIES_STEP_S = 300
+STUCK_AFTER_S = 120.0
+ABANDON_AFTER_S = 600.0
+STUCK_MOVE_M = 0.1
+NULL_COORD = -32768
+
+# 정지한 사람은 엔진에서 절대 비켜주지 않으므로 실제의 "지나갈게요"를 짧은 이동으로 표현합니다.
+SQUEEZE_AFTER_S = 5.0
+SQUEEZE_NEIGHBOR_M = 0.9
+SQUEEZE_DISTANCES_M = (0.8, 1.2, 1.6)
+SQUEEZE_ANGLES_DEG = (0, 20, -20, 40, -40, 60, -60, 80, -80)
+SQUEEZE_CLEARANCE_M = 0.45
+SQUEEZE_MIN_GAIN_M = 0.2
+DEADLOCK_AFTER_S = 20.0
+ESCAPE_DIRECTIONS = 12
+
+MOVING_STATES = (State.WALKING, State.TO_SERVICE, State.EXITING)
+LEAVABLE_STATES = (State.WALKING, State.QUEUED, State.LINGERING, State.DECIDING)
+STANDING_STATES = (State.QUEUED, State.IN_SERVICE, State.LINGERING)
+
+
+@dataclass(frozen=True)
+class Case:
+    venue: VenueGeometry
+    layout: LayoutDoc
+    demand: DemandPlan
+
+    @classmethod
+    def load(cls, directory: Path | str) -> Case:
+        root = Path(directory)
+        read = lambda name: json.loads((root / name).read_text(encoding="utf-8"))
+        return cls(
+            venue=VenueGeometry.model_validate(read("venue.json")),
+            layout=LayoutDoc.model_validate(read("layout.json")),
+            demand=DemandPlan.model_validate(read("demand.json")),
+        )
+
+
+@dataclass(frozen=True)
+class BehaviorParams:
+    """다음 목적지 선택 계수. 초기값이며 M5 현장 데이터로 보정합니다."""
+
+    beta_travel_per_s: float = 0.02
+    beta_queue_per_s: float = 0.005
+    linger_min_s: float = 30.0
+    linger_max_s: float = 60.0
+
+
+@dataclass(frozen=True)
+class RunOptions:
+    seed: int = 1
+    engine: EngineConfig = field(default_factory=EngineConfig)
+    behavior: BehaviorParams = field(default_factory=BehaviorParams)
+    tick_s: float = 1.0
+    max_s: float | None = None
+    wall_limit_s: float | None = None
+
+
+class RunTimedOut(Exception):
+    pass
+
+
+@dataclass
+class RunResult:
+    summary: dict
+    positions: np.ndarray
+    states: np.ndarray
+    tick_s: float
+    space: CompiledSpace
+    stuck_log: list[dict] = field(default_factory=list)
+    density: DensityGrid | None = None
+
+
+class Run:
+    def __init__(self, case: Case, options: RunOptions | None = None):
+        options = options or RunOptions()
+        self.case = case
+        self.options = options
+        self.space = compile_space(case.venue, case.layout)
+        if not self.space.ok:
+            raise CompileError(self.space.errors)
+
+        self.rng = np.random.default_rng(options.seed)
+        self.t0 = clock_to_s(case.demand.arrival.gate_open)
+        self.agents = build_agents(case.demand, self.rng, self.t0)
+        self.outside = deque(self.agents)
+        self.active: list[Agent] = []
+
+        self.entries = [p for p in self.space.portals if p.is_entry]
+        zones = [z for p in self.space.portals if p.is_exit for z in p.exit_zones]
+        self.exit_centers = [z.centroid.coords[0] for z in zones]
+        self.engine = Engine(self.space.walkable, zones, options.engine, options.seed)
+        self.stations: dict[str, Station] = build_stations(case.layout, self.space.clear, self, self.t0)
+        self.linger_points = self._linger_points(48)
+        self.rest_stations = [o.id for o in case.layout.objects if o.type == "rest_area" and o.id in self.stations]
+        self.programs = [
+            {"station": p.object_id, "start": clock_to_s(p.start) - self.t0, "end": clock_to_s(p.end) - self.t0, "attendance": p.attendance, "fired": False}
+            for p in case.demand.programs
+            if p.object_id in self.stations
+        ]
+
+        self.current_positions: dict[int, Point] = {}
+        self.stuck_log: list[dict] = []
+        self.entered_count = 0
+        self._series_entered: list[int] = []
+        self._series_queues: dict[str, list[int]] = {sid: [] for sid in self.stations}
+        self._frames_xy: list[np.ndarray] = []
+        self._frames_state: list[np.ndarray] = []
+
+    # 시설이 호출하는 Context ----------------------------------------------------
+
+    def position(self, agent: Agent) -> Point:
+        return self.current_positions[agent.engine_id]
+
+    def send(self, agent: Agent, point: Point) -> None:
+        if agent.target != point:
+            agent.target = point
+            self.engine.send_to(agent.engine_id, point)
+
+    def finished(self, agent: Agent, t: float) -> None:
+        if agent.station is not None:
+            agent.last_station = agent.station.id
+        agent.station = None
+        agent.state = State.DECIDING
+
+    # 실행 -----------------------------------------------------------------------
+
+    def run(self, on_progress: Callable[[float], None] | None = None) -> RunResult:
+        """on_progress에는 0에서 1 사이의 진행률이 전달됩니다."""
+        options = self.options
+        steps = max(1, round(options.tick_s / options.engine.dt_s))
+        last_departure = max(clock_to_s(b.end) - self.t0 for b in self.case.demand.departure.bins)
+        max_s = options.max_s if options.max_s is not None else last_departure + 3600.0
+
+        started = time.perf_counter()
+        self._record()
+        self._sample_series()
+        next_sample = float(SERIES_STEP_S)
+        t = 0.0
+        while t < max_s and (self.outside or self.active):
+            self.engine.iterate(steps)
+            t = self.engine.time
+            self.current_positions = self.engine.positions()
+            self._collect_exited(t)
+            self._spawn_due(t)
+            self._fire_programs(t)
+            for station in self.stations.values():
+                station.tick(t)
+            self._update_agents(t)
+            self._record()
+            if t >= next_sample - 1e-6:
+                self._sample_series()
+                next_sample += SERIES_STEP_S
+            if on_progress is not None:
+                on_progress(min(1.0, t / max_s))
+            if options.wall_limit_s is not None and time.perf_counter() - started > options.wall_limit_s:
+                raise RunTimedOut(f"실행 시간이 제한 {options.wall_limit_s:.0f}초를 넘었습니다")
+        return self._result(t, time.perf_counter() - started)
+
+    def _collect_exited(self, t: float) -> None:
+        for agent in self.active:
+            if agent.engine_id not in self.current_positions:
+                agent.state = State.GONE
+                agent.exited_s = t
+        self.active = [a for a in self.active if a.state is not State.GONE]
+
+    def _spawn_due(self, t: float) -> None:
+        """도착 순서대로 입장시킵니다. 막히면 입구 밖에서 다음 틱까지 기다립니다."""
+        while self.outside and self.outside[0].arrival_s <= t:
+            agent = self.outside[0]
+            first = self.stations[agent.route[0]] if agent.route else None
+            if first and first.on_full == "wait_outside" and first.is_open(t) and not first.has_room():
+                return
+            if not self._place(agent):
+                return
+            self.outside.popleft()
+            agent.entered_s = t
+            self.entered_count += 1
+            agent.state = State.DECIDING
+            agent.anchor = self.current_positions[agent.engine_id]
+            agent.anchor_t = t
+            self.active.append(agent)
+            for program in self.programs:
+                if program["start"] <= t < program["end"]:
+                    self._invite(agent, program)
+
+    def _fire_programs(self, t: float) -> None:
+        """프로그램이 시작되면 참석 확률로 현재 이용을 마친 뒤 그 시설로 갑니다."""
+        for program in self.programs:
+            if not program["fired"] and t >= program["start"]:
+                program["fired"] = True
+                for agent in self.active:
+                    if agent.state is not State.EXITING:
+                        self._invite(agent, program)
+
+    def _invite(self, agent: Agent, program: dict) -> None:
+        if float(self.rng.random()) >= program["attendance"] or program["station"] in agent.program_until:
+            return
+        station = program["station"]
+        agent.program_until[station] = program["end"]
+        if station in agent.wishes:
+            agent.wishes.remove(station)
+        agent.route.insert(0, station)
+
+    def _place(self, agent: Agent) -> bool:
+        start = int(self.rng.integers(len(self.entries)))
+        for i in range(len(self.entries)):
+            for point in self.entries[(start + i) % len(self.entries)].spawn_points:
+                agent_id = self.engine.spawn(point, agent.speed)
+                if agent_id is not None:
+                    agent.engine_id = agent_id
+                    agent.target = point
+                    self.current_positions[agent_id] = point
+                    return True
+        return False
+
+    def _update_agents(self, t: float) -> None:
+        for agent in self.active:
+            if t >= agent.departure_s and agent.state in LEAVABLE_STATES:
+                self._go_exit(agent)
+            elif agent.state is State.DECIDING or (agent.state is State.LINGERING and t >= agent.ready_at):
+                self._decide(agent, t)
+            self._watch_stuck(agent, t)
+        self.active = [a for a in self.active if a.state is not State.GONE]
+
+    # 행동 -----------------------------------------------------------------------
+
+    def _after_service(self, agent: Agent) -> None:
+        """방금 이용한 시설을 기준으로 재방문과 휴식을 정합니다."""
+        finished = agent.last_station
+        agent.last_station = None
+        if finished is None:
+            return
+        if finished in agent.free_visits and finished not in agent.revisited and float(self.rng.random()) < agent.revisit_probability:
+            agent.revisited.add(finished)
+            agent.wishes.append(finished)
+        if self.rest_stations and finished not in self.rest_stations and float(self.rng.random()) < agent.rest_probability:
+            agent.route.insert(0, self.rest_stations[int(self.rng.integers(len(self.rest_stations)))])
+
+    def _decide(self, agent: Agent, t: float) -> None:
+        self._after_service(agent)
+        while agent.route:
+            station = self.stations[agent.route[0]]
+            if station.id in agent.program_until and t >= agent.program_until[station.id]:
+                agent.route.pop(0)
+                continue
+            if station.is_open(t) and station.has_room():
+                agent.route.pop(0)
+                self._enter(agent, station, t)
+                return
+            if station.opens_later(t) and not station.is_open(t):
+                self._linger(agent, t)
+                return
+            if station.is_open(t) and self._still_patient(agent, t):
+                self._linger(agent, t)
+                return
+            agent.route.pop(0)
+
+        available = [
+            s
+            for s in agent.wishes
+            if self.stations[s].is_open(t) and self.stations[s].has_room() and self.stations[s].expected_wait() <= agent.patience_s
+        ]
+        if available:
+            choice = self._choose(agent, available, t)
+            agent.wishes.remove(choice)
+            self._enter(agent, self.stations[choice], t)
+            return
+        if any(self.stations[s].opens_later(t) and not self.stations[s].is_open(t) for s in agent.wishes):
+            self._linger(agent, t)
+            return
+        full = [s for s in agent.wishes if self.stations[s].is_open(t)]
+        for sid in full:
+            if sid not in agent.balked:
+                agent.balked.add(sid)
+                self.stations[sid].stats.balks += 1
+        if full and self._still_patient(agent, t):
+            self._linger(agent, t)
+            return
+        self._go_exit(agent)
+
+    def _choose(self, agent: Agent, options: list[str], t: float) -> str:
+        """이동 시간과 예상 대기를 고려한 다항 로짓 선택."""
+        behavior = self.options.behavior
+        position = self.position(agent)
+        utilities = [
+            -behavior.beta_travel_per_s * math.dist(position, self.stations[s].anchor) / agent.speed
+            - behavior.beta_queue_per_s * self.stations[s].expected_wait()
+            + float(self.rng.gumbel())
+            for s in options
+        ]
+        return options[int(np.argmax(utilities))]
+
+    def _enter(self, agent: Agent, station: Station, t: float) -> None:
+        agent.station = station
+        agent.waiting_since = None
+        station.reserve(agent, t)
+
+    def _still_patient(self, agent: Agent, t: float) -> bool:
+        if agent.waiting_since is None:
+            agent.waiting_since = t
+        return t - agent.waiting_since < agent.patience_s
+
+    def _linger(self, agent: Agent, t: float) -> None:
+        behavior = self.options.behavior
+        agent.state = State.LINGERING
+        agent.ready_at = t + float(self.rng.uniform(behavior.linger_min_s, behavior.linger_max_s))
+        self.send(agent, self.linger_points[int(self.rng.integers(len(self.linger_points)))])
+
+    def _go_exit(self, agent: Agent) -> None:
+        if agent.station is not None:
+            agent.station.leave(agent)
+            agent.station = None
+        position = self.position(agent)
+        nearest = min(range(len(self.exit_centers)), key=lambda i: (math.dist(position, self.exit_centers[i]), i))
+        agent.state = State.EXITING
+        agent.target = None
+        agent.exit_index = nearest
+        self.engine.send_to_exit(agent.engine_id, nearest)
+
+    def _goal(self, agent: Agent) -> Point:
+        return self.exit_centers[agent.exit_index] if agent.state is State.EXITING else agent.target
+
+    def _blocked_by_standing(self, agent: Agent, position: Point) -> bool:
+        """진행 방향 앞쪽 가까이에 멈춰 선 사람이 있는지 확인합니다."""
+        goal = self._goal(agent)
+        for other in self.active:
+            if other is agent or other.state not in STANDING_STATES:
+                continue
+            q = self.position(other)
+            if math.dist(position, q) > SQUEEZE_NEIGHBOR_M:
+                continue
+            if (q[0] - position[0]) * (goal[0] - position[0]) + (q[1] - position[1]) * (goal[1] - position[1]) > 0:
+                return True
+        return False
+
+    def _squeeze_past(self, agent: Agent, position: Point, t: float) -> bool:
+        """막고 선 사람을 지나 목표에 가까운 빈 자리로 옮깁니다. 벽은 넘지 않습니다."""
+        goal = self._goal(agent)
+        to_goal = math.dist(position, goal)
+        heading = math.atan2(goal[1] - position[1], goal[0] - position[0])
+        others = self._neighbors(agent, position)
+        candidates: list[tuple[float, Point]] = []
+        for distance in SQUEEZE_DISTANCES_M:
+            for angle in SQUEEZE_ANGLES_DEG:
+                bearing = heading + math.radians(angle)
+                p = (position[0] + distance * math.cos(bearing), position[1] + distance * math.sin(bearing))
+                gain = to_goal - math.dist(p, goal)
+                if gain >= SQUEEZE_MIN_GAIN_M and self._free_spot(position, p, others):
+                    candidates.append((-gain, p))
+        return self._hop(agent, [p for _, p in sorted(candidates)], t)
+
+    def _break_deadlock(self, agent: Agent, position: Point, t: float) -> bool:
+        """정면으로 마주치거나 시설 옆면에 갇혀 멈춘 경우 가장 넓은 빈 자리로 비켜납니다. 엔진이 경로를 다시 잡습니다."""
+        others = self._neighbors(agent, position)
+        goal = self._goal(agent)
+        candidates: list[tuple[float, float, Point]] = []
+        for distance in SQUEEZE_DISTANCES_M:
+            for step in range(ESCAPE_DIRECTIONS):
+                bearing = 2 * math.pi * step / ESCAPE_DIRECTIONS
+                p = (position[0] + distance * math.cos(bearing), position[1] + distance * math.sin(bearing))
+                if self._free_spot(position, p, others):
+                    clearance = min((math.dist(p, q) for q in others), default=3.0)
+                    candidates.append((-round(clearance, 1), math.dist(p, goal), p))
+        return self._hop(agent, [p for *_, p in sorted(candidates)], t)
+
+    def _neighbors(self, agent: Agent, position: Point) -> list[Point]:
+        return [
+            self.position(o)
+            for o in self.active
+            if o is not agent and o.engine_id in self.current_positions and math.dist(position, self.position(o)) < 3.0
+        ]
+
+    def _free_spot(self, position: Point, p: Point, others: list[Point]) -> bool:
+        """빈 자리이고 벽이나 시설을 넘지 않는 위치인지 확인합니다."""
+        if not contains_xy(self.space.clear, *p) or any(math.dist(p, q) < SQUEEZE_CLEARANCE_M for q in others):
+            return False
+        return self.space.walkable.covers(LineString([position, p]))
+
+    def _hop(self, agent: Agent, points: list[Point], t: float) -> bool:
+        for point in points:
+            new_id = self.engine.spawn(point, agent.speed)
+            if new_id is None:
+                continue
+            self.engine.remove(agent.engine_id)
+            del self.current_positions[agent.engine_id]
+            agent.engine_id = new_id
+            self.current_positions[new_id] = point
+            if agent.state is State.EXITING:
+                self.engine.send_to_exit(new_id, agent.exit_index)
+            else:
+                self.engine.send_to(new_id, agent.target)
+            agent.anchor, agent.anchor_t = point, t
+            agent.squeezes += 1
+            return True
+        return False
+
+    def _watch_stuck(self, agent: Agent, t: float) -> None:
+        if agent.state is State.GONE or agent.engine_id not in self.current_positions:
+            return
+        position = self.position(agent)
+        if agent.state not in MOVING_STATES or math.dist(position, agent.anchor) >= STUCK_MOVE_M:
+            agent.anchor, agent.anchor_t = position, t
+            return
+        elapsed = t - agent.anchor_t
+        if (
+            elapsed >= SQUEEZE_AFTER_S
+            and self._blocked_by_standing(agent, position)
+            and self._squeeze_past(agent, position, t)
+        ):
+            return
+        if elapsed >= DEADLOCK_AFTER_S and self._break_deadlock(agent, position, t):
+            return
+        if elapsed >= STUCK_AFTER_S and not agent.was_stuck:
+            agent.was_stuck = True
+            self.stuck_log.append(
+                {
+                    "t": t,
+                    "agent": agent.index,
+                    "state": agent.state.name,
+                    "position": position,
+                    "target": agent.target,
+                    "station": agent.station.id if agent.station else None,
+                }
+            )
+        if elapsed >= ABANDON_AFTER_S:
+            if agent.station is not None:
+                agent.station.leave(agent)
+                agent.station = None
+            agent.abandoned = True
+            agent.state = State.GONE
+            self.engine.remove(agent.engine_id)
+
+    # 기록 -----------------------------------------------------------------------
+
+    def _linger_points(self, count: int) -> list[Point]:
+        """줄이나 서비스 위치를 막지 않는 빈 자리. 시설이 꽉 찼거나 닫혀 있을 때 머무릅니다."""
+        floor = self.case.venue.floors[0]
+        largest = max((Polygon(s.boundary) for s in floor.spaces), key=lambda p: p.area)
+        blocked = []
+        for obj in self.case.layout.objects:
+            if obj.service is None:
+                continue
+            if isinstance(obj.service, OpenService):
+                blocked.append(Polygon(obj.service.area))
+            else:
+                line = LineString([obj.service.access_point, *queue_positions(obj.service.queue)])
+                blocked.append(line.buffer(1.2))
+        region = largest.intersection(self.space.clear.buffer(-0.5))
+        if blocked:
+            free = region.difference(unary_union(blocked))
+            # 시설이 빽빽하면 빈 자리가 없을 수 있으므로 그때는 시설 주변도 허용합니다.
+            region = free if free.area >= 1.0 else region
+        if region.is_empty:
+            region = self.space.clear
+        minx, miny, maxx, maxy = region.bounds
+        points: list[Point] = []
+        while len(points) < count:
+            x = float(self.rng.uniform(minx, maxx))
+            y = float(self.rng.uniform(miny, maxy))
+            if contains_xy(region, x, y):
+                points.append((x, y))
+        return points
+
+    def _waiting_areas(self):
+        """줄과 관람 구역은 사람이 머무는 곳이라 병목 탐지에서 뺍니다."""
+        areas = []
+        for obj in self.case.layout.objects:
+            if isinstance(obj.service, OpenService):
+                areas.append(Polygon(obj.service.area))
+            elif obj.service is not None:
+                areas.append(LineString([obj.service.access_point, *queue_positions(obj.service.queue)]).buffer(0.8))
+        return unary_union(areas) if areas else None
+
+    def _sample_series(self) -> None:
+        self._series_entered.append(self.entered_count)
+        for sid, station in self.stations.items():
+            self._series_queues[sid].append(station.observed_count())
+
+    def _record(self) -> None:
+        count = len(self.agents)
+        xy = np.full((count, 2), NULL_COORD, dtype=np.int16)
+        states = np.full(count, int(State.OUTSIDE), dtype=np.uint8)
+        for agent in self.agents:
+            if agent.state is State.GONE:
+                states[agent.index] = int(State.GONE)
+            elif agent.state is not State.OUTSIDE and agent.engine_id in self.current_positions:
+                x, y = self.current_positions[agent.engine_id]
+                xy[agent.index] = (round(x * 100), round(y * 100))
+                states[agent.index] = int(agent.state)
+        self._frames_xy.append(xy)
+        self._frames_state.append(states)
+
+    def _result(self, t: float, wall_s: float) -> RunResult:
+        positions = np.stack(self._frames_xy)
+        states = np.stack(self._frames_state)
+        digest = hashlib.sha256(positions.tobytes() + states.tobytes()).hexdigest()
+
+        entered = [a for a in self.agents if a.entered_s is not None]
+        exited = [a for a in entered if a.exited_s is not None]
+        abandoned = [a for a in entered if a.abandoned]
+        stuck = [a for a in entered if a.was_stuck]
+        entry_waits = [a.entered_s - a.arrival_s for a in entered]
+
+        placed = positions[..., 0] != NULL_COORD
+        # 재생 좌표가 cm로 반올림되므로 그만큼의 허용치를 둡니다.
+        outside = int((~contains_xy(self.space.walkable.buffer(0.02), positions[..., 0][placed] / 100.0, positions[..., 1][placed] / 100.0)).sum())
+        density = compute_density(positions, self.options.tick_s, self.space.walkable, NULL_COORD)
+        bottlenecks = find_bottlenecks(
+            positions,
+            states,
+            np.array([a.speed for a in self.agents]),
+            tuple(int(s) for s in MOVING_STATES),
+            self.options.tick_s,
+            density,
+            self._waiting_areas(),
+            NULL_COORD,
+        )
+        zones = resolve_zones(self.case.venue, self.case.layout, self.space.walkable)
+        counts = zone_counts(positions, zones, NULL_COORD)
+        zone_rows = zone_summary(counts, zones, placed.any(axis=1), self.options.tick_s)
+        step_frames = round(SERIES_STEP_S / self.options.tick_s)
+        last_frame = positions.shape[0] - 1
+        zone_series = {
+            zid: [int(c[min(k * step_frames, last_frame)]) for k in range(len(self._series_entered))] for zid, c in counts.items()
+        }
+        all_waits = [w for station in self.stations.values() for w in station.stats.waits]
+        last_departure = max(clock_to_s(b.end) - self.t0 for b in self.case.demand.departure.bins)
+        last_exit = max((a.exited_s for a in entered if a.exited_s is not None), default=0.0)
+        entered_times = [a.entered_s for a in entered]
+
+        stations = {}
+        for sid, station in self.stations.items():
+            stats = station.stats
+            stations[sid] = {
+                "label": stats.label,
+                "kind": station.kind,
+                "joined": stats.joined,
+                "served": stats.served,
+                "balks": stats.balks,
+                "board_timeouts": stats.board_timeouts,
+                "queue_peak": stats.queue_peak,
+                "wait_mean_s": round(float(np.mean(stats.waits)), 1) if stats.waits else None,
+                "wait_max_s": round(float(np.max(stats.waits)), 1) if stats.waits else None,
+                "wait_p90_s": round(float(np.percentile(stats.waits, 90)), 1) if stats.waits else None,
+                "utilization": round(stats.busy_s / max(1.0, station.capacity_seconds(t)), 3),
+            }
+
+        summary = {
+            "participants": len(self.agents),
+            "entered": len(entered),
+            "exited": len(exited),
+            "abandoned": len(abandoned),
+            "still_inside": len(entered) - len(exited) - len(abandoned),
+            "still_outside": len(self.agents) - len(entered),
+            "stuck": len(stuck),
+            "stuck_ratio": round(len(stuck) / max(1, len(entered)), 4),
+            "squeezes": sum(a.squeezes for a in entered),
+            "outside_walkable_samples": outside,
+            "wait_mean_s": round(float(np.mean(all_waits)), 1) if all_waits else 0.0,
+            "queue_peak_max": max((s.stats.queue_peak for s in self.stations.values() if isinstance(s, QueuedStation)), default=0),
+            "balks_total": sum(s.stats.balks for s in self.stations.values()),
+            "entry_complete_95_s": round(float(np.percentile(entered_times, 95)), 1) if entered_times else None,
+            "exit_complete_s": round(max(0.0, last_exit - last_departure), 1),
+            "bottleneck_count": len(bottlenecks),
+            "bottlenecks": bottlenecks,
+            "completion_ratio": round(len(exited) / max(1, len(self.agents)), 4),
+            "peak_density_pm2": round(density.peak, 2),
+            "peak_density_time_s": density.peak_time_s,
+            "entry_complete_s": max((a.entered_s for a in entered), default=None),
+            "entry_wait_mean_s": round(float(np.mean(entry_waits)), 1) if entry_waits else None,
+            "last_exit_s": max((a.exited_s for a in exited), default=None),
+            "simulated_s": t,
+            "wall_s": round(wall_s, 2),
+            "seed": self.options.seed,
+            "model": self.options.engine.model,
+            "dt_s": self.options.engine.dt_s,
+            "trajectory_sha256": digest,
+            "stations": stations,
+            "zones": zone_rows,
+            "series": {
+                "origin": self.case.demand.arrival.gate_open,
+                "step_s": SERIES_STEP_S,
+                "entered": self._series_entered,
+                "queues": self._series_queues,
+                "zones": zone_series,
+            },
+        }
+        return RunResult(summary, positions, states, self.options.tick_s, self.space, self.stuck_log, density)
+
+
+def simulate(
+    case: Case, options: RunOptions | None = None, on_progress: Callable[[float], None] | None = None
+) -> RunResult:
+    return Run(case, options).run(on_progress)

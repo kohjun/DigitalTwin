@@ -1,0 +1,13 @@
+{
+  "name": "@edt/api-types",
+  "version": "0.1.0",
+  "private": true,
+  "types": "./index.d.ts",
+  "scripts": {
+    "generate": "openapi-typescript openapi.json -o index.d.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "~5.9.3"
+  }
+}

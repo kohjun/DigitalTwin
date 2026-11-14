@@ -1,0 +1,10 @@
+{
+  "name": "digitaltwin",
+  "private": true,
+  "packageManager": "pnpm@9.0.0",
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "typecheck": "pnpm --filter web typecheck",
+    "gen:api": "uv run edt-api-openapi && pnpm --filter @edt/api-types generate"
+  }
+}

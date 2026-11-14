@@ -1,0 +1,85 @@
+{
+  "schema_version": "1.0",
+  "objects": [
+    {
+      "id": "reception_1",
+      "type": "reception",
+      "label": "접수대",
+      "footprint": { "shape": "rect", "center": [5.0, 8.5], "size": [2.4, 0.7], "rotation_deg": 0 },
+      "height_m": 1.0,
+      "blocks_walking": true,
+      "service": {
+        "mode": "servers",
+        "units": 2,
+        "capacity_per_unit": 1,
+        "service_time_s": { "dist": "triangular", "min": 10, "mode": 15, "max": 30 },
+        "turnover_s": { "dist": "fixed", "value": 3 },
+        "hours": [{ "start": "13:30", "end": "15:00" }],
+        "staff_required": 2,
+        "access_point": [5.0, 7.7],
+        "queue": { "path": [[5.0, 7.2], [2.0, 7.2]], "spacing_m": 0.6, "on_full": "wait_outside" },
+        "source": "default"
+      }
+    },
+    {
+      "id": "booth_a",
+      "type": "booth",
+      "label": "게임 부스 A",
+      "footprint": { "shape": "rect", "center": [4.5, 4.0], "size": [3.0, 2.0], "rotation_deg": 0 },
+      "height_m": 2.4,
+      "blocks_walking": true,
+      "service": {
+        "mode": "batch",
+        "units": 1,
+        "capacity_per_unit": 4,
+        "min_start": 2,
+        "service_time_s": { "dist": "triangular", "min": 240, "mode": 300, "max": 420 },
+        "turnover_s": { "dist": "fixed", "value": 30 },
+        "hours": [{ "start": "14:00", "end": "18:00" }],
+        "staff_required": 1,
+        "access_point": [4.5, 2.7],
+        "queue": { "path": [[4.5, 2.2], [9.5, 2.2]], "spacing_m": 0.6, "on_full": "balk" },
+        "source": "default"
+      }
+    },
+    {
+      "id": "booth_b",
+      "type": "booth",
+      "label": "체험 부스 B",
+      "footprint": { "shape": "rect", "center": [13.5, 4.0], "size": [3.0, 2.0], "rotation_deg": 0 },
+      "height_m": 2.4,
+      "blocks_walking": true,
+      "service": {
+        "mode": "servers",
+        "units": 2,
+        "capacity_per_unit": 1,
+        "service_time_s": { "dist": "triangular", "min": 120, "mode": 180, "max": 300 },
+        "turnover_s": { "dist": "fixed", "value": 10 },
+        "hours": [{ "start": "14:00", "end": "18:00" }],
+        "staff_required": 2,
+        "access_point": [13.5, 2.7],
+        "queue": { "path": [[13.5, 2.2], [18.5, 2.2]], "spacing_m": 0.6, "on_full": "balk" },
+        "source": "default"
+      }
+    },
+    {
+      "id": "stage_1",
+      "type": "stage",
+      "label": "메인 무대",
+      "footprint": { "shape": "rect", "center": [13.0, 13.5], "size": [8.0, 2.5], "rotation_deg": 0 },
+      "height_m": 0.6,
+      "blocks_walking": true,
+      "service": {
+        "mode": "open",
+        "area": [[9, 8.5], [17, 8.5], [17, 12], [9, 12]],
+        "density_target_pm2": 1.5,
+        "dwell_time_s": { "dist": "triangular", "min": 300, "mode": 900, "max": 1800 },
+        "hours": [{ "start": "14:30", "end": "17:30" }],
+        "staff_required": 1,
+        "source": "default"
+      }
+    }
+  ],
+  "staff": [],
+  "door_states": []
+}

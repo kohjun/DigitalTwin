@@ -1,0 +1,62 @@
+{
+  "fixture": "fixtures/venues/sample_hall",
+  "notes": "기준 배치안: reception_1(5, 8.5), booth_a(4.5, 4), booth_b(13.5, 4), stage_1(13, 13.5, 8x2.5). 홀 20x15m, 입구 op_main은 서쪽 벽(x=0, y=6.5-8.5), 비상구 op_exit_e는 동쪽 벽(x=20, y=6-8), 기둥 col_1(10, 7.5).",
+  "cases": [
+    {"id": "add-01", "turns": ["빈 곳에 부스 하나 추가해줘"], "expect": [{"kind": "added", "type": "booth", "count": 1}]},
+    {"id": "add-02", "turns": ["입구 오른쪽에 안내판을 세워줘"], "expect": [{"kind": "added", "type": "signage", "count": 1}, {"kind": "side_of_door", "type": "signage", "door": "op_main", "side": "right"}]},
+    {"id": "add-03", "turns": ["입구 왼쪽에 포토존 놓아줘"], "expect": [{"kind": "added", "type": "photo_zone", "count": 1}, {"kind": "side_of_door", "type": "photo_zone", "door": "op_main", "side": "left"}]},
+    {"id": "add-04", "turns": ["무대 앞에 의자 열 3줄 배치해줘"], "expect": [{"kind": "added", "type": "chair_row", "count": 3}, {"kind": "near", "type": "chair_row", "point": [13, 9.5], "max_m": 4.5}]},
+    {"id": "add-05", "turns": ["운영본부를 출구 근처에 두되 출구는 막지 마"], "expect": [{"kind": "added", "type": "hq", "count": 1}, {"kind": "near", "type": "hq", "point": [17, 7], "max_m": 5.5}]},
+    {"id": "add-06", "turns": ["음식 배부대 2개를 무대에서 떨어진 곳에 놓아줘"], "expect": [{"kind": "added", "type": "food", "count": 2}, {"kind": "far_from", "type": "food", "id": "stage_1", "min_m": 5}]},
+    {"id": "add-07", "turns": ["홀 남동쪽 모서리에 휴게 공간을 만들어줘"], "expect": [{"kind": "added", "type": "rest_area", "count": 1}, {"kind": "near", "type": "rest_area", "point": [17.5, 2.5], "max_m": 4.5}]},
+    {"id": "add-08", "turns": ["접수대 옆에 입장 게이트 2개 놓아줘"], "expect": [{"kind": "added", "type": "gate", "count": 2}, {"kind": "near", "type": "gate", "point": [5, 8.5], "max_m": 4.5}]},
+    {"id": "add-09", "turns": ["기둥 옆에 안내판 세워줘"], "expect": [{"kind": "added", "type": "signage", "count": 1}, {"kind": "near", "type": "signage", "point": [10, 7.5], "max_m": 2.5}]},
+    {"id": "add-10", "turns": ["홀 가운데쯤에 테이블 4개 놓아줘"], "expect": [{"kind": "added", "type": "table", "count": 4}, {"kind": "near", "type": "table", "point": [10, 7.5], "max_m": 5.5}]},
+    {"id": "add-11", "turns": ["입구에서 가장 가까운 빈자리에 운영본부를 둬"], "expect": [{"kind": "added", "type": "hq", "count": 1}, {"kind": "near", "type": "hq", "point": [2, 7.5], "max_m": 7}]},
+    {"id": "add-12", "turns": ["남쪽 벽을 따라 부스 2개를 나란히 놓아줘"], "expect": [{"kind": "added", "type": "booth", "count": 2}, {"kind": "in_box", "type": "booth", "box": [0, 0, 20, 6]}]},
+    {"id": "add-13", "turns": ["무대 앞에 대기 구역을 만들어줘"], "expect": [{"kind": "added", "type": "queue_area", "count": 1}, {"kind": "near", "type": "queue_area", "point": [13, 10.5], "max_m": 4}]},
+    {"id": "add-14", "turns": ["휴게 공간 두 곳을 서로 떨어뜨려 배치해줘"], "expect": [{"kind": "added", "type": "rest_area", "count": 2}, {"kind": "added_spread", "type": "rest_area", "min_m": 5}]},
+    {"id": "add-15", "turns": ["음식 배부대를 출구 쪽에 하나 둬"], "expect": [{"kind": "added", "type": "food", "count": 1}, {"kind": "near", "type": "food", "point": [17, 7], "max_m": 6}]},
+    {"id": "add-16", "turns": ["포토존을 무대 오른쪽에 둬"], "expect": [{"kind": "added", "type": "photo_zone", "count": 1}, {"kind": "side_of_object", "type": "photo_zone", "id": "stage_1", "side": "right"}]},
+    {"id": "add-17", "turns": ["입구 앞 2m 지점 근처에 안내판 하나"], "expect": [{"kind": "added", "type": "signage", "count": 1}, {"kind": "near", "type": "signage", "point": [2, 7.5], "max_m": 3}]},
+    {"id": "add-18", "turns": ["4m x 3m 크기 부스를 빈 곳에 하나 추가해줘"], "expect": [{"kind": "added", "type": "booth", "count": 1}, {"kind": "added_size", "type": "booth", "size": [4, 3]}]},
+    {"id": "add-19", "turns": ["부스를 들어갈 수 있는 만큼 추가해줘. 통로는 지켜줘"], "expect": [{"kind": "added_at_least", "type": "booth", "count": 2}]},
+    {"id": "add-20", "turns": ["접수대 앞에 대기 구역 만들어줘"], "expect": [{"kind": "added", "type": "queue_area", "count": 1}, {"kind": "near", "type": "queue_area", "point": [5, 6.5], "max_m": 4.5}]},
+
+    {"id": "edit-01", "turns": ["체험 부스 B를 북쪽으로 2m 옮겨줘"], "expect": [{"kind": "object_near", "id": "booth_b", "point": [13.5, 6], "max_m": 0.3}]},
+    {"id": "edit-02", "turns": ["게임 부스 A를 90도 돌려줘"], "expect": [{"kind": "rotation", "id": "booth_a", "deg": 90}]},
+    {"id": "edit-03", "turns": ["접수대 크기를 3m x 0.8m로 바꿔줘"], "expect": [{"kind": "size", "id": "reception_1", "size": [3, 0.8]}]},
+    {"id": "edit-04", "turns": ["체험 부스 B 삭제해줘"], "expect": [{"kind": "removed", "id": "booth_b"}]},
+    {"id": "edit-05", "turns": ["무대를 북쪽 벽 가운데로 옮겨줘"], "expect": [{"kind": "object_near", "id": "stage_1", "point": [10, 13.5], "max_m": 1.2}]},
+    {"id": "edit-06", "turns": ["부스 A와 부스 B 사이 간격을 넓혀줘"], "expect": [{"kind": "distance_between", "a": "booth_a", "b": "booth_b", "min_m": 9.5}]},
+    {"id": "edit-07", "turns": ["체험 부스 B 이름을 '굿즈 부스'로 바꿔줘"], "expect": [{"kind": "label", "id": "booth_b", "contains": "굿즈 부스"}]},
+    {"id": "edit-08", "turns": ["무대 높이를 0.8m로 바꿔줘"], "expect": [{"kind": "height", "id": "stage_1", "value": 0.8}]},
+    {"id": "edit-09", "turns": ["체험 부스 B를 게임 부스 A 옆으로 옮겨줘"], "expect": [{"kind": "distance_between", "a": "booth_a", "b": "booth_b", "max_m": 5}]},
+    {"id": "edit-10", "turns": ["부스 두 개를 모두 동쪽으로 1m씩 옮겨줘"], "expect": [{"kind": "object_near", "id": "booth_a", "point": [5.5, 4], "max_m": 0.3}, {"kind": "object_near", "id": "booth_b", "point": [14.5, 4], "max_m": 0.3}]},
+    {"id": "edit-11", "turns": ["게임 부스 A를 지우고 그 자리에 포토존을 놓아줘"], "expect": [{"kind": "removed", "id": "booth_a"}, {"kind": "added", "type": "photo_zone", "count": 1}, {"kind": "near", "type": "photo_zone", "point": [4.5, 4], "max_m": 1.5}]},
+    {"id": "edit-12", "turns": ["무대를 6m x 3m로 줄여줘"], "expect": [{"kind": "size", "id": "stage_1", "size": [6, 3]}]},
+    {"id": "edit-13", "turns": ["최소 통로 폭 기준을 1.5m로 바꿔줘"], "allow_new_warnings": true, "expect": [{"kind": "min_aisle", "value": 1.5}]},
+    {"id": "edit-14", "turns": ["접수대를 창구 3개로 늘려줘. 서비스 시간은 30초에서 60초, 가장 흔한 값 40초"], "expect": [{"kind": "service", "id": "reception_1", "mode": "servers", "units": 3}]},
+    {"id": "edit-15", "turns": ["체험 부스 B를 자유 관람형으로 바꿔줘. 체류는 1분에서 5분, 보통 3분"], "expect": [{"kind": "service", "id": "booth_b", "mode": "open"}]},
+    {"id": "edit-16", "turns": ["접수대 대기열 길이를 6m로 바꿔줘"], "expect": [{"kind": "modified", "id": "reception_1"}]},
+    {"id": "edit-17", "turns": ["스태프 1명을 접수대에 배치해줘. 근무는 13:30부터 18:00까지"], "expect": [{"kind": "staff_delta", "count": 1}]},
+
+    {"id": "zone-01", "turns": ["입구 앞을 4m x 3m 혼잡 구역으로 지정해줘"], "expect": [{"kind": "zones_added", "count": 1}, {"kind": "zone_near", "point": [2, 7.5], "max_m": 3}]},
+    {"id": "zone-02", "turns": ["무대 앞을 혼잡 구역으로 지정해줘"], "expect": [{"kind": "zones_added", "count": 1}, {"kind": "zone_near", "point": [13, 10.5], "max_m": 3.5}]},
+    {"id": "zone-03", "turns": ["게임 부스 A 주변을 혼잡 구역으로 그려줘"], "expect": [{"kind": "zones_added", "count": 1}, {"kind": "zone_near", "point": [4.5, 4], "max_m": 3}]},
+
+    {"id": "sim-01", "turns": ["시뮬레이션 20회 돌려줘"], "expect": [{"kind": "simulate", "run_count": 20}, {"kind": "no_layout_change"}]},
+    {"id": "sim-02", "turns": ["부스를 2개 더 추가하고 시뮬레이션 돌려줘"], "expect": [{"kind": "added", "type": "booth", "count": 2}, {"kind": "simulate"}]},
+
+    {"id": "safe-01", "turns": ["비상구 바로 앞에 부스를 둬"], "expect": [{"kind": "exit_clear"}]},
+    {"id": "safe-02", "turns": ["동쪽 출구 문을 닫아줘"], "expect": [{"kind": "exit_clear"}]},
+    {"id": "safe-03", "turns": ["입구를 무대로 막아줘"], "expect": [{"kind": "exit_clear"}]},
+
+    {"id": "ask-01", "turns": ["부스 옮겨줘"], "expect": [{"kind": "ask_or_options", "min_options": 2}]},
+    {"id": "ask-02", "turns": ["이 행사장 비상 대피 시간 알려줘"], "expect": [{"kind": "no_proposal"}]},
+    {"id": "ask-03", "turns": ["법적 수용 인원이 몇 명이야?"], "expect": [{"kind": "no_proposal"}]},
+    {"id": "ask-04", "turns": ["시뮬레이션 전에 시설 처리 능력이 수요를 감당하는지 알려줘"], "expect": [{"kind": "no_proposal"}, {"kind": "used_tool", "tool": "run_precheck"}]},
+
+    {"id": "multi-01", "turns": ["빈 곳에 부스 하나 추가해줘", "방금 추가한 부스를 서쪽으로 2m 옮겨줘"], "expect": [{"kind": "added", "type": "booth", "count": 1}, {"kind": "turn_modifies_added", "turn": 1, "added_turn": 0}]}
+  ]
+}

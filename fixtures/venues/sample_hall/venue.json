@@ -1,0 +1,128 @@
+{
+  "schema_version": "1.0",
+  "units": "m",
+  "origin_note": "메인 홀 남서쪽 내부 모서리",
+  "floors": [
+    {
+      "id": "fl_1",
+      "name": "1F",
+      "elevation_m": 0.0,
+      "spaces": [
+        {
+          "id": "sp_hall",
+          "name": "메인 홀",
+          "kind": "hall",
+          "boundary": [[0, 0], [20, 0], [20, 15], [0, 15]],
+          "ceiling_m": 5.0,
+          "clear_height_m": 4.4,
+          "source": "default"
+        },
+        {
+          "id": "sp_lobby",
+          "name": "로비",
+          "kind": "corridor",
+          "boundary": [[-4, 6], [-0.2, 6], [-0.2, 9], [-4, 9]],
+          "ceiling_m": 2.7,
+          "clear_height_m": 2.5,
+          "source": "default"
+        }
+      ],
+      "openings": [
+        {
+          "id": "op_street",
+          "kind": "door",
+          "space_id": "sp_lobby",
+          "edge_index": 3,
+          "offset_m": 0.5,
+          "width_m": 2.0,
+          "height_m": 2.2,
+          "connects_to": "outside",
+          "roles": ["main_entrance"],
+          "passable": true,
+          "swing": { "hinge": "start", "direction": "out_of_space", "leaves": 2 },
+          "source": "default"
+        },
+        {
+          "id": "op_main",
+          "kind": "door",
+          "space_id": "sp_hall",
+          "edge_index": 3,
+          "offset_m": 6.5,
+          "width_m": 2.0,
+          "height_m": 2.2,
+          "connects_to": "sp_lobby",
+          "roles": ["entrance"],
+          "passable": true,
+          "swing": { "hinge": "start", "direction": "into_space", "leaves": 2 },
+          "source": "default"
+        },
+        {
+          "id": "op_exit_e",
+          "kind": "door",
+          "space_id": "sp_hall",
+          "edge_index": 1,
+          "offset_m": 6.0,
+          "width_m": 2.0,
+          "height_m": 2.2,
+          "connects_to": "outside",
+          "roles": ["exit", "emergency_exit"],
+          "passable": true,
+          "swing": { "hinge": "end", "direction": "out_of_space", "leaves": 2 },
+          "source": "default"
+        },
+        {
+          "id": "op_win_1",
+          "kind": "window",
+          "space_id": "sp_hall",
+          "edge_index": 0,
+          "offset_m": 4.0,
+          "width_m": 3.0,
+          "height_m": 1.5,
+          "sill_m": 0.9,
+          "passable": false,
+          "source": "default"
+        }
+      ],
+      "columns": [
+        {
+          "id": "col_1",
+          "footprint": { "shape": "rect", "center": [10, 7.5], "size": [0.6, 0.6], "rotation_deg": 0 },
+          "source": "default"
+        }
+      ],
+      "fixed_objects": [
+        {
+          "id": "fx_counter",
+          "kind": "counter",
+          "footprint": { "shape": "rect", "center": [18.5, 13.5], "size": [2.4, 0.7], "rotation_deg": 0 },
+          "height_m": 1.1,
+          "mobility": "fixed",
+          "source": "default"
+        }
+      ],
+      "floor_zones": [
+        {
+          "id": "fz_step",
+          "kind": "step",
+          "boundary": [[0, 12], [4, 12], [4, 15], [0, 15]],
+          "level_m": 0.3,
+          "walkable": false,
+          "source": "default"
+        }
+      ],
+      "overhead_obstructions": [],
+      "no_go_zones": [
+        {
+          "id": "ng_storage",
+          "boundary": [[16, 0], [20, 0], [20, 1.5], [16, 1.5]],
+          "reason": "창고 앞 통행 금지"
+        }
+      ],
+      "safety_assets": [
+        { "id": "sa_1", "kind": "extinguisher", "position": [0.3, 10.0] }
+      ]
+    }
+  ],
+  "vertical_links": [],
+  "inventory": []
+}

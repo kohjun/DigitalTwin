@@ -1,0 +1,212 @@
+"""시뮬레이션 입력의 고정 형식과 기본값 채우기. API와 워커가 함께 씁니다."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from pydantic import Field
+
+from .geometry import footprint_polygon
+from .schema import (
+    Arrival,
+    Bin,
+    DemandPlan,
+    Departure,
+    Doc,
+    FixedDist,
+    Itinerary,
+    LayoutDoc,
+    LayoutObject,
+    NormalDist,
+    OpenService,
+    Profile,
+    TimeWindow,
+    TriangularDist,
+    VenueGeometry,
+    clock_to_s,
+)
+
+if TYPE_CHECKING:
+    from .behavior import BehaviorParams
+
+ENGINE_NAME = "jupedsim"
+ENGINE_VERSION = "1.4.2"
+GATE_LEAD_MIN = 30
+ARRIVAL_BIN_MIN = 10
+ARRIVAL_WEIGHTS = (0.15, 0.25, 0.25, 0.2, 0.1, 0.05)
+DEPARTURE_WEIGHTS = (0.3, 0.7)
+LAST_MINUTE = 24 * 60 - 1
+
+
+class EngineSettings(Doc):
+    name: str = ENGINE_NAME
+    version: str = ENGINE_VERSION
+    model: str = "cfs"
+    dt_s: float = 0.025
+    time_gap_s: float = 0.6
+    radius_m: float = 0.2
+    behavior_tick_s: float = 1.0
+
+
+class SimulationInput(Doc):
+    """재실행에 필요한 모든 것을 담는 불변 입력입니다."""
+
+    schema_version: str = "1.0"
+    venue: VenueGeometry
+    layout: LayoutDoc
+    demand: DemandPlan
+    engine: EngineSettings = EngineSettings()
+    compiler_version: str
+    defaults_used: list[str] = Field(default_factory=list)
+    scenario_name: str | None = None
+    seeds: list[int]
+    # 결과 형식이 바뀌면 올립니다. 입력이 같아도 새 형식으로 다시 실행되게 합니다 (2: 5분 시계열 추가).
+    metrics_version: int = 2
+
+
+# 처리 능력을 입력받기 전(M4)까지 쓰는 시설 유형별 기본값입니다: 방문 확률, 체류 시간, 주변 이용 범위(m).
+_TYPE_DEFAULTS: dict[str, tuple[float, tuple[float, float, float], float]] = {
+    "booth": (0.6, (60, 180, 300), 1.5),
+    "stage": (0.6, (300, 900, 1800), 3.0),
+    "food": (0.5, (60, 120, 240), 1.5),
+    "photo_zone": (0.4, (30, 90, 180), 1.5),
+    "reception": (1.0, (15, 30, 60), 1.5),
+    "rest_area": (0.0, (120, 300, 600), 0.0),
+}
+
+
+def _clock(minutes: int) -> str:
+    bounded = max(0, min(LAST_MINUTE, minutes))
+    return f"{bounded // 60:02d}:{bounded % 60:02d}"
+
+
+def _split(total: int, weights: tuple[float, ...]) -> list[int]:
+    """합계가 정확히 total이 되도록 최대 나머지 방식으로 나눕니다."""
+    exact = [total * w for w in weights]
+    counts = [int(v) for v in exact]
+    order = sorted(range(len(weights)), key=lambda i: (counts[i] - exact[i], i))
+    for i in order[: total - sum(counts)]:
+        counts[i] += 1
+    return counts
+
+
+def default_demand(starts_at: str, ends_at: str, participants: int) -> DemandPlan:
+    """행사 시간과 인원으로 첫 수요 계획을 만듭니다. 모든 값은 사용자가 고칠 수 있는 추정치입니다."""
+    start = clock_to_s(starts_at) // 60
+    end = clock_to_s(ends_at) // 60
+    gate = max(0, start - GATE_LEAD_MIN)
+    arrival_bins = [
+        Bin(start=_clock(gate + i * ARRIVAL_BIN_MIN), end=_clock(gate + (i + 1) * ARRIVAL_BIN_MIN), count=count)
+        for i, count in enumerate(_split(participants, ARRIVAL_WEIGHTS))
+    ]
+    last_arrival = gate + len(ARRIVAL_WEIGHTS) * ARRIVAL_BIN_MIN
+    leave_from = max(last_arrival, end - 60)
+    middle = (leave_from + max(end, leave_from + 2)) // 2
+    close = max(end, leave_from + 2)
+    counts = _split(participants, DEPARTURE_WEIGHTS)
+    return DemandPlan(
+        schema_version="1.0",
+        total_participants=participants,
+        arrival=Arrival(
+            gate_open=_clock(gate),
+            official_start=_clock(start),
+            bins=arrival_bins,
+            group_size={"1": 0.4, "2": 0.4, "3": 0.1, "4": 0.1},
+            source="default",
+        ),
+        departure=Departure(
+            mode="bins",
+            bins=[
+                Bin(start=_clock(leave_from), end=_clock(middle), count=counts[0]),
+                Bin(start=_clock(middle), end=_clock(close), count=counts[1]),
+            ],
+            source="default",
+        ),
+        profiles=[
+            Profile(
+                id="general",
+                share=1.0,
+                speed_mps=NormalDist(dist="normal", mean=1.2, sd=0.2, min=0.6, max=1.8),
+                visit_probability={},
+                revisit_probability=0.1,
+                rest_probability=0.3,
+                patience_s=TriangularDist(dist="triangular", min=300, mode=900, max=1800),
+                source="default",
+            )
+        ],
+        itinerary=Itinerary(),
+    )
+
+
+def _default_service(item: LayoutObject, gate_open: str, closes: str, behavior: BehaviorParams | None) -> OpenService | None:
+    defaults = _TYPE_DEFAULTS.get(item.type)
+    if defaults is None:
+        return None
+    _, dwell, reach = defaults
+    x0, y0, x1, y1 = footprint_polygon(item.footprint).bounds
+    area = [(x0 - reach, y0 - reach), (x1 + reach, y0 - reach), (x1 + reach, y1 + reach), (x0 - reach, y1 + reach)]
+    calibrated = behavior.types.get(item.type) if behavior else None
+    if calibrated is not None and calibrated.duration_s is not None:
+        dwell_time, source = calibrated.duration_s, "observed"
+    else:
+        dwell_time = (
+            TriangularDist(dist="triangular", min=dwell[0], mode=dwell[1], max=dwell[2])
+            if dwell[0] < dwell[2]
+            else FixedDist(dist="fixed", value=dwell[0])
+        )
+        source = "default"
+    return OpenService(
+        mode="open",
+        area=area,
+        density_target_pm2=1.5,
+        dwell_time_s=dwell_time,
+        hours=[TimeWindow(start=gate_open, end=closes)],
+        source=source,
+    )
+
+
+def _type_visit(kind: str, behavior: BehaviorParams | None) -> float:
+    calibrated = behavior.types.get(kind) if behavior else None
+    if calibrated is not None and calibrated.visit_probability is not None:
+        return calibrated.visit_probability
+    return _TYPE_DEFAULTS.get(kind, (0.5,))[0]
+
+
+def prepare_for_simulation(
+    layout: LayoutDoc, demand: DemandPlan, behavior: BehaviorParams | None = None
+) -> tuple[LayoutDoc, DemandPlan, list[str]]:
+    """처리 능력이 없는 시설에 유형별 기본값을 채웁니다. 무엇을 채웠는지 함께 돌려줍니다.
+
+    behavior는 같은 유형 행사에서 보정한 값이며, 사용자가 입력한 값은 덮어쓰지 않습니다."""
+    gate_open = demand.arrival.gate_open
+    last_end = max(clock_to_s(b.end) for b in demand.departure.bins) // 60
+    closes = _clock(last_end + 30)
+
+    used: list[str] = []
+    objects: list[LayoutObject] = []
+    for item in layout.objects:
+        if item.service is None:
+            service = _default_service(item, gate_open, closes, behavior)
+            if service is not None:
+                item = item.model_copy(update={"service": service})
+                used.append(item.id)
+        objects.append(item)
+    resolved = layout.model_copy(update={"objects": objects})
+
+    destinations = [o for o in objects if o.service is not None]
+    profiles = []
+    for profile in demand.profiles:
+        # 사용자가 정한 값이 우선이고, 없는 시설은 유형별 기본값을 씁니다. 삭제된 시설의 값은 버립니다.
+        visits = {
+            o.id: profile.visit_probability.get(o.id, _type_visit(o.type, behavior))
+            for o in destinations
+            if o.type != "reception" or o.id in profile.visit_probability
+        }
+        profiles.append(profile.model_copy(update={"visit_probability": {k: v for k, v in visits.items() if v > 0}}))
+
+    itinerary = demand.itinerary
+    if not itinerary.prefix:
+        first_reception = next((o.id for o in destinations if o.type == "reception"), None)
+        if first_reception:
+            itinerary = itinerary.model_copy(update={"prefix": [first_reception]})
+    return resolved, demand.model_copy(update={"profiles": profiles, "itinerary": itinerary}), used

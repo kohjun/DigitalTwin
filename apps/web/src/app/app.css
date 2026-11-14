@@ -1,0 +1,344 @@
+/* 앱 전역 기본과 도면 캔버스(SVG) 스타일. 색은 모두 tokens.css 변수입니다. */
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--gray-100);
+  color: var(--gray-900);
+}
+
+/* ---------- 속성 패널 보조 (공간 등록 Inspector) ---------- */
+.sub {
+  margin: 2px 0 0;
+  color: var(--gray-600);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+  margin-bottom: var(--space-4);
+  border-bottom: var(--border-hair) solid var(--gray-200);
+}
+
+.fields:last-child {
+  border-bottom: 0;
+  margin-bottom: 0;
+}
+
+.fields h3 {
+  margin: 0;
+  font: 600 14px/20px var(--font-sans);
+  color: var(--gray-900);
+}
+
+.readout {
+  margin: 0;
+  color: var(--gray-600);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+label.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13px;
+  color: var(--gray-900);
+  cursor: pointer;
+}
+
+label.check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--brand-600);
+}
+
+.measure .et-num-input {
+  border-color: var(--success-border);
+}
+
+tr.bad td {
+  color: var(--danger-text);
+}
+
+/* ---------- 도면 캔버스 ---------- */
+.plan,
+.plan-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.plan {
+  position: relative;
+}
+
+.plan-svg {
+  display: block;
+  background: var(--canvas-bg);
+  touch-action: none;
+}
+
+.plan-svg:not(.tool-select) {
+  cursor: crosshair;
+}
+
+.plan-hint {
+  position: absolute;
+  left: 50%;
+  top: var(--space-3);
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 4px var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--gray-800);
+  color: var(--gray-0);
+  font-size: 12px;
+  line-height: 16px;
+  pointer-events: none;
+  z-index: var(--z-overlay);
+}
+
+.plan-fit {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  z-index: var(--z-overlay);
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
+  border: var(--border-hair) solid var(--gray-500);
+  border-radius: var(--radius-sm);
+  background: var(--gray-0);
+  color: var(--gray-700);
+  font: 600 13px/18px var(--font-sans);
+  cursor: pointer;
+  box-shadow: var(--shadow-2);
+}
+
+.plan-fit:hover {
+  background: var(--gray-50);
+  color: var(--gray-900);
+}
+
+.grid {
+  stroke: var(--gray-200);
+  stroke-width: 1;
+}
+
+.grid.major {
+  stroke: var(--gray-300);
+}
+
+.space {
+  fill: var(--brand-50);
+  fill-opacity: 0.75;
+}
+
+.space.selected {
+  fill: var(--brand-100);
+  fill-opacity: 0.9;
+}
+
+.edge {
+  stroke: var(--gray-800);
+  stroke-width: 2;
+}
+
+.edge.measured {
+  stroke: var(--success-text);
+  stroke-width: 3;
+}
+
+.edge.selected {
+  stroke: var(--brand-600);
+  stroke-width: 3;
+}
+
+.edge-hit {
+  stroke: transparent;
+  stroke-width: 12;
+  cursor: pointer;
+}
+
+.vertex {
+  fill: var(--gray-0);
+  stroke: var(--brand-600);
+  stroke-width: 2;
+  cursor: move;
+}
+
+.dim,
+.space-name {
+  font: 400 11px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  fill: var(--gray-600);
+  text-anchor: middle;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: var(--canvas-bg);
+  stroke-width: 3px;
+}
+
+.dim.measured {
+  fill: var(--success-text);
+}
+
+.dim.live {
+  fill: var(--brand-700);
+  font-weight: 600;
+  text-anchor: start;
+}
+
+.space-name {
+  font-weight: 600;
+  fill: var(--gray-900);
+  text-anchor: start;
+}
+
+.opening {
+  stroke-width: 5;
+}
+
+.opening.door {
+  stroke: var(--success-text);
+}
+
+.opening.window {
+  stroke: var(--info-text);
+}
+
+.opening.selected {
+  stroke: var(--brand-600);
+}
+
+.door-arc {
+  fill: none;
+  stroke: var(--success-border);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.column,
+.fixed {
+  fill: var(--gray-500);
+  stroke: var(--gray-700);
+  cursor: move;
+}
+
+.fixed {
+  fill: var(--gray-300);
+}
+
+.zone,
+.nogo {
+  cursor: pointer;
+}
+
+.zone {
+  fill: var(--warning-bg);
+  fill-opacity: 0.85;
+  stroke: var(--warning-border);
+  stroke-dasharray: 5 3;
+}
+
+.nogo {
+  fill: var(--danger-bg);
+  fill-opacity: 0.85;
+  stroke: var(--danger-text);
+  stroke-dasharray: 5 3;
+}
+
+.safety {
+  fill: var(--danger-text);
+  stroke: var(--gray-0);
+  stroke-width: 2;
+  cursor: move;
+}
+
+.column.selected,
+.fixed.selected,
+.zone.selected,
+.nogo.selected,
+.safety.selected {
+  stroke: var(--brand-600);
+  stroke-width: 3;
+}
+
+.span {
+  stroke: var(--success-text);
+  stroke-width: 2;
+  stroke-dasharray: 6 3;
+}
+
+.draft {
+  fill: var(--brand-50);
+  fill-opacity: 0.8;
+  stroke: var(--brand-600);
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+}
+
+.cursor {
+  fill: var(--brand-600);
+  pointer-events: none;
+}
+
+.cursor.hit {
+  fill: none;
+  stroke: var(--warning-border);
+  stroke-width: 2;
+}
+
+.dxf-line {
+  stroke: var(--gray-400);
+  stroke-width: 1;
+}
+
+.dxf-polygon {
+  fill: var(--info-bg);
+  fill-opacity: 0.6;
+  stroke: var(--info-border);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+/* ---------- 3D 모델 확인 창 ---------- */
+.gp-modal {
+  position: fixed;
+  inset: var(--space-6);
+  z-index: var(--z-modal);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--gray-0);
+  box-shadow: var(--shadow-4);
+}
+
+.gp-modal__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--border-hair) solid var(--gray-200);
+}
+
+.gp-modal__body {
+  flex: 1;
+  min-height: 0;
+  background: var(--canvas-bg);
+}

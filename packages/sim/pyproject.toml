@@ -1,0 +1,16 @@
+[project]
+name = "edt-sim"
+version = "0.1.0"
+description = "수요 생성, 행동 모델, JuPedSim 어댑터, 재생 데이터 출력"
+requires-python = ">=3.13,<3.14"
+dependencies = ["edt-domain", "jupedsim==1.4.2", "numpy>=2"]
+
+[project.scripts]
+edt-sim = "edt_sim.cli:main"
+
+[tool.uv.sources]
+edt-domain = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"

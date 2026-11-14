@@ -1,0 +1,18 @@
+[project]
+name = "edt-worker"
+version = "0.1.0"
+description = "시뮬레이션 회차를 처리하는 작업자"
+requires-python = ">=3.13,<3.14"
+dependencies = ["edt-api", "edt-domain", "edt-sim"]
+
+[project.scripts]
+edt-worker = "edt_worker.main:main"
+
+[tool.uv.sources]
+edt-api = { workspace = true }
+edt-domain = { workspace = true }
+edt-sim = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"

@@ -1,0 +1,28 @@
+[project]
+name = "edt-api"
+version = "0.1.0"
+description = "공간 등록과 행사 데이터를 다루는 API 서버"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "edt-domain",
+  "fastapi>=0.115",
+  "uvicorn>=0.32",
+  "sqlalchemy>=2.0.36",
+  "psycopg[binary]>=3.2",
+  "alembic>=1.14",
+  "python-multipart>=0.0.18",
+  "ezdxf>=1.3",
+  "pypdfium2>=4.30",
+  "pillow>=11",
+]
+
+[project.scripts]
+edt-api = "edt_api.main:serve"
+edt-api-openapi = "edt_api.main:export_openapi"
+
+[tool.uv.sources]
+edt-domain = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"

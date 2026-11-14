@@ -1,0 +1,361 @@
+"""공간·행사 문서 규격. docs/03-data-model.md를 코드로 옮긴 유일한 원본입니다."""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+Point = tuple[float, float]
+Size = tuple[float, float]
+Ring = Annotated[list[Point], Field(min_length=3)]
+Clock = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+Source = Literal["measured", "observed", "drawing", "estimated", "default"]
+Role = Literal["main_entrance", "entrance", "exit", "emergency_exit"]
+
+
+def clock_to_s(clock: str) -> int:
+    """"HH:MM"을 자정 기준 초로 바꿉니다."""
+    hours, minutes = clock.split(":")
+    return int(hours) * 3600 + int(minutes) * 60
+
+
+class Doc(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+# 공통 --------------------------------------------------------------------------
+
+
+class RectFootprint(Doc):
+    shape: Literal["rect"]
+    center: Point
+    size: Size
+    rotation_deg: float = 0.0
+
+
+class CircleFootprint(Doc):
+    shape: Literal["circle"]
+    center: Point
+    radius_m: float
+
+
+class PolygonFootprint(Doc):
+    shape: Literal["polygon"]
+    points: Ring
+
+
+Footprint = Annotated[RectFootprint | CircleFootprint | PolygonFootprint, Field(discriminator="shape")]
+
+
+class FixedDist(Doc):
+    dist: Literal["fixed"]
+    value: float
+
+
+class TriangularDist(Doc):
+    dist: Literal["triangular"]
+    min: float
+    mode: float
+    max: float
+
+
+class NormalDist(Doc):
+    dist: Literal["normal"]
+    mean: float
+    sd: float
+    min: float | None = None
+    max: float | None = None
+
+
+class ExponentialDist(Doc):
+    dist: Literal["exponential"]
+    mean: float = Field(gt=0)
+
+
+Distribution = Annotated[FixedDist | TriangularDist | NormalDist | ExponentialDist, Field(discriminator="dist")]
+
+
+class TimeWindow(Doc):
+    start: Clock
+    end: Clock
+
+
+# 공간 --------------------------------------------------------------------------
+
+
+class Space(Doc):
+    id: str
+    name: str
+    kind: str
+    boundary: Ring
+    ceiling_m: float
+    clear_height_m: float
+    source: Source
+
+
+class Swing(Doc):
+    hinge: Literal["start", "end"]
+    direction: Literal["into_space", "out_of_space"]
+    leaves: int = 1
+
+
+class Opening(Doc):
+    id: str
+    kind: Literal["door", "window"]
+    space_id: str
+    edge_index: int
+    offset_m: float
+    width_m: float
+    height_m: float
+    sill_m: float | None = None
+    connects_to: str | None = None
+    roles: list[Role] = []
+    passable: bool
+    swing: Swing | None = None
+    source: Source
+
+
+class Column(Doc):
+    id: str
+    footprint: Footprint
+    source: Source
+
+
+class FixedObject(Doc):
+    id: str
+    kind: str
+    footprint: Footprint
+    height_m: float
+    mobility: Literal["fixed", "movable", "confirm"]
+    source: Source
+
+
+class FloorZone(Doc):
+    id: str
+    kind: str
+    boundary: Ring
+    level_m: float
+    walkable: bool
+    source: Source
+
+
+class OverheadObstruction(Doc):
+    id: str
+    kind: str
+    footprint: Footprint
+    bottom_m: float
+    source: Source
+
+
+class NoGoZone(Doc):
+    id: str
+    boundary: Ring
+    reason: str
+
+
+class SafetyAsset(Doc):
+    id: str
+    kind: str
+    position: Point
+
+
+class Floor(Doc):
+    id: str
+    name: str
+    elevation_m: float
+    spaces: list[Space]
+    openings: list[Opening] = []
+    columns: list[Column] = []
+    fixed_objects: list[FixedObject] = []
+    floor_zones: list[FloorZone] = []
+    overhead_obstructions: list[OverheadObstruction] = []
+    no_go_zones: list[NoGoZone] = []
+    safety_assets: list[SafetyAsset] = []
+
+
+class VerticalLink(Doc):
+    id: str
+    kind: Literal["stairs", "ramp", "elevator"]
+    from_floor: str
+    to_floor: str
+    width_m: float
+    step_height_m: float | None = None
+    step_count: int | None = None
+    source: Source
+
+
+class InventoryItem(Doc):
+    kind: str
+    size: Size
+    count: int
+
+
+class VenueGeometry(Doc):
+    schema_version: str
+    units: Literal["m"]
+    origin_note: str
+    floors: list[Floor] = Field(min_length=1)
+    vertical_links: list[VerticalLink] = []
+    inventory: list[InventoryItem] = []
+
+
+# 배치안 ------------------------------------------------------------------------
+
+
+class QueueSpec(Doc):
+    path: list[Point] = Field(min_length=2)
+    spacing_m: float = Field(default=0.6, gt=0.3)
+    on_full: Literal["balk", "wait_outside"] = "balk"
+
+
+class _QueuedService(Doc):
+    units: int = Field(default=1, ge=1)
+    capacity_per_unit: int = Field(default=1, ge=1)
+    service_time_s: Distribution
+    turnover_s: Distribution = FixedDist(dist="fixed", value=0.0)
+    hours: list[TimeWindow]
+    staff_required: int = 0
+    access_point: Point
+    queue: QueueSpec
+    source: Source
+
+
+class ServersService(_QueuedService):
+    mode: Literal["servers"]
+
+
+class BatchService(_QueuedService):
+    mode: Literal["batch"]
+    min_start: int = Field(default=1, ge=1)
+
+
+class OpenService(Doc):
+    mode: Literal["open"]
+    area: Ring
+    density_target_pm2: float = Field(gt=0)
+    dwell_time_s: Distribution
+    hours: list[TimeWindow]
+    staff_required: int = 0
+    source: Source
+
+
+Service = Annotated[ServersService | BatchService | OpenService, Field(discriminator="mode")]
+
+
+class LayoutObject(Doc):
+    id: str
+    type: str
+    label: str
+    footprint: Footprint
+    height_m: float
+    blocks_walking: bool = True
+    service: Service | None = None
+
+
+class Shift(Doc):
+    start: Clock
+    end: Clock
+
+
+class StaffAssignment(Doc):
+    id: str
+    role: str
+    assigned_object: str | None = None
+    zone: Ring | None = None
+    position: Point
+    shift: Shift
+
+
+class DoorState(Doc):
+    opening_id: str
+    passable: bool
+    use: list[Literal["entry", "exit"]] | None = None
+
+
+class Zone(Doc):
+    """혼잡도를 따로 보고 싶은 영역입니다. 현장에서 인원을 세는 단위이기도 합니다. 겹쳐도 됩니다."""
+
+    id: str = Field(min_length=1, max_length=60)
+    label: str = Field(min_length=1, max_length=60)
+    polygon: list[Point] = Field(min_length=3, max_length=200)
+
+
+class LayoutDoc(Doc):
+    schema_version: str
+    objects: list[LayoutObject] = []
+    zones: list[Zone] = []
+    staff: list[StaffAssignment] = []
+    door_states: list[DoorState] = []
+    min_aisle_m: float = Field(default=1.2, gt=0)
+
+
+# 수요 --------------------------------------------------------------------------
+
+
+class Bin(Doc):
+    start: Clock
+    end: Clock
+    count: int = Field(ge=0)
+
+
+class Arrival(Doc):
+    gate_open: Clock
+    official_start: Clock
+    mode: Literal["free", "timed"] = "free"
+    bins: list[Bin] = Field(min_length=1)
+    group_size: dict[str, float]
+    reentry_allowed: bool = False
+    source: Source
+
+
+class Departure(Doc):
+    mode: Literal["bins"]
+    bins: list[Bin] = Field(min_length=1)
+    source: Source
+
+
+class Profile(Doc):
+    id: str
+    share: float = Field(gt=0, le=1)
+    speed_mps: Distribution
+    visit_probability: dict[str, float]
+    revisit_probability: float = 0.0
+    rest_probability: float = 0.0
+    patience_s: Distribution
+    source: Source
+
+
+class Itinerary(Doc):
+    prefix: list[str] = []
+    free_visit: bool = True
+    suffix: list[str] = []
+
+
+class Program(Doc):
+    object_id: str
+    start: Clock
+    end: Clock
+    attendance: float
+    source: Source
+
+
+class DemandPlan(Doc):
+    schema_version: str
+    total_participants: int = Field(gt=0)
+    arrival: Arrival
+    departure: Departure
+    profiles: list[Profile] = Field(min_length=1)
+    itinerary: Itinerary = Itinerary()
+    programs: list[Program] = []
+
+    @model_validator(mode="after")
+    def _totals_match(self) -> DemandPlan:
+        for name, bins in (("arrival", self.arrival.bins), ("departure", self.departure.bins)):
+            if sum(b.count for b in bins) != self.total_participants:
+                raise ValueError(f"{name} 구간 인원 합이 total_participants와 다릅니다")
+        if abs(sum(p.share for p in self.profiles) - 1.0) > 1e-6:
+            raise ValueError("프로필 share 합은 1이어야 합니다")
+        if abs(sum(self.arrival.group_size.values()) - 1.0) > 1e-6:
+            raise ValueError("group_size 확률 합은 1이어야 합니다")
+        return self

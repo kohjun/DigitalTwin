@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0",
+  "total_participants": 50,
+  "arrival": {
+    "gate_open": "13:30",
+    "official_start": "14:00",
+    "mode": "free",
+    "bins": [
+      { "start": "13:30", "end": "13:40", "count": 12 },
+      { "start": "13:40", "end": "13:50", "count": 16 },
+      { "start": "13:50", "end": "14:00", "count": 13 },
+      { "start": "14:00", "end": "14:10", "count": 9 }
+    ],
+    "group_size": { "1": 0.4, "2": 0.4, "3": 0.1, "4": 0.1 },
+    "reentry_allowed": false,
+    "source": "default"
+  },
+  "departure": {
+    "mode": "bins",
+    "bins": [
+      { "start": "15:30", "end": "16:00", "count": 20 },
+      { "start": "16:00", "end": "16:30", "count": 30 }
+    ],
+    "source": "default"
+  },
+  "profiles": [
+    {
+      "id": "general",
+      "share": 1.0,
+      "speed_mps": { "dist": "normal", "mean": 1.2, "sd": 0.2, "min": 0.6, "max": 1.8 },
+      "visit_probability": { "booth_a": 0.7, "booth_b": 0.4, "stage_1": 0.8 },
+      "patience_s": { "dist": "triangular", "min": 300, "mode": 900, "max": 1800 },
+      "source": "default"
+    }
+  ],
+  "itinerary": { "prefix": ["reception_1"], "free_visit": true, "suffix": [] },
+  "programs": []
+}

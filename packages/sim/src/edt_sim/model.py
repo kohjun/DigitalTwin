@@ -1,0 +1,89 @@
+"""참가자 상태와 분포 표본 추출."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import IntEnum
+from typing import TYPE_CHECKING
+
+import numpy as np
+from edt_domain.schema import Distribution, ExponentialDist, FixedDist, NormalDist, Point, TriangularDist
+
+if TYPE_CHECKING:
+    from .stations import Station
+
+
+class State(IntEnum):
+    """재생 파일에 그대로 저장되는 값입니다. 순서를 바꾸면 웹 색상표도 바꿔야 합니다."""
+
+    OUTSIDE = 0
+    WALKING = 1
+    QUEUED = 2
+    TO_SERVICE = 3
+    IN_SERVICE = 4
+    LINGERING = 5
+    EXITING = 6
+    DECIDING = 7
+    GONE = 8
+
+
+@dataclass(eq=False)
+class Agent:
+    index: int
+    arrival_s: float
+    departure_s: float
+    speed: float
+    patience_s: float
+    route: list[str]
+    wishes: list[str]
+    state: State = State.OUTSIDE
+    engine_id: int | None = None
+    station: Station | None = None
+    target: Point | None = None
+    exit_index: int | None = None
+    squeezes: int = 0
+    revisit_probability: float = 0.0
+    rest_probability: float = 0.0
+    free_visits: frozenset[str] = frozenset()
+    revisited: set[str] = field(default_factory=set)
+    last_station: str | None = None
+    program_until: dict[str, float] = field(default_factory=dict)
+    entered_s: float | None = None
+    exited_s: float | None = None
+    joined_s: float | None = None
+    ready_at: float = 0.0
+    waiting_since: float | None = None
+    anchor: Point | None = None
+    anchor_t: float = 0.0
+    was_stuck: bool = False
+    abandoned: bool = False
+    balked: set[str] = field(default_factory=set)
+
+
+def sample(distribution: Distribution, rng: np.random.Generator) -> float:
+    match distribution:
+        case FixedDist(value=value):
+            return value
+        case TriangularDist(min=low, mode=mode, max=high):
+            return float(rng.triangular(low, mode, high))
+        case NormalDist(mean=mean, sd=sd, min=low, max=high):
+            value = float(rng.normal(mean, sd))
+            if low is not None:
+                value = max(low, value)
+            if high is not None:
+                value = min(high, value)
+            return value
+        case ExponentialDist(mean=mean):
+            return float(rng.exponential(mean))
+    raise TypeError(f"알 수 없는 분포: {distribution!r}")
+
+
+def mean_of(distribution: Distribution) -> float:
+    match distribution:
+        case FixedDist(value=value):
+            return value
+        case TriangularDist(min=low, mode=mode, max=high):
+            return (low + mode + high) / 3
+        case NormalDist(mean=mean) | ExponentialDist(mean=mean):
+            return mean
+    raise TypeError(f"알 수 없는 분포: {distribution!r}")

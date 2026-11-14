@@ -1,0 +1,16 @@
+[project]
+name = "edt-agent"
+version = "0.1.0"
+description = "AI 에이전트: 위치 해석, 도구 정의, 에이전트 루프, 수치 근거 검사, 골든 평가"
+requires-python = ">=3.13,<3.14"
+dependencies = ["edt-domain", "anthropic>=1.0"]
+
+[project.scripts]
+edt-agent-eval = "edt_agent.golden.runner:main"
+
+[tool.uv.sources]
+edt-domain = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"

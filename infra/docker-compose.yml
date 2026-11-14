@@ -1,0 +1,22 @@
+# 폴더 이름(infra)이 프로젝트 이름이 되면 같은 이름의 다른 프로젝트 컨테이너를 덮어쓰므로 고정합니다.
+name: digitaltwin
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: edt
+      POSTGRES_PASSWORD: edt
+      POSTGRES_DB: digitaltwin
+    ports:
+      - "127.0.0.1:5445:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U edt -d digitaltwin"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:
