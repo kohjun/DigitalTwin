@@ -9,6 +9,7 @@ import { Button, LinkButton } from "@/components/ui/Button";
 import { Badge, FlagBadge, Progress, RunStatus, runStateOf } from "@/components/ui/Data";
 import { Select } from "@/components/ui/Form";
 import { Banner } from "@/components/ui/Notice";
+import { TimelineEditor } from "@/components/event/TimelineEditor";
 import { NumberField } from "@/components/venue/Fields";
 import { ApiError, api } from "@/lib/api";
 import type { BatchOut, DemandPlan, Floor, LayoutDoc, PrecheckReport, ScenarioIn } from "@/lib/api";
@@ -317,13 +318,12 @@ export function PrecheckSection({ precheck }: { precheck: PrecheckReport | null 
 }
 
 export function DemandSection({ sim, demand, isDefault, doc }: { sim: Simulation; demand: DemandPlan | null; isDefault: boolean; doc: LayoutDoc }) {
-  const [panel, setPanel] = useState<"none" | "arrival" | "behavior">("none");
+  const [panel, setPanel] = useState<"none" | "arrival" | "timeline" | "behavior">("none");
   if (!demand) return <p className="et-caption et-muted">불러오는 중입니다.</p>;
   const profile = demand.profiles[0];
-  const stages = (doc.objects ?? []).filter((o) => DESTINATION_TYPES.has(o.type) && o.type !== "reception");
-  const programs = demand.programs ?? [];
+  const sessions = demand.programs ?? [];
+  const breaks = demand.breaks ?? [];
   const setProfile = (patch: Partial<typeof profile>) => void sim.save({ ...demand, profiles: [{ ...profile, ...patch }, ...demand.profiles.slice(1)] });
-  const setPrograms = (next: typeof programs) => void sim.save({ ...demand, programs: next });
   return (
     <div className="et-stack">
       <div className="et-row">
@@ -335,6 +335,9 @@ export function DemandSection({ sim, demand, isDefault, doc }: { sim: Simulation
       <div className="et-seg" role="group" aria-label="편집할 계획">
         <button type="button" className="et-seg__btn" aria-pressed={panel === "arrival"} onClick={() => setPanel(panel === "arrival" ? "none" : "arrival")}>
           입장 인원
+        </button>
+        <button type="button" className="et-seg__btn" aria-pressed={panel === "timeline"} onClick={() => setPanel(panel === "timeline" ? "none" : "timeline")}>
+          타임라인{sessions.length + breaks.length > 0 ? ` ${sessions.length + breaks.length}` : ""}
         </button>
         <button type="button" className="et-seg__btn" aria-pressed={panel === "behavior"} onClick={() => setPanel(panel === "behavior" ? "none" : "behavior")}>
           참가자 행동
@@ -366,6 +369,7 @@ export function DemandSection({ sim, demand, isDefault, doc }: { sim: Simulation
           ))}
         </div>
       )}
+      {panel === "timeline" && <TimelineEditor demand={demand} doc={doc} onSave={(next) => void sim.save(next)} />}
       {panel === "behavior" && (
         <>
           <div className="et-insp">
@@ -379,31 +383,6 @@ export function DemandSection({ sim, demand, isDefault, doc }: { sim: Simulation
             </div>
           </div>
           <p className="et-caption et-muted">휴식은 휴게 공간을 배치했을 때만 반영됩니다.</p>
-          <div className="et-label">프로그램</div>
-          {programs.length === 0 && <p className="et-caption et-muted">무대 프로그램이 없습니다.</p>}
-          {programs.map((program, index) => (
-            <div className="et-row" key={`${program.object_id}-${index}`}>
-              <span className="et-num">
-                {stages.find((s) => s.id === program.object_id)?.label ?? program.object_id} {program.start}–{program.end} · 참석 {Math.round(program.attendance * 100)}%
-              </span>
-              <Button size="sm" variant="ghost" onClick={() => setPrograms(programs.filter((_, i) => i !== index))}>
-                빼기
-              </Button>
-            </div>
-          ))}
-          {stages.length > 0 && (
-            <Button
-              size="sm"
-              onClick={() =>
-                setPrograms([
-                  ...programs,
-                  { object_id: (stages.find((s) => s.type === "stage") ?? stages[0]).id, start: demand.arrival.official_start, end: demand.departure.bins[0].start, attendance: 0.6, source: "estimated" },
-                ])
-              }
-            >
-              프로그램 추가 (공식 시작부터, 참석 60%)
-            </Button>
-          )}
         </>
       )}
     </div>

@@ -48,6 +48,9 @@ class Agent:
     revisited: set[str] = field(default_factory=set)
     last_station: str | None = None
     program_until: dict[str, float] = field(default_factory=dict)
+    # 입장할 때 세션마다 참석 여부를 정합니다(개인 일정). seen은 정한 세션, planned는 가기로 한 세션.
+    programs_seen: set[str] = field(default_factory=set)
+    planned: set[str] = field(default_factory=set)
     entered_s: float | None = None
     exited_s: float | None = None
     joined_s: float | None = None

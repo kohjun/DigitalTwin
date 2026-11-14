@@ -188,6 +188,36 @@ def aggregate_runs(runs: list[dict]) -> dict:
         "needs_more_runs": _needs_more_runs(runs),
         "series": aggregate_series(runs),
         "zones": aggregate_zones(runs),
+        "timeline": aggregate_timeline(runs),
+    }
+
+
+SESSION_KEYS = ("invited", "at_start", "peak_present", "overflow", "turned_away", "after_food")
+BREAK_KEYS = ("sent", "food_peak")
+
+
+def aggregate_timeline(runs: list[dict]) -> dict:
+    """세션·휴식 시간대 지표의 범위. 세션은 key(시설@시작), 휴식은 이름@시작으로 맞춥니다."""
+    sessions: dict[str, dict] = {}
+    for run in runs:
+        for row in run.get("sessions", []):
+            entry = sessions.setdefault(row["key"], {k: row[k] for k in ("title", "object_id", "start", "end", "capacity")} | {"_rows": []})
+            entry["_rows"].append(row)
+    breaks: dict[str, dict] = {}
+    for run in runs:
+        for row in run.get("breaks", []):
+            entry = breaks.setdefault(f"{row['label']}@{row['start']}", {k: row[k] for k in ("label", "start", "end")} | {"_rows": []})
+            entry["_rows"].append(row)
+    for table, keys in ((sessions, SESSION_KEYS), (breaks, BREAK_KEYS)):
+        for entry in table.values():
+            rows = entry.pop("_rows")
+            for key in keys:
+                values = _numbers(rows, key)
+                if values:
+                    entry[key] = band(values)
+    return {
+        "sessions": sorted(sessions.values(), key=lambda s: (s["start"], s["title"])),
+        "breaks": sorted(breaks.values(), key=lambda b: b["start"]),
     }
 
 

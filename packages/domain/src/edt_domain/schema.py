@@ -332,12 +332,39 @@ class Itinerary(Doc):
     suffix: list[str] = []
 
 
+SessionKind = Literal["keynote", "performance", "workshop", "draw", "ceremony", "other"]
+# 세션 유형별로 시작 몇 분 전부터 모이는지(현장 관찰 전 가정값, 보정 대상)
+GATHER_DEFAULT_MIN: dict[str, float] = {"keynote": 15, "performance": 20, "workshop": 5, "draw": 10, "ceremony": 15, "other": 10}
+
+
 class Program(Doc):
+    """행사 타임라인의 세션. 무대·회의실 같은 개방형 시설에서 열립니다."""
+
     object_id: str
     start: Clock
     end: Clock
-    attendance: float
+    attendance: float = Field(ge=0, le=1)
     source: Source
+    title: str = ""
+    kind: SessionKind = "performance"
+    # 시작 몇 분 전부터 모이는지. None이면 유형별 기본값
+    gather_min: float | None = Field(default=None, ge=0, le=120)
+    # 정원. None이면 시설 영역에 설 수 있는 인원
+    capacity: int | None = Field(default=None, gt=0)
+    # 정원 초과 시: stand = 주변에 서서 봄, leave = 들어가지 못하고 다른 곳으로
+    overflow: Literal["stand", "leave"] = "stand"
+    # 끝난 뒤 먹거리·휴게로 가는 참석자 비율
+    after_food: float = Field(default=0.0, ge=0, le=1)
+
+
+class BreakWindow(Doc):
+    """점심·휴식 시간. 이 시간에 참가자 일부가 먹거리·휴게 시설을 찾습니다."""
+
+    label: str = "점심"
+    start: Clock
+    end: Clock
+    share: float = Field(ge=0, le=1)
+    source: Source = "estimated"
 
 
 class DemandPlan(Doc):
@@ -348,6 +375,7 @@ class DemandPlan(Doc):
     profiles: list[Profile] = Field(min_length=1)
     itinerary: Itinerary = Itinerary()
     programs: list[Program] = []
+    breaks: list[BreakWindow] = []
 
     @model_validator(mode="after")
     def _totals_match(self) -> DemandPlan:

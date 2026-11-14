@@ -2733,6 +2733,52 @@
         ],
         "title": "Body_upload_asset_v1_venues__venue_id__assets_post"
       },
+      "BreakWindow": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "default": "점심"
+          },
+          "start": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "End"
+          },
+          "share": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Share"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "measured",
+              "observed",
+              "drawing",
+              "estimated",
+              "default"
+            ],
+            "title": "Source",
+            "default": "estimated"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "share"
+        ],
+        "title": "BreakWindow",
+        "description": "점심·휴식 시간. 이 시간에 참가자 일부가 먹거리·휴게 시설을 찾습니다."
+      },
       "Calibration": {
         "properties": {
           "p1": {
@@ -3452,6 +3498,14 @@
             },
             "type": "array",
             "title": "Programs",
+            "default": []
+          },
+          "breaks": {
+            "items": {
+              "$ref": "#/components/schemas/BreakWindow"
+            },
+            "type": "array",
+            "title": "Breaks",
             "default": []
           }
         },
@@ -5670,6 +5724,8 @@
           },
           "attendance": {
             "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
             "title": "Attendance"
           },
           "source": {
@@ -5682,6 +5738,65 @@
               "default"
             ],
             "title": "Source"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "default": ""
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "keynote",
+              "performance",
+              "workshop",
+              "draw",
+              "ceremony",
+              "other"
+            ],
+            "title": "Kind",
+            "default": "performance"
+          },
+          "gather_min": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 120.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gather Min"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
+          },
+          "overflow": {
+            "type": "string",
+            "enum": [
+              "stand",
+              "leave"
+            ],
+            "title": "Overflow",
+            "default": "stand"
+          },
+          "after_food": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "After Food",
+            "default": 0.0
           }
         },
         "additionalProperties": false,
@@ -5693,7 +5808,8 @@
           "attendance",
           "source"
         ],
-        "title": "Program"
+        "title": "Program",
+        "description": "행사 타임라인의 세션. 무대·회의실 같은 개방형 시설에서 열립니다."
       },
       "ProposalOptionOut": {
         "properties": {

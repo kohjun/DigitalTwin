@@ -143,6 +143,71 @@ def test_program_draws_attendees_to_the_stage(case):
     assert with_program >= without
 
 
+@pytest.mark.slow
+def test_session_gathers_before_start_and_holds_people_until_the_end(case):
+    keynote = Program(object_id="stage_1", start="14:30", end="15:00", attendance=1.0, source="default", kind="keynote", gather_min=15)
+    run = simulate(Case(case.venue, case.layout, case.demand.model_copy(update={"programs": [keynote]})), RunOptions(seed=1))
+    (session,) = run.summary["sessions"]
+    assert session["invited"] > 0
+    # 15분 전부터 모이므로 시작 시각에 이미 사람이 있고, 세션 중에도 그 수가 유지·증가합니다.
+    assert session["at_start"] > 0
+    assert session["peak_present"] >= session["at_start"]
+    # 세션 참석자는 보통 체류 시간(수 분)이 아니라 끝날 때까지 머물러, 무대 가동률이 크게 오릅니다.
+    plain = simulate(case, RunOptions(seed=1)).summary["stations"]["stage_1"]["utilization"]
+    assert run.summary["stations"]["stage_1"]["utilization"] > plain
+
+
+@pytest.mark.slow
+def test_second_session_on_the_same_stage_invites_people_again(case):
+    first = Program(object_id="stage_1", start="14:30", end="14:50", attendance=1.0, source="default")
+    second = Program(object_id="stage_1", start="15:20", end="15:40", attendance=1.0, source="default")
+    run = simulate(Case(case.venue, case.layout, case.demand.model_copy(update={"programs": [first, second]})), RunOptions(seed=1))
+    early, late = run.summary["sessions"]
+    assert early["invited"] > 0 and late["invited"] > 0
+
+
+@pytest.mark.slow
+def test_overflow_watchers_stand_outside_instead_of_taking_seats(case):
+    small = Program(object_id="stage_1", start="14:30", end="15:00", attendance=1.0, source="default", capacity=5, overflow="stand")
+    run = simulate(Case(case.venue, case.layout, case.demand.model_copy(update={"programs": [small]})), RunOptions(seed=1))
+    (session,) = run.summary["sessions"]
+    assert session["overflow"] > 0
+    assert session["peak_present"] <= 5
+
+
+@pytest.mark.slow
+def test_full_session_turns_people_away_when_asked(case):
+    small = Program(object_id="stage_1", start="14:30", end="15:00", attendance=1.0, source="default", capacity=5, overflow="leave")
+    run = simulate(Case(case.venue, case.layout, case.demand.model_copy(update={"programs": [small]})), RunOptions(seed=1))
+    (session,) = run.summary["sessions"]
+    assert session["turned_away"] > 0
+    assert session["peak_present"] <= 5
+
+
+@pytest.mark.slow
+def test_break_sends_people_to_rest_and_food(case):
+    rest = LayoutObject.model_validate(
+        {
+            "id": "rest_1",
+            "type": "rest_area",
+            "label": "휴게",
+            "footprint": {"shape": "rect", "center": [8.0, 8.5], "size": [3, 2], "rotation_deg": 0},
+            "height_m": 0.02,
+            "blocks_walking": False,
+        }
+    )
+    layout = case.layout.model_copy(update={"objects": [*case.layout.objects, rest]})
+    from edt_domain.schema import BreakWindow
+    from edt_domain.simulation_input import prepare_for_simulation
+
+    demand = case.demand.model_copy(update={"breaks": [BreakWindow(label="휴식", start="14:40", end="15:10", share=0.8)]})
+    layout, demand, _ = prepare_for_simulation(layout, demand)
+    run = simulate(Case(case.venue, layout, demand), RunOptions(seed=1))
+    (window,) = run.summary["breaks"]
+    assert window["sent"] > 0
+    assert window["food_peak"] > 0
+
+
 def test_bottleneck_found_where_a_dense_crowd_crawls():
     frames = 60
     # 4x4m 안의 40명이 거의 움직이지 않습니다.

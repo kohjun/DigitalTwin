@@ -16,7 +16,22 @@ import { FINISHED_RUN_STATUSES, clockAfter, fmtAuto, fmtDateTime, fmtDuration, f
 
 type ObjectRow = { label: string; kind?: string | null; wait_mean_s?: Band; wait_p90_s?: Band; queue_peak?: Band; utilization?: Band; served?: Band; balks?: Band };
 type ZoneRow = { label: string; area_m2: number; from_space: boolean; peak_count: Band; peak_density_pm2: Band; peak_time_s: Band; mean_count: Band; crowded_s: Band };
+type SessionRow = {
+  title: string;
+  object_id: string;
+  start: string;
+  end: string;
+  capacity: number | null;
+  invited?: Band;
+  at_start?: Band;
+  peak_present?: Band;
+  overflow?: Band;
+  turned_away?: Band;
+  after_food?: Band;
+};
+type BreakRow = { label: string; start: string; end: string; sent?: Band; food_peak?: Band };
 type Aggregate = {
+  timeline?: { sessions: SessionRow[]; breaks: BreakRow[] };
   zones?: Record<string, ZoneRow>;
   series?: { origin: string } | null;
   run_count_effective: number;
@@ -212,6 +227,94 @@ export default function BatchResult({ batchId }: { batchId: string }) {
                   <span className="rs-sw rs-sw--band" /> P10–P90 <span className="rs-sw rs-sw--mean" /> 평균 · 목표값은 아직 입력받지 않아 판단 열을 두지 않았습니다.
                 </p>
               </Card>
+
+              {aggregate.timeline && (aggregate.timeline.sessions.length > 0 || aggregate.timeline.breaks.length > 0) && (
+                <Card title="타임라인" meta={`세션·휴식 시간대 · P10–P90 · ${aggregate.run_count_effective}회`} flush>
+                  {aggregate.timeline.sessions.length > 0 && (
+                    <div className="et-table-wrap rs-flush">
+                      <table className="et-table">
+                        <thead>
+                          <tr>
+                            <th>세션</th>
+                            <th className="n">
+                              참석 의사 <HelpTip label="참석 의사">세션 시각(사전 집결 포함)에 행사장에 있던 사람 중 참석 비율로 가겠다고 정한 인원입니다.</HelpTip>
+                            </th>
+                            <th className="n">
+                              시작 시 착석 <HelpTip label="시작 시 착석">세션이 시작되는 순간 이미 자리를 잡은 참석자 수입니다. 사전 집결이 얼마나 일찍 일어나는지 보여 줍니다.</HelpTip>
+                            </th>
+                            <th className="n">최대 동시</th>
+                            <th className="n">정원</th>
+                            <th className="n">
+                              넘침 <HelpTip label="넘침">정원을 넘어 주변에 서서 본 인원, 또는 들어가지 못하고 돌아간 인원입니다.</HelpTip>
+                            </th>
+                            <th className="n">끝난 뒤 먹거리·휴게</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {aggregate.timeline.sessions.map((row) => {
+                            const spill = row.turned_away && row.turned_away.p90 > 0 ? row.turned_away : row.overflow;
+                            const label = row.turned_away && row.turned_away.p90 > 0 ? "돌아감" : "서서 봄";
+                            return (
+                              <tr key={`${row.object_id}-${row.start}`}>
+                                <td>
+                                  {row.title}
+                                  <small className="et-muted et-num" style={{ display: "block" }}>
+                                    {row.start}–{row.end}
+                                  </small>
+                                </td>
+                                <td className="n">{row.invited ? <Metric band={row.invited} unit="명" /> : "–"}</td>
+                                <td className="n">{row.at_start ? <Metric band={row.at_start} unit="명" /> : "–"}</td>
+                                <td className="n">{row.peak_present ? <Metric band={row.peak_present} unit="명" /> : "–"}</td>
+                                <td className="n et-num">{row.capacity ?? "–"}</td>
+                                <td className="n">
+                                  {spill && spill.p90 > 0 ? (
+                                    <>
+                                      <Metric band={spill} unit="명" /> <small className="et-muted">{label}</small>
+                                    </>
+                                  ) : (
+                                    "없음"
+                                  )}
+                                </td>
+                                <td className="n">{row.after_food ? <Metric band={row.after_food} unit="명" /> : "–"}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  {aggregate.timeline.breaks.length > 0 && (
+                    <div className="et-table-wrap rs-flush">
+                      <table className="et-table">
+                        <thead>
+                          <tr>
+                            <th>점심·휴식</th>
+                            <th className="n">먹거리·휴게로 간 인원</th>
+                            <th className="n">
+                              먹거리·휴게 최대 동시 이용 <HelpTip label="최대 동시 이용">휴식 시간 동안 먹거리·휴게 시설에서 줄을 서거나 이용 중인 사람 수의 최댓값입니다.</HelpTip>
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {aggregate.timeline.breaks.map((row) => (
+                            <tr key={`${row.label}-${row.start}`}>
+                              <td>
+                                {row.label}
+                                <small className="et-muted et-num" style={{ display: "block" }}>
+                                  {row.start}–{row.end}
+                                </small>
+                              </td>
+                              <td className="n">{row.sent ? <Metric band={row.sent} unit="명" /> : "–"}</td>
+                              <td className="n">{row.food_peak ? <Metric band={row.food_peak} unit="명" /> : "–"}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  <p className="rs-legend">세션 참석·사전 집결 시간·휴식 이동 비율은 운영 설정의 타임라인 값(현장 관찰 전 가정값)으로 계산했습니다.</p>
+                </Card>
+              )}
 
               <Card
                 title="시설별"

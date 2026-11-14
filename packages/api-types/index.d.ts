@@ -1086,6 +1086,29 @@ export interface components {
             file: string;
         };
         /**
+         * BreakWindow
+         * @description 점심·휴식 시간. 이 시간에 참가자 일부가 먹거리·휴게 시설을 찾습니다.
+         */
+        BreakWindow: {
+            /**
+             * Label
+             * @default 점심
+             */
+            label: string;
+            /** Start */
+            start: string;
+            /** End */
+            end: string;
+            /** Share */
+            share: number;
+            /**
+             * Source
+             * @default estimated
+             * @enum {string}
+             */
+            source: "measured" | "observed" | "drawing" | "estimated" | "default";
+        };
+        /**
          * Calibration
          * @description 도면 이미지 위 두 점(픽셀)과 그 사이의 실제 길이.
          */
@@ -1384,6 +1407,11 @@ export interface components {
              * @default []
              */
             programs: components["schemas"]["Program"][];
+            /**
+             * Breaks
+             * @default []
+             */
+            breaks: components["schemas"]["BreakWindow"][];
         };
         /** Departure */
         Departure: {
@@ -2172,7 +2200,10 @@ export interface components {
              */
             source: "measured" | "observed" | "drawing" | "estimated" | "default";
         };
-        /** Program */
+        /**
+         * Program
+         * @description 행사 타임라인의 세션. 무대·회의실 같은 개방형 시설에서 열립니다.
+         */
         Program: {
             /** Object Id */
             object_id: string;
@@ -2187,6 +2218,32 @@ export interface components {
              * @enum {string}
              */
             source: "measured" | "observed" | "drawing" | "estimated" | "default";
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Kind
+             * @default performance
+             * @enum {string}
+             */
+            kind: "keynote" | "performance" | "workshop" | "draw" | "ceremony" | "other";
+            /** Gather Min */
+            gather_min?: number | null;
+            /** Capacity */
+            capacity?: number | null;
+            /**
+             * Overflow
+             * @default stand
+             * @enum {string}
+             */
+            overflow: "stand" | "leave";
+            /**
+             * After Food
+             * @default 0
+             */
+            after_food: number;
         };
         /** ProposalOptionOut */
         ProposalOptionOut: {

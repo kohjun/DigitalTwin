@@ -303,6 +303,10 @@ class OpenStation(Station):
                 self.stats.joined += 1
                 self.entered_at[agent] = t
                 dwell = sample(self.service.dwell_time_s, self.ctx.rng)
+                until = agent.program_until.get(self.id)
+                if until is not None and until > t:
+                    # 세션 참석자는 끝날 때까지 있다가 1분 안에 나섭니다(동시 퇴장).
+                    dwell = until - t + float(self.ctx.rng.uniform(0.0, 60.0))
                 self.leaving_at[agent] = t + dwell
                 self.stats.service_times.append(dwell)
         self.stats.queue_peak = max(self.stats.queue_peak, len(self.leaving_at))

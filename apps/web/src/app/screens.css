@@ -175,6 +175,10 @@
 .ed-canvas:focus-visible { outline-offset: -2px; }
 
 /* ---------- AI 지시 (ag-) ---------- */
+.ev-timeline__item { border: var(--border-hair) solid var(--gray-200); border-radius: var(--radius-md); padding: var(--space-2); display: grid; gap: var(--space-2); }
+.ev-timeline__head { display: flex; gap: var(--space-2); align-items: center; }
+.ev-timeline__head .et-input { flex: 1; }
+.ev-timeline__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
 .ag-panel { display: flex; flex-direction: column; gap: var(--space-3); }
 .ag-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); max-height: 360px; overflow-y: auto; }
 .ag-turn { display: flex; flex-direction: column; gap: var(--space-1); }
