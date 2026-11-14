@@ -144,6 +144,16 @@ def test_precheck_flags_missing_staff(venue):
     assert "L-10" in {i.code for i in precheck(venue, *prepared(layout, 20)).issues}
 
 
+def test_precheck_warns_when_reception_opens_after_the_gate(venue):
+    # 기본 수요는 행사 30분 전(13:30)부터 입장합니다. 접수를 14:00에 열면 그 사이 도착한 사람이 기다립니다.
+    reception = [obj("r", center=(5, 9), kind="reception")]
+    late = layout_with(configured(id="r", units=4, service_time_s=(10, 20, 30), hours=[TimeWindow(start="14:00", end="18:00")]), objects=reception)
+    early = layout_with(configured(id="r", units=4, service_time_s=(10, 20, 30), hours=[TimeWindow(start="13:30", end="18:00")]), objects=reception)
+    late_issues = [i for i in precheck(venue, *prepared(late, 100)).issues if i.code == "L-12"]
+    assert len(late_issues) == 1 and "13:30" in late_issues[0].message and "14:00" in late_issues[0].message
+    assert "L-12" not in {i.code for i in precheck(venue, *prepared(early, 100)).issues}
+
+
 def test_precheck_reports_main_entrance_load(venue):
     report = precheck(venue, *prepared(layout_with(configured()), 100))
     assert report.entrance.capacity_per_min == pytest.approx(156.0)

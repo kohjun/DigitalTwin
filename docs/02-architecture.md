@@ -73,7 +73,7 @@ flowchart LR
 | A7 | `simulation_run` 행 자체를 작업 큐로 사용 (`FOR UPDATE SKIP LOCKED`) | Procrastinate, Redis + Celery/RQ | 라이브러리와 인프라 없이 약 30줄로 해결, 작업과 데이터의 트랜잭션 일치 | 작업 종류가 늘거나 초당 작업 수가 커질 때 |
 | A8 | 공간·배치안은 JSONB 문서 + 불변 버전 | 벽·문별 정규화 테이블 | 항상 통째로 읽고 쓰며 버전 단위가 자연스러움. 공간 간 검색은 상위 컬럼으로 해결 | 객체 단위 공동 편집이나 검색 도입 시 |
 | A9 | PostGIS 미사용, 기하 연산은 Shapely | PostGIS | DB에서 공간 질의를 하지 않음 | 지도 기반 공간 검색 도입 시 |
-| A10 | 파일 입력은 PDF·JPG·PNG·DXF 우선 | DWG·IFC 동시 지원 | ezdxf는 DWG를 직접 읽지 못해 별도 변환기가 필요. 호스트에게 DXF 내보내기 요청 | 전문 고객 유입 시 |
+| A10 | 파일 입력은 DXF·벡터 PDF·이미지(PNG·JPG·스캔 PDF) 순으로 권장. PDF는 업로드 때 선 객체 수와 이미지 면적으로 벡터/스캔본을 판별하고, 벡터면 300dpi 렌더링과 축척 표기(1:N) 기반 자동 배율·외곽선 후보를, 스캔본이면 원본 해상도 기준 경고를 냅니다. 저해상도(긴 변 2,000px 미만)는 거절하지 않고 경고 | DWG·IFC 동시 지원, 저해상도 거절 | ezdxf는 DWG를 직접 읽지 못해 별도 변환기가 필요. 호스트에게 DXF 내보내기 요청. 거절하면 도면이 그것뿐인 호스트가 막힘 | 전문 고객 유입 시 |
 
 ## 5. 저장소 구조
 
@@ -163,6 +163,7 @@ main      = 입구를 포함한 연결 성분
 | L-09 | 배치 | 사전 분석에서 수요가 처리량의 85% 이상 | warning |
 | L-10 | 배치 | 필요 운영진 대비 배정 인원 부족 | warning |
 | L-11 | 배치 | 구역의 절반 이상이 사람이 다닐 수 없는 곳(벽 밖, 시설) | warning |
+| L-12 | 사전 처리량 | 모두 먼저 들르는 시설(접수 등)이 입장 시작보다 늦게 열려 그 사이 도착한 사람이 기다림 | warning |
 
 통로 폭 기본값과 출입구 앞 비움 구역(1m)은 제품 초기값이며 법적 기준이 아닙니다. L-09와 L-10은 수요와 운영진 정보가 필요해 배치 검증과 별도로 사전 처리량 분석에서 표시합니다.
 
@@ -198,10 +199,11 @@ main      = 입구를 포함한 연결 성분
 | 메서드와 경로 | 용도 |
 | --- | --- |
 | `POST /v1/venues`, `GET /v1/venues/{id}` | 공간 생성, 조회 |
-| `POST /v1/venues/{id}/assets` | 도면·영상 업로드. 큰 파일이 프록시에서 끊겨 브라우저가 API로 직접 전송 (배포 시 서명 URL로 교체) |
+| `POST /v1/venues/{id}/assets` | 도면·영상 업로드. 큰 파일이 프록시에서 끊겨 브라우저가 API로 직접 전송 (배포 시 서명 URL로 교체). 도면은 `meta`에 `pdf_kind`(vector/raster), `scale_denominator`, `m_per_px`, `warnings`(LOW_RES, SCAN_PDF, NO_SCALE, MULTI_PAGE)를 담습니다 |
 | `POST /v1/venues/{id}/versions` | 초안 버전 생성 (이전 버전 복제 가능) |
 | `PUT /v1/venue-versions/{id}/geometry` | 초안 저장 |
 | `PUT /v1/venue-versions/{id}/measurements` | 실측값 전체 저장 |
+| `POST /v1/venue-versions/{id}/import-draft` | DXF 업로드 때 만든 공간 초안(실·문·기둥·도면 치수)으로 구조와 실측값을 바꿈. 편집기 상태(밑그림)는 유지. 초안은 레이어 이름·문 블록·문턱선 면 분할·치수 객체로 규칙 기반 추출(AI 없음), 덮어쓴 치수 글자는 실측 대조 오류로 드러남 |
 | `POST /v1/venue-versions/{id}/compile` | 컴파일과 GLB 생성. 1초 안쪽 작업이라 M1은 동기 처리, 작업 큐는 M3에서 도입 |
 | `POST /v1/venue-versions/{id}/approve` | 승인, 이후 불변 |
 | `POST /v1/events`, `GET /v1/events`, `GET /v1/events/{id}` | 행사 생성, 조회 |

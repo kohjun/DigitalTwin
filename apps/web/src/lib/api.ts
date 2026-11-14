@@ -95,6 +95,8 @@ export const api = {
     request<VersionOut>(`/venue-versions/${id}/geometry`, jsonBody({ revision, geometry, editor }, "PUT")),
   saveMeasurements: (id: string, measurements: Measurement[]) =>
     request<VersionOut>(`/venue-versions/${id}/measurements`, jsonBody({ measurements }, "PUT")),
+  importDraft: (id: string, revision: number, assetId: string) =>
+    request<VersionOut>(`/venue-versions/${id}/import-draft`, jsonBody({ asset_id: assetId, revision }, "POST")),
   compile: (id: string) => request<CompileOut>(`/venue-versions/${id}/compile`, { method: "POST" }),
   approve: (id: string) => request<VersionOut>(`/venue-versions/${id}/approve`, { method: "POST" }),
   uploadAsset: (venueId: string, kind: string, file: File) => {

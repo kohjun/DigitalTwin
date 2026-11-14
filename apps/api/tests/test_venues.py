@@ -1,10 +1,14 @@
 """공간 등록 API 시험. 로컬 PostgreSQL(infra/docker-compose.yml)의 별도 시험 DB를 사용합니다."""
 
+import ctypes
 import io
+import itertools
 import json
 from pathlib import Path
 
 import ezdxf
+import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_raw
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -178,6 +182,90 @@ def test_pdf_plan_is_rendered_to_an_image(client):
     assert content.content[:4] == b"\x89PNG"
 
 
+def vector_pdf(scale_text: str | None = "SCALE 1:200", strokes: int = 60) -> bytes:
+    """CAD에서 내보낸 것 같은 벡터 PDF: 1:200 축척의 20m x 15m 외곽선 + 선 여러 개 + 축척 글자."""
+    document = pdfium.PdfDocument.new()
+    page = document.new_page(1190, 842)
+
+    def path(points, close=True):
+        obj = pdfium_raw.FPDFPageObj_CreateNewPath(*points[0])
+        for point in points[1:]:
+            pdfium_raw.FPDFPath_LineTo(obj, *point)
+        if close:
+            pdfium_raw.FPDFPath_Close(obj)
+        pdfium_raw.FPDFPath_SetDrawMode(obj, pdfium_raw.FPDF_FILLMODE_NONE, True)
+        pdfium_raw.FPDFPage_InsertObject(page.raw, obj)
+
+    mm = 72 / 25.4
+    path([(100, 100), (100 + 100 * mm, 100), (100 + 100 * mm, 100 + 75 * mm), (100, 100 + 75 * mm)])
+    for i in range(strokes):
+        path([(105 + i, 105), (105 + i, 120)], close=False)
+    if scale_text:
+        label = pdfium_raw.FPDFPageObj_NewTextObj(document.raw, b"Helvetica", 12.0)
+        encoded = (scale_text + "\x00").encode("utf-16-le")
+        pdfium_raw.FPDFText_SetText(label, ctypes.cast(ctypes.c_char_p(encoded), ctypes.POINTER(ctypes.c_ushort)))
+        pdfium_raw.FPDFPageObj_Transform(label, 1, 0, 0, 1, 900, 60)
+        pdfium_raw.FPDFPage_InsertObject(page.raw, label)
+    page.gen_content()
+    buffer = io.BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()
+
+
+def upload(client, venue, name, data, mime):
+    response = client.post(f"/v1/venues/{venue['id']}/assets", data={"kind": "floor_plan"}, files={"file": (name, data, mime)})
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def png(size):
+    buffer = io.BytesIO()
+    Image.new("RGB", size, "white").save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def test_vector_pdf_gets_scale_and_room_outlines(client):
+    venue = new_venue(client)
+    asset = upload(client, venue, "plan.pdf", vector_pdf(), "application/pdf")
+    meta = asset["meta"]
+    assert (meta["pdf_kind"], meta["scale_denominator"], meta["warnings"]) == ("vector", 200, [])
+    # 300dpi 렌더링: 1px = 200 x 25.4mm / 300
+    assert meta["m_per_px"] == pytest.approx(200 * 0.0254 / 300)
+    outline = client.get(f"/v1/assets/{asset['id']}/dxf").json()
+    (room,) = outline["polygons"]
+    xs, ys = [p[0] for p in room], [p[1] for p in room]
+    assert (max(xs) - min(xs), max(ys) - min(ys)) == (pytest.approx(20.0, abs=0.01), pytest.approx(15.0, abs=0.01))
+
+
+def test_vector_pdf_without_scale_asks_for_calibration(client):
+    venue = new_venue(client)
+    asset = upload(client, venue, "plan.pdf", vector_pdf(scale_text=None), "application/pdf")
+    assert asset["meta"]["pdf_kind"] == "vector"
+    assert [w["code"] for w in asset["meta"]["warnings"]] == ["NO_SCALE"]
+    assert client.get(f"/v1/assets/{asset['id']}/dxf").status_code == 404
+
+
+def test_scanned_pdf_is_treated_as_an_image_and_judged_by_scan_resolution(client):
+    venue = new_venue(client)
+    sharp, blurry = io.BytesIO(), io.BytesIO()
+    Image.new("RGB", (3000, 2000), "white").save(sharp, format="PDF")
+    Image.new("RGB", (800, 600), "white").save(blurry, format="PDF")
+    sharp_meta = upload(client, venue, "scan.pdf", sharp.getvalue(), "application/pdf")["meta"]
+    blurry_meta = upload(client, venue, "scan.pdf", blurry.getvalue(), "application/pdf")["meta"]
+    assert sharp_meta["pdf_kind"] == blurry_meta["pdf_kind"] == "raster"
+    assert sharp_meta["source_px"] == [3000, 2000]
+    assert [w["code"] for w in sharp_meta["warnings"]] == ["SCAN_PDF"]
+    assert [w["code"] for w in blurry_meta["warnings"]] == ["SCAN_PDF", "LOW_RES"]
+
+
+def test_low_resolution_image_is_accepted_with_a_warning(client):
+    venue = new_venue(client)
+    small = upload(client, venue, "plan.png", png((640, 480)), "image/png")["meta"]
+    large = upload(client, venue, "plan.png", png((2400, 1600)), "image/png")["meta"]
+    assert [w["code"] for w in small["warnings"]] == ["LOW_RES"]
+    assert large["warnings"] == []
+
+
 def test_dxf_upload_extracts_rooms_in_metres(client, tmp_path):
     document = ezdxf.new(units=4)  # 밀리미터
     modelspace = document.modelspace()
@@ -196,6 +284,77 @@ def test_dxf_upload_extracts_rooms_in_metres(client, tmp_path):
     assert preview["unit_to_m"] == 0.001
     assert preview["polygons"] == [[[0.0, 0.0], [20.0, 0.0], [20.0, 15.0], [0.0, 15.0]]]
     assert preview["lines"] == [[0.0, 0.0, 20.0, 15.0]]
+
+
+def hall_dxf(path):
+    """CAD 관례를 흉내 낸 전시홀: mm 단위, 이중선 외벽(300), 창고 칸막이(150), 문 블록 3개, 기둥, 치수, 실 이름."""
+    from shapely.geometry import box
+    from shapely.ops import unary_union
+
+    document = ezdxf.new("R2018", setup=True)
+    document.header["$INSUNITS"] = 4
+    modelspace = document.modelspace()
+    gaps = [box(18800, -10, 21200, 310), box(39690, 14100, 40010, 15900), box(6290, 25000, 6460, 25900)]
+    walls = (
+        box(0, 0, 40000, 30000)
+        .difference(box(300, 300, 39700, 29700))
+        .union(unary_union([box(300, 23850, 6450, 24000), box(6300, 23850, 6450, 29700)]))
+        .difference(unary_union(gaps))
+    )
+    for polygon in getattr(walls, "geoms", [walls]):
+        for ring in [polygon.exterior, *polygon.interiors]:
+            points = list(ring.coords)
+            for a, b in itertools.pairwise(points):
+                modelspace.add_line(a, b, dxfattribs={"layer": "A-WALL"})
+    door = document.blocks.new("DOOR")
+    door.add_line((0, 0), (0, 1000))
+    door.add_arc((0, 0), 1000, 0, 90)
+    for start, width, rotation in (((18800, 150), 2400, 0), ((39850, 14100), 1800, 90), ((6375, 25900), 900, 270)):
+        modelspace.add_blockref("DOOR", start, dxfattribs={"layer": "A-DOOR", "xscale": width / 1000, "yscale": width / 1000, "rotation": rotation})
+    for x in (16000, 24000):
+        modelspace.add_lwpolyline([(x - 300, 9700), (x + 300, 9700), (x + 300, 10300), (x - 300, 10300)], close=True, dxfattribs={"layer": "COLUMN"})
+    for base, p1, p2, angle, shown in (
+        ((0, -2000), (0, 0), (40000, 0), 0, "<>"),
+        ((42000, 0), (40000, 0), (40000, 30000), 90, "<>"),
+        ((0, -1000), (8000, 0), (16000, 0), 0, "7500"),  # 덮어쓴 치수(실제 8000)
+    ):
+        modelspace.add_linear_dim(base=base, p1=p1, p2=p2, angle=angle, text=shown, dxfattribs={"layer": "DIM"}).render()
+    for label, position, height in (("전시홀 A", (20000, 14000), 1000), ("창고", (3300, 26800), 500), ("주출입구", (20000, -800), 400), ("비상구", (41000, 15000), 400)):
+        modelspace.add_text(label, height=height, dxfattribs={"layer": "TEXT"}).set_placement(position, align=ezdxf.enums.TextEntityAlignment.MIDDLE_CENTER)
+    modelspace.add_lwpolyline([(10000, 5000), (11800, 5000), (11800, 5800), (10000, 5800)], close=True, dxfattribs={"layer": "FURN"})
+    document.saveas(path)
+
+
+def test_dxf_upload_builds_a_venue_draft_that_can_be_imported(client, tmp_path):
+    hall_dxf(tmp_path / "hall.dxf")
+    venue = new_venue(client)
+    asset = upload(client, venue, "hall.dxf", (tmp_path / "hall.dxf").read_bytes(), "application/dxf")
+    summary = asset["meta"]["draft_summary"]
+    assert (summary["spaces"], summary["doors"], summary["columns"], summary["doors_unmatched"]) == (2, 3, 2, 0)
+    assert summary["overridden_dimensions"] == [{"shown_m": 7.5, "actual_m": 8.0}]
+
+    version = client.get(f"/v1/venue-versions/{venue['versions'][0]['id']}").json()
+    imported = client.post(f"/v1/venue-versions/{version['id']}/import-draft", json={"asset_id": asset["id"], "revision": version["revision"]})
+    assert imported.status_code == 200, imported.text
+    result = imported.json()
+    floor = result["geometry"]["floors"][0]
+    assert [s["name"] for s in floor["spaces"]] == ["전시홀 A", "창고"]
+    roles = {o["width_m"]: (o["connects_to"], o["roles"]) for o in floor["openings"]}
+    assert roles[2.4] == ("outside", ["main_entrance", "entrance", "exit"])
+    assert roles[1.8] == ("outside", ["exit", "emergency_exit"])
+    assert roles[0.9][0] == "sp_2"
+    # 바깥 전체 치수 40m·30m로 가로·세로 실측이 인정되고, 덮어쓴 치수는 잔차 초과로 드러납니다.
+    assert result["report"]["quality"]["tier"] == "basic"
+    assert [i["code"] for i in result["report"]["issues"]] == ["G-04"]
+
+
+def test_draft_from_another_venue_is_rejected(client, tmp_path):
+    hall_dxf(tmp_path / "hall.dxf")
+    owner, other = new_venue(client), new_venue(client)
+    asset = upload(client, owner, "hall.dxf", (tmp_path / "hall.dxf").read_bytes(), "application/dxf")
+    version = client.get(f"/v1/venue-versions/{other['versions'][0]['id']}").json()
+    response = client.post(f"/v1/venue-versions/{version['id']}/import-draft", json={"asset_id": asset["id"], "revision": version["revision"]})
+    assert response.status_code == 422
 
 
 def test_broken_dxf_is_a_client_error_not_a_crash(client):

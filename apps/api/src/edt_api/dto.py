@@ -105,6 +105,11 @@ class CompileOut(BaseModel):
     walkable_area_m2: float | None
 
 
+class DraftImport(BaseModel):
+    asset_id: uuid.UUID
+    revision: int
+
+
 class DxfPreview(BaseModel):
     unit_to_m: float
     unit_assumed: bool

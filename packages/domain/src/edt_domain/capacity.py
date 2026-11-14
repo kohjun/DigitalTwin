@@ -75,6 +75,18 @@ class PrecheckReport(Doc):
     issues: list[IssueReport]
 
 
+def _count_before(bin_, moment_s: int) -> float:
+    """도착 구간에서 moment_s 이전에 도착하는 인원(구간 안은 고르게 도착한다고 봅니다)."""
+    start, end = clock_to_s(bin_.start), clock_to_s(bin_.end)
+    if moment_s <= start or end <= start:
+        return 0.0
+    return bin_.count * min(1.0, (moment_s - start) / (end - start))
+
+
+def _clock(seconds: int) -> str:
+    return f"{seconds // 3600:02d}:{seconds % 3600 // 60:02d}"
+
+
 def _open_hours(hours, start_s: int, end_s: int) -> float:
     seconds = sum(max(0, min(clock_to_s(w.end), end_s) - max(clock_to_s(w.start), start_s)) for w in hours)
     return seconds / 3600
@@ -130,6 +142,19 @@ def precheck(venue: VenueGeometry, layout: LayoutDoc, demand: DemandPlan) -> Pre
         if status != "ok":
             text = "처리량이 부족해 대기열이 계속 늘어납니다" if status == "over" else "대기가 크게 늘 수 있습니다"
             issues.append(IssueReport(code="L-09", severity="warning", message=f"{item.label}: 수요가 처리량의 {rho:.0%}입니다. {text}", ref=item.id))
+        if item.id in prefix and service.hours:
+            # 모두 먼저 들르는 시설(접수 등)이 입장 시작보다 늦게 열면 그 사이 도착한 사람이 앞에서 기다립니다.
+            opens = min(clock_to_s(w.start) for w in service.hours)
+            early = sum(_count_before(b, opens) for b in bins)
+            if early >= 1:
+                issues.append(
+                    IssueReport(
+                        code="L-12",
+                        severity="warning",
+                        message=f"{item.label}: 입장은 {bins[0].start}부터인데 운영은 {_clock(opens)}에 시작해 약 {early:.0f}명이 열리기를 기다립니다",
+                        ref=item.id,
+                    )
+                )
         if service.staff_required > assigned:
             issues.append(IssueReport(code="L-10", severity="warning", message=f"{item.label}: 운영진 {service.staff_required}명이 필요한데 {assigned}명만 배정했습니다", ref=item.id))
 

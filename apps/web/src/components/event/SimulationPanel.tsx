@@ -39,24 +39,31 @@ function withArrivalCount(doc: DemandPlan, index: number, count: number): Demand
   };
 }
 
-function scenarioOptions(doc: LayoutDoc, floor: Floor): { id: string; label: string; scenario: ScenarioIn | null }[] {
-  const named = (id: string, label: string, ops: ScenarioIn["ops"]) => ({ id, label, scenario: { name: label, ops } });
-  const options = [
-    { id: "base", label: "기본 운영", scenario: null as ScenarioIn | null },
-    named("plus", "참가자 30% 증가", [{ op: "scale_participants", factor: 1.3 }]),
-    named("rush", "입장 집중 (70%가 10분 안에)", [{ op: "reshape_arrival", share: 0.7, within_minutes: 10 }]),
-    named("delay", "접수 처리 2배 지연", [{ op: "scale_service_time", object_type: "reception", factor: 2 }]),
-    named("exit", "퇴장 집중 (종료 10분 전)", [{ op: "concentrate_departure", share: 1, within_minutes: 10 }]),
+type ScenarioOption = { id: string; label: string; scenario: ScenarioIn | null; description: string };
+
+function scenarioOptions(doc: LayoutDoc, floor: Floor): ScenarioOption[] {
+  const named = (id: string, label: string, ops: ScenarioIn["ops"], description: string): ScenarioOption => ({ id, label, scenario: { name: label, ops }, description });
+  const options: ScenarioOption[] = [
+    {
+      id: "base",
+      label: "기본 운영",
+      scenario: null,
+      description: "운영 설정(도착·퇴장 시간대, 참가자 수, 시설별 방문 확률)과 배치안을 그대로 씁니다. 다른 시나리오는 모두 여기서 조건 하나만 바꾼 것입니다.",
+    },
+    named("plus", "참가자 30% 증가", [{ op: "scale_participants", factor: 1.3 }], "도착 인원을 시간대별로 30% 늘립니다."),
+    named("rush", "입장 집중 (70%가 10분 안에)", [{ op: "reshape_arrival", share: 0.7, within_minutes: 10 }], "참가자의 70%가 입장 시작 후 10분 안에 몰려 들어옵니다."),
+    named("delay", "접수 처리 2배 지연", [{ op: "scale_service_time", object_type: "reception", factor: 2 }], "접수대 한 명당 처리 시간이 두 배가 됩니다."),
+    named("exit", "퇴장 집중 (종료 10분 전)", [{ op: "concentrate_departure", share: 1, within_minutes: 10 }], "모든 참가자가 종료 전 10분 동안 한꺼번에 나갑니다."),
   ];
   for (const item of doc.objects ?? []) {
     if (DESTINATION_TYPES.has(item.type) && item.type !== "reception" && item.type !== "rest_area") {
-      options.push(named(`hot_${item.id}`, `인기 급증: ${item.label}`, [{ op: "set_visit_probability", object_id: item.id, value: 0.95 }]));
+      options.push(named(`hot_${item.id}`, `인기 급증: ${item.label}`, [{ op: "set_visit_probability", object_id: item.id, value: 0.95 }], `참가자의 95%가 ${item.label}에 들릅니다.`));
     }
   }
   (floor.openings ?? [])
     .filter((o) => o.kind === "door" && o.passable && !(o.roles ?? []).includes("main_entrance"))
     .forEach((door, index) => {
-      options.push(named(`close_${door.id}`, `출입구 제한: 문 ${index + 1}`, [{ op: "close_opening", opening_id: door.id }]));
+      options.push(named(`close_${door.id}`, `출입구 제한: 문 ${index + 1}`, [{ op: "close_opening", opening_id: door.id }], `문 ${index + 1}을 닫고 남은 문으로만 드나듭니다.`));
     });
   return options;
 }
@@ -201,6 +208,9 @@ export function SimulationSection({ sim, eventId }: { sim: Simulation; eventId: 
           </option>
         ))}
       </Select>
+      <p className="et-caption et-muted" style={{ margin: 0 }}>
+        {sim.scenarios.find((s) => s.id === sim.scenarioId)?.description}
+      </p>
       <div className="et-row et-caption">
         <span className="et-muted">반복 20회 · 행동 모델 {model}</span>
         <FlagBadge kind="unvalidated" />

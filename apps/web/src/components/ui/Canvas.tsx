@@ -18,8 +18,8 @@ export function ControlHint({ items, onClose }: { items: HintItem[]; onClose?: (
     <div className="et-hint">
       {items.map((item) => (
         <span key={item.label}>
-          {item.keys.map((key) => (
-            <kbd key={key} className="et-kbd">
+          {item.keys.map((key, index) => (
+            <kbd key={`${index}-${key}`} className="et-kbd">
               {key}
             </kbd>
           ))}

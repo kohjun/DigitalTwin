@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from . import agent, dto, events, field, floorplan, simulations
+from . import agent, dto, dxf_draft, events, field, floorplan, simulations
 from .models import DerivedArtifact, Measurement, Venue, VenueAsset, VenueVersion
 from .settings import Settings, load_settings
 from .storage import LocalStorage, TooLarge
@@ -188,15 +188,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if extension in ("png", "jpg"):
                 meta["image_size"] = floorplan.run_limited(floorplan.image_size, source)
                 meta["display_key"] = key
+                if kind == "floor_plan":
+                    meta["warnings"] = floorplan.image_warnings(tuple(meta["image_size"]))
             elif extension == "pdf":
                 preview = f"{key}.preview.png"
-                meta["image_size"] = floorplan.run_limited(floorplan.render_pdf_first_page, source, str(storage.path(preview)))
+                inspected = floorplan.run_limited(floorplan.inspect_pdf, source, str(storage.path(preview)))
+                meta.update(inspected["meta"])
                 meta["display_key"] = preview
+                if inspected["outline"] is not None:
+                    outline_key = f"{key}.outline.json"
+                    storage.write_bytes(outline_key, json.dumps(inspected["outline"]).encode("utf-8"))
+                    meta["outline_key"] = outline_key
             elif extension == "dxf":
                 parsed_key = f"{key}.parsed.json"
                 parsed = floorplan.run_limited(floorplan.parse_dxf, source)
                 storage.write_bytes(parsed_key, json.dumps(parsed).encode("utf-8"))
                 meta["dxf_key"] = parsed_key
+                # 벽·문·기둥·치수를 읽어 공간 초안을 만듭니다. 실패해도 업로드는 유지하고 이유만 남깁니다.
+                try:
+                    draft = floorplan.run_limited(dxf_draft.extract, source, parsed["unit_to_m"], tuple(parsed["origin"]))
+                except floorplan.ParseFailed as error:
+                    meta["draft_error"] = str(error).split(": ", 1)[-1]
+                else:
+                    draft_key = f"{key}.draft.json"
+                    storage.write_bytes(draft_key, json.dumps(draft).encode("utf-8"))
+                    meta["draft_key"] = draft_key
+                    meta["draft_summary"] = draft["summary"]
         except floorplan.ParseFailed as error:
             storage.path(key).unlink(missing_ok=True)
             raise HTTPException(422, f"파일을 읽을 수 없습니다: {error}") from error
@@ -216,9 +233,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/v1/assets/{asset_id}/dxf")
     def asset_dxf(asset_id: uuid.UUID, db: Db) -> dto.DxfPreview:
         asset = get_or_404(db, VenueAsset, asset_id)
-        if "dxf_key" not in asset.meta:
-            raise HTTPException(404, "DXF 자료가 아닙니다")
-        return dto.DxfPreview.model_validate_json(storage.path(asset.meta["dxf_key"]).read_bytes())
+        # DXF, 또는 축척을 찾은 벡터 PDF의 외곽선(미터 좌표)
+        key = asset.meta.get("dxf_key") or asset.meta.get("outline_key")
+        if not key:
+            raise HTTPException(404, "외곽선을 뽑을 수 있는 도면이 아닙니다")
+        return dto.DxfPreview.model_validate_json(storage.path(key).read_bytes())
 
     @app.post("/v1/venues/{venue_id}/versions", status_code=201)
     def create_version(venue_id: uuid.UUID, body: dto.VersionCreate, db: Db) -> dto.VersionOut:
@@ -254,6 +273,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(409, "다른 곳에서 먼저 수정되었습니다. 새로고침 후 다시 시도하세요")
         version.geometry = body.geometry.model_dump(mode="json")
         version.editor = body.editor.model_dump(mode="json")
+        version.revision += 1
+        db.commit()
+        return version_out(version)
+
+    @app.post("/v1/venue-versions/{version_id}/import-draft")
+    def import_draft(version_id: uuid.UUID, body: dto.DraftImport, db: Db) -> dto.VersionOut:
+        """도면(DXF)에서 만든 공간 초안으로 이 버전의 구조와 실측값을 바꿉니다. 편집기 상태(밑그림 등)는 유지합니다."""
+        version = get_or_404(db, VenueVersion, version_id)
+        require_draft(version)
+        if body.revision != version.revision:
+            raise HTTPException(409, "다른 곳에서 먼저 수정되었습니다. 새로고침 후 다시 시도하세요")
+        asset = get_or_404(db, VenueAsset, body.asset_id)
+        if asset.venue_id != version.venue_id or "draft_key" not in asset.meta:
+            raise HTTPException(422, "이 공간의 도면 초안이 아닙니다")
+        draft = json.loads(storage.path(asset.meta["draft_key"]).read_bytes())
+        version.geometry = VenueGeometry.model_validate(draft["geometry"]).model_dump(mode="json")
+        version.measurements.clear()
+        db.flush()
+        version.measurements.extend(
+            Measurement(target_ref=m["target_ref"], measured_m=m["measured_m"], method=m["method"]) for m in draft["measurements"]
+        )
         version.revision += 1
         db.commit()
         return version_out(version)

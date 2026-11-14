@@ -7,6 +7,7 @@ import {
   Check,
   Circle,
   CircleAlert,
+  CircleHelp,
   CopyPlus,
   DoorOpen,
   Grid2x2,
@@ -48,6 +49,9 @@ import GlbPreview from "@/components/venue/GlbPreview";
 import { NumberField } from "@/components/venue/Fields";
 import Inspector from "@/components/venue/Inspector";
 import PlanCanvas from "@/components/venue/PlanCanvas";
+import { TapeStart } from "@/components/venue/TapeStart";
+import type { TapeResult } from "@/components/venue/TapeStart";
+import { UploadGuide } from "@/components/venue/UploadGuide";
 import { ApiError, api } from "@/lib/api";
 import type { DxfPreview, EditorState, Floor, Geometry, Measurement, Point, ReportOut, VenueOut, VersionOut } from "@/lib/api";
 import { calibrationScales, dist, ensureCcw, newId, rectPoints } from "@/lib/plan-geometry";
@@ -88,6 +92,75 @@ const TOOL_HINTS: Partial<Record<Tool, HintItem[]>> = {
 
 const SAVE_LABEL = { saved: "저장됨", dirty: "저장 대기", saving: "저장 중", failed: "저장 실패" } as const;
 
+type PlanMeta = {
+  image_size?: [number, number];
+  dxf_key?: string;
+  outline_key?: string;
+  pdf_kind?: "vector" | "raster";
+  scale_denominator?: number;
+  m_per_px?: number;
+  source_px?: [number, number];
+  warnings?: { code: string; message: string }[];
+  draft_key?: string;
+  draft_error?: string;
+  draft_summary?: {
+    spaces: number;
+    doors: number;
+    doors_unmatched: number;
+    columns: number;
+    dimensions: number;
+    overridden_dimensions: { shown_m: number; actual_m: number }[];
+    main_entrance_guessed: string | null;
+  };
+};
+
+/** 올린 도면을 어떻게 처리했는지와 경고(저해상도·스캔본·축척 없음)를 보여 줍니다. */
+function PlanNotice({ meta, onGuide, onImport, busy, readOnly }: { meta: PlanMeta; onGuide: () => void; onImport: () => void; busy: boolean; readOnly: boolean }) {
+  const draft = meta.draft_summary;
+  const kind = meta.dxf_key ? "DXF" : meta.pdf_kind === "vector" ? "벡터 PDF" : meta.pdf_kind === "raster" ? "스캔본 PDF(이미지로 처리)" : "이미지";
+  const detail = meta.scale_denominator ? ` · 축척 1:${meta.scale_denominator}로 배율 자동 설정` : "";
+  const size = meta.source_px ?? meta.image_size;
+  const warnings = meta.warnings ?? [];
+  return (
+    <section className="et-stack" style={{ gap: 6, marginBottom: 16 }}>
+      <div className="et-caption et-muted">
+        올린 도면: {kind}
+        {detail}
+        {!meta.dxf_key && size && size[0] > 0 ? ` · ${size[0]}×${size[1]}px` : ""}
+      </div>
+      {warnings.map((w) => (
+        <Banner key={w.code} tone="warning" compact action={<LinkButton onClick={onGuide}>업로드 주의사항</LinkButton>}>
+          {w.message}
+        </Banner>
+      ))}
+      {draft && !readOnly && (
+        <Banner
+          tone="info"
+          compact
+          title="도면에서 공간 초안을 만들 수 있습니다"
+          action={
+            <Button size="sm" variant="primary" loading={busy} onClick={onImport}>
+              초안 만들기
+            </Button>
+          }
+        >
+          실 {draft.spaces}개 · 문 {draft.doors}개 · 기둥 {draft.columns}개 · 도면 치수 {draft.dimensions}개를 읽었습니다.
+          {draft.main_entrance_guessed ? " 주 출입구 표시가 없어 가장 넓은 바깥 문으로 정했습니다." : ""}
+          {draft.doors_unmatched > 0 ? ` 벽 틈과 맞지 않은 문 ${draft.doors_unmatched}개는 빠졌습니다.` : ""}
+          {draft.overridden_dimensions.length > 0
+            ? ` 글자를 덮어쓴 치수 ${draft.overridden_dimensions.length}개(${draft.overridden_dimensions.map((d) => `표시 ${d.shown_m}m, 실제 ${d.actual_m}m`).join(" · ")})는 실측 대조에서 오류로 표시됩니다.`
+            : ""}
+        </Banner>
+      )}
+      {meta.draft_error && !readOnly && (
+        <Banner tone="warning" compact title="공간 초안을 만들지 못했습니다">
+          {meta.draft_error} 외곽선 후보를 공간으로 추가하거나 직접 그려 주세요.
+        </Banner>
+      )}
+    </section>
+  );
+}
+
 function message(caught: unknown, fallback: string): string {
   return caught instanceof ApiError ? caught.message : fallback;
 }
@@ -113,7 +186,7 @@ export default function Tracer({ versionId }: { versionId: string }) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [pendingCal, setPendingCal] = useState<[Point, Point] | null>(null);
   const [pendingSpan, setPendingSpan] = useState<[Point, Point] | null>(null);
-  const [quickSize, setQuickSize] = useState({ width: 20, depth: 15 });
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const docRef = useRef<Doc | null>(null);
   const revision = useRef(0);
@@ -292,16 +365,32 @@ export default function Tracer({ versionId }: { versionId: string }) {
     try {
       const asset = await api.uploadAsset(venue.id, kind, file);
       if (kind === "floor_plan") {
-        const meta = asset.meta as { image_size?: [number, number]; dxf_key?: string };
+        const meta = asset.meta as PlanMeta;
+        const warned = (meta.warnings ?? []).some((w) => w.code === "LOW_RES");
         if (meta.dxf_key) {
           setDxf(await api.dxf(asset.id));
           changeEditor({ underlay: { asset_id: asset.id, image_size: [0, 0], opacity: 0.6 }, calibrations: [] });
           toast.success("DXF를 불러왔습니다", { sub: "닫힌 외곽선은 오른쪽 패널에서 공간으로 추가할 수 있습니다." });
+        } else if (meta.image_size && meta.pdf_kind === "vector" && meta.m_per_px) {
+          // 벡터 PDF + 축척 표기: 배율을 자동으로 맞추고 외곽선을 공간 후보로 보여 줍니다.
+          const [w, h] = meta.image_size;
+          setDxf(meta.outline_key ? await api.dxf(asset.id) : null);
+          changeEditor({
+            underlay: { asset_id: asset.id, image_size: meta.image_size, opacity: 0.6 },
+            calibrations: [
+              { p1: [0, 0], p2: [w, 0], real_m: w * meta.m_per_px },
+              { p1: [0, 0], p2: [0, h], real_m: h * meta.m_per_px },
+            ],
+          });
+          setTool("select");
+          toast.success(`벡터 PDF · 축척 1:${meta.scale_denominator}로 배율을 맞췄습니다`, { sub: "외곽선은 오른쪽 패널에서 공간으로 추가하고, 아는 치수 하나로 실측 대조해 확인하세요." });
         } else if (meta.image_size) {
           setDxf(null);
           changeEditor({ underlay: { asset_id: asset.id, image_size: meta.image_size, opacity: 0.6 }, calibrations: [] });
           setTool("calibrate");
-          toast.success("도면을 올렸습니다", { sub: "치수를 아는 구간을 가로·세로로 하나씩 찍어 배율을 맞추세요." });
+          const what = meta.pdf_kind === "vector" ? "벡터 PDF를 올렸습니다" : meta.pdf_kind === "raster" ? "스캔본 PDF를 이미지로 올렸습니다" : "도면을 올렸습니다";
+          if (warned) toast.error(`${what} · 해상도가 낮습니다`, { sub: "오른쪽 패널의 안내를 확인하세요. 고해상도 원본이 있으면 다시 올려 주세요." });
+          else toast.success(what, { sub: "치수를 아는 구간을 가로·세로로 하나씩 찍어 배율을 맞추세요." });
         }
       } else {
         toast.success("영상을 저장했습니다", { sub: "검수 자료로 보관합니다." });
@@ -314,7 +403,7 @@ export default function Tracer({ versionId }: { versionId: string }) {
     }
   }
 
-  function quickRect() {
+  function quickRect(width: number, depth: number) {
     if (!floor) return;
     const id = newId("sp");
     changeFloor({
@@ -325,7 +414,7 @@ export default function Tracer({ versionId }: { versionId: string }) {
           id,
           name: "메인 공간",
           kind: "hall",
-          boundary: rectPoints([0, 0], [quickSize.width, quickSize.depth]),
+          boundary: rectPoints([0, 0], [width, depth]),
           ceiling_m: 3.0,
           clear_height_m: 2.8,
           source: "estimated",
@@ -334,6 +423,56 @@ export default function Tracer({ versionId }: { versionId: string }) {
     });
     setSelection({ kind: "space", id });
     setTab("props");
+  }
+
+  async function importDraft() {
+    const assetId = docRef.current?.editor.underlay?.asset_id;
+    if (!assetId || !floor) return;
+    const run = async () => {
+      await flush();
+      const next = await api.importDraft(versionId, revision.current, assetId);
+      const current = docRef.current;
+      if (current) {
+        undoStack.current = [];
+        redoStack.current = [];
+        const updated = { geometry: next.geometry, editor: current.editor };
+        docRef.current = updated;
+        setDoc(updated);
+      }
+      setMeasurements(next.measurements);
+      absorb(next);
+      setSelection(null);
+    };
+    if (floor.spaces.length > 0) {
+      const result = await confirm({
+        title: "지금 그린 내용을 도면 초안으로 바꿀까요?",
+        tone: "danger",
+        confirmLabel: "초안으로 바꾸기",
+        body: <>공간 {floor.spaces.length}개와 실측값 {measurements.length}개가 도면에서 읽은 초안으로 바뀝니다. 되돌릴 수 없습니다.</>,
+        action: run,
+      });
+      if (!result.confirmed) return;
+    } else {
+      setBusy(true);
+      try {
+        await run();
+      } catch (caught) {
+        toast.error(message(caught, "초안을 만들지 못했습니다."));
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+    toast.success("도면에서 공간 초안을 만들었습니다", { sub: "실 이름, 문 용도, 천장 높이를 확인하고 검수 탭에서 3D 모델을 만드세요." });
+  }
+
+  function createFromTape(result: TapeResult) {
+    if (!floor) return;
+    changeFloor({ ...floor, spaces: [...floor.spaces, result.space], openings: [...(floor.openings ?? []), ...result.openings] });
+    void saveMeasurements([...measurements, ...result.measurements]);
+    setSelection({ kind: "space", id: result.space.id });
+    setTab("props");
+    toast.success("실측값으로 공간을 만들었습니다", { sub: "가로·세로와 주 출입구가 들어가 Basic 조건을 채웠습니다. 검수 탭에서 3D 모델을 만들고 승인하세요." });
   }
 
   function addDxfPolygon(polygon: Point[]) {
@@ -423,6 +562,7 @@ export default function Tracer({ versionId }: { versionId: string }) {
   const editor = doc.editor;
   const underlay = editor.underlay ?? null;
   const imageUrl = underlay && underlay.image_size[0] > 0 ? api.assetUrl(underlay.asset_id) : null;
+  const planMeta = underlay ? ((venue.assets.find((a) => a.id === underlay.asset_id)?.meta ?? null) as PlanMeta | null) : null;
   const scales = calibrationScales(editor.calibrations ?? []);
   const confirmations = editor.confirmations ?? { fixtures_reviewed: false, no_corridors: false };
   const issues = report?.issues ?? [];
@@ -469,7 +609,8 @@ export default function Tracer({ versionId }: { versionId: string }) {
           <>
             <IconButton icon={<Undo2 className="et-ico" />} label="되돌리기" shortcut="Ctrl Z" onClick={() => history(undoStack, redoStack)} />
             <IconButton icon={<Redo2 className="et-ico" />} label="다시 실행" shortcut="Ctrl Shift Z" onClick={() => history(redoStack, undoStack)} />
-            <label className={cx("et-btn et-btn--secondary et-btn--sm tr-file", busy && "is-busy")}>
+            <IconButton icon={<CircleHelp className="et-ico" />} label="업로드 주의사항" onClick={() => setGuideOpen(true)} />
+            <label className={cx("et-btn et-btn--secondary et-btn--sm tr-file", busy && "is-busy")} title="DXF · 벡터 PDF · 고해상도 이미지(긴 변 2,000px 이상)">
               {busy ? <span className="et-spinner" aria-hidden="true" /> : <Upload className="et-ico" aria-hidden="true" />}
               {busy ? "처리 중" : "도면 올리기"}
               <input type="file" accept=".pdf,.png,.jpg,.jpeg,.dxf" onChange={(e) => void upload(e, "floor_plan")} disabled={busy} />
@@ -543,22 +684,11 @@ export default function Tracer({ versionId }: { versionId: string }) {
 
           {floor.spaces.length === 0 && !readOnly && !underlay && (
             <div className="tr-start et-card">
-              <div className="et-card__body et-stack">
-                <h2 className="t-title" style={{ margin: 0 }}>
-                  공간의 크기부터 입력하세요
-                </h2>
-                <p className="et-muted" style={{ margin: 0 }}>
-                  도면이 있으면 위의 도면 올리기를 쓰고, 없으면 실측한 가로·세로로 시작합니다.
+              <div className="et-card__body">
+                <TapeStart onCreate={createFromTape} onShapeOnly={quickRect} />
+                <p className="et-caption et-muted" style={{ margin: "12px 0 0" }}>
+                  도면 파일이 있나요? DXF, CAD에서 내보낸 PDF, 고해상도 이미지 순으로 정확합니다. <LinkButton onClick={() => setGuideOpen(true)}>업로드 주의사항 보기</LinkButton>
                 </p>
-                <div className="et-insp__pair">
-                  <NumberField label="가로" unit="m" size="md" value={quickSize.width} onCommit={(v) => v && setQuickSize({ ...quickSize, width: v })} />
-                  <NumberField label="세로" unit="m" size="md" value={quickSize.depth} onCommit={(v) => v && setQuickSize({ ...quickSize, depth: v })} />
-                </div>
-                <div>
-                  <Button variant="primary" icon={<Square className="et-ico" />} onClick={quickRect}>
-                    사각형 공간 만들기
-                  </Button>
-                </div>
               </div>
             </div>
           )}
@@ -639,6 +769,7 @@ export default function Tracer({ versionId }: { versionId: string }) {
 
           {tab === "props" && (
             <div className="tr-panel-body">
+              {planMeta && <PlanNotice meta={planMeta} onGuide={() => setGuideOpen(true)} onImport={() => void importDraft()} busy={busy} readOnly={readOnly} />}
               <Inspector
                 floor={floor}
                 selection={selection}
@@ -651,7 +782,7 @@ export default function Tracer({ versionId }: { versionId: string }) {
               />
               {dxf && dxf.polygons.length > 0 && !readOnly && (
                 <section className="et-stack" style={{ marginTop: 16 }}>
-                  <div className="et-label">DXF 외곽선</div>
+                  <div className="et-label">도면 외곽선 (공간 후보)</div>
                   {dxf.unit_assumed && (
                     <Banner tone="warning" compact>
                       파일에 단위 정보가 없어 추정했습니다. 실측 대조로 확인하세요.
@@ -805,6 +936,7 @@ export default function Tracer({ versionId }: { versionId: string }) {
       </div>
 
       {previewUrl && <GlbPreview url={previewUrl} onClose={() => setPreviewUrl(null)} />}
+      {guideOpen && <UploadGuide onClose={() => setGuideOpen(false)} />}
     </div>
   );
 }
