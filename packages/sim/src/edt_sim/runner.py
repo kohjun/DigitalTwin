@@ -153,6 +153,11 @@ class Run:
             # 정면 폭 3m를 기준으로 넓은 부스는 더 눈에 띕니다(0.5–1.5배).
             self.attract = {o.id: min(1.5, max(0.5, o.footprint.size[0] / 3.0)) for o in case.layout.objects if o.id in discoverable and hasattr(o.footprint, "size")}
         self.previous_positions: dict[int, Point] = {}
+        # 일행: 첫 사람이 리더. 따라가는 사람은 리더가 고른 곳을 고르고 리더를 따라 둘러보며 함께 나갑니다.
+        self.leaders: dict[int, Agent] = {}
+        for agent in self.agents:
+            self.leaders.setdefault(agent.group_id, agent)
+        self._spread: list[float] = []
         self.linger_points = self._linger_points(48)
         self.rest_stations = [o.id for o in case.layout.objects if o.type == "rest_area" and o.id in self.stations]
         self.reception_ids = frozenset(o.id for o in case.layout.objects if o.type == "reception")
@@ -226,6 +231,7 @@ class Run:
     def finished(self, agent: Agent, t: float) -> None:
         if agent.station is not None:
             agent.last_station = agent.station.id
+            agent.done.add(agent.station.id)
             until = agent.program_until.get(agent.station.id)
             if until is not None and t >= until - 1.0:
                 agent.sessions_attended += 1
@@ -411,8 +417,26 @@ class Run:
                     return True
         return False
 
+    def _leader_of(self, agent: Agent) -> Agent | None:
+        leader = self.leaders.get(agent.group_id)
+        return None if leader is None or leader is agent else leader
+
+    def _pace(self, agent: Agent, browsing: bool) -> None:
+        """둘러볼 때는 천천히, 목적지로 갈 때는 평소 속도로 걷습니다."""
+        if agent.browsing == browsing or agent.engine_id is None or agent.engine_id not in self.current_positions:
+            return
+        agent.browsing = browsing
+        self.engine.set_speed(agent.engine_id, agent.speed * (agent.browse_factor if browsing else 1.0))
+
     def _update_agents(self, t: float) -> None:
+        if int(t) % 10 == 0:
+            self._sample_spread()
         for agent in self.active:
+            leader = self._leader_of(agent)
+            if leader is not None and leader.state in (State.EXITING, State.GONE) and agent.state in LEAVABLE_STATES and agent.station is None:
+                # 리더가 나가면 일행도 함께 나갑니다.
+                self._go_exit(agent)
+                continue
             if t >= agent.departure_s and agent.state in LEAVABLE_STATES:
                 self._go_exit(agent)
             elif agent.state is State.DECIDING or (agent.state is State.LINGERING and t >= agent.ready_at):
@@ -437,6 +461,10 @@ class Run:
     def _decide(self, agent: Agent, t: float) -> None:
         agent.exploring = False
         self._after_service(agent)
+        leader = self._leader_of(agent)
+        if leader is not None and not agent.route and leader.state not in (State.OUTSIDE,) and leader.engine_id in self.current_positions:
+            self._follow(agent, leader, t)
+            return
         while agent.route:
             station = self.stations[agent.route[0]]
             if station.id in agent.program_until and t >= agent.program_until[station.id]:
@@ -470,6 +498,13 @@ class Run:
             for s in agent.wishes
             if self.stations[s].is_open(t) and self.stations[s].has_room() and self.stations[s].expected_wait() <= agent.patience_s
         ]
+        leader = self._leader_of(agent)
+        if available and leader is not None and leader.station is not None and leader.station.id in available:
+            # 리더가 들어간 곳을 일행도 고릅니다.
+            choice = leader.station.id
+            agent.wishes.remove(choice)
+            self._enter(agent, self.stations[choice], t)
+            return
         if available:
             choice = self._choose(agent, available, t)
             agent.wishes.remove(choice)
@@ -558,14 +593,44 @@ class Run:
                 return False
             agent.explore_left -= 1
         position = self.position(agent)
-        # 무작위 후보 셋 중 가장 가까운 곳으로 갑니다(멀리 건너뛰지 않고 이어서 훑는 경향).
-        picks = [self.linger_points[int(self.rng.integers(len(self.linger_points)))] for _ in range(3)]
-        point = min(picks, key=lambda p: math.dist(position, p))
+        leader = self._leader_of(agent)
+        if leader is not None and leader.exploring and leader.target is not None:
+            # 일행은 리더가 가는 곳으로 따라갑니다.
+            point = leader.target
+        else:
+            # 무작위 후보 셋 중 가장 가까운 곳으로 갑니다(멀리 건너뛰지 않고 이어서 훑는 경향).
+            picks = [self.linger_points[int(self.rng.integers(len(self.linger_points)))] for _ in range(3)]
+            point = min(picks, key=lambda p: math.dist(position, p))
         agent.state = State.LINGERING
         agent.exploring = True
-        agent.ready_at = t + math.dist(position, point) / max(agent.speed, 0.3) + 5.0
+        self._pace(agent, True)
+        agent.ready_at = t + math.dist(position, point) / max(agent.speed * agent.browse_factor, 0.3) + 5.0
         self.send(agent, point)
         return True
+
+    def _follow(self, agent: Agent, leader: Agent, t: float) -> None:
+        """일행은 리더를 따릅니다: 리더가 들어간 시설에 함께 들어가고, 그 밖에는 리더 곁에 머뭅니다."""
+        station = leader.station
+        if station is not None and station.id not in agent.done and station.is_open(t) and station.has_room():
+            if station.id in agent.wishes:
+                agent.wishes.remove(station.id)
+            self._enter(agent, station, t)
+            return
+        target = leader.target if leader.exploring and leader.target is not None else self.current_positions[leader.engine_id]
+        agent.state = State.LINGERING
+        agent.ready_at = t + float(self.rng.uniform(4.0, 8.0))
+        self._pace(agent, leader.browsing)
+        self.send(agent, target)
+
+    def _sample_spread(self) -> None:
+        """일행이 리더에게서 얼마나 떨어져 있는지 10초마다 표본으로 남깁니다(응집 지표)."""
+        for agent in self.active:
+            leader = self._leader_of(agent)
+            if leader is None or agent.engine_id not in self.current_positions or leader.engine_id not in self.current_positions:
+                continue
+            if agent.state in (State.EXITING, State.GONE) or leader.state in (State.EXITING, State.GONE):
+                continue
+            self._spread.append(math.dist(self.current_positions[agent.engine_id], self.current_positions[leader.engine_id]))
 
     def _choose(self, agent: Agent, options: list[str], t: float) -> str:
         """이동 시간과 예상 대기를 고려한 다항 로짓 선택."""
@@ -580,6 +645,7 @@ class Run:
         return options[int(np.argmax(utilities))]
 
     def _enter(self, agent: Agent, station: Station, t: float) -> None:
+        self._pace(agent, False)
         agent.station = station
         agent.waiting_since = None
         station.reserve(agent, t)
@@ -603,6 +669,7 @@ class Run:
         self.send(agent, self.linger_points[int(self.rng.integers(len(self.linger_points)))])
 
     def _go_exit(self, agent: Agent) -> None:
+        self._pace(agent, False)
         if agent.station is not None:
             agent.station.leave(agent)
             agent.station = None
@@ -877,6 +944,8 @@ class Run:
             "trajectory_sha256": digest,
             "stations": stations,
             "profiles": self._profile_rows(),
+            "group_spread_m": round(float(np.mean(self._spread)), 2) if self._spread else None,
+            "group_spread_p90_m": round(float(np.percentile(self._spread, 90)), 2) if self._spread else None,
             "sessions": [
                 {
                     "key": p["key"],

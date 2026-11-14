@@ -63,6 +63,12 @@ class Agent:
     counted: set[str] = field(default_factory=set)
     visits: int = 0
     sessions_attended: int = 0
+    # B4: 일행(같은 번호), 둘러볼 때 속도 배수, 지금 둘러보는 속도인지
+    group_id: int = -1
+    browse_factor: float = 1.0
+    browsing: bool = False
+    # 이미 이용을 마친 시설(일행이 같은 곳에 다시 줄 서지 않도록)
+    done: set[str] = field(default_factory=set)
     entered_s: float | None = None
     exited_s: float | None = None
     joined_s: float | None = None

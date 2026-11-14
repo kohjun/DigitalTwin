@@ -54,4 +54,30 @@ def synthetic_observations(run: Run, result: RunResult, samples_per_facility: in
             at = origin + i * series["step_s"]
             if 0 < i and at <= last_departure:
                 observations.append(Observation(kind="zone_count", target_ref=zone_id, t_start=_clock(at), value=count, method="synthetic"))
+    observations += _behavior_v2(run, result, rng, samples_per_facility)
     return observations
+
+
+def _behavior_v2(run: Run, result: RunResult, rng: np.random.Generator, samples: int) -> list[Observation]:
+    """행동 모델 v2 측정(부스 깔때기, 세션장 인원, 유형별 체류, 일행 크기)을 같은 방식으로 뽑습니다."""
+    out: list[Observation] = []
+    stations = result.summary["stations"]
+    for sid, row in stations.items():
+        if row.get("exposed") is not None:
+            out.append(Observation(kind="booth_exposed", target_ref=sid, value=row["exposed"], method="synthetic"))
+            out.append(Observation(kind="booth_stopped", target_ref=sid, value=row["stopped"], method="synthetic"))
+    for session in result.summary.get("sessions", []):
+        out.append(Observation(kind="session_count", target_ref=session["object_id"], t_start=session["start"], value=session["at_start"], method="synthetic"))
+    by_profile: dict[str, list[float]] = {}
+    for agent in run.agents:
+        if agent.entered_s is not None and agent.exited_s is not None:
+            by_profile.setdefault(agent.profile_id, []).append((agent.exited_s - agent.entered_s) / 60)
+    for profile_id, stays in by_profile.items():
+        for value in rng.choice(stays, size=min(samples, len(stays)), replace=False):
+            out.append(Observation(kind="stay_time", target_ref=profile_id, value=round(float(value), 1), method="synthetic"))
+    groups: dict[int, int] = {}
+    for agent in run.agents:
+        groups[agent.group_id] = groups.get(agent.group_id, 0) + 1
+    for size in list(groups.values())[: samples * 2]:
+        out.append(Observation(kind="group_size", value=size, method="synthetic"))
+    return out

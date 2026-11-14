@@ -13,7 +13,19 @@ from pydantic import Field, model_validator
 from .results import percentile
 from .schema import Bin, Clock, Doc, FixedDist, TriangularDist, clock_to_s
 
-ObservationKind = Literal["checkin_count", "queue_count", "service_time", "wait_time", "visitor_count", "zone_count"]
+ObservationKind = Literal[
+    "checkin_count",
+    "queue_count",
+    "service_time",
+    "wait_time",
+    "visitor_count",
+    "zone_count",
+    "booth_exposed",
+    "booth_stopped",
+    "session_count",
+    "stay_time",
+    "group_size",
+]
 Method = Literal["checkin_log", "manual_count", "video_count", "stopwatch", "synthetic"]
 
 # 서비스 시간 표본이 이보다 적으면 분포 모양을 믿기 어렵다고 표시합니다.
@@ -27,6 +39,11 @@ KIND_LABELS = {
     "wait_time": "대기 시간",
     "visitor_count": "이용 인원",
     "zone_count": "구역 인원",
+    "booth_exposed": "부스 앞을 지나며 본 인원",
+    "booth_stopped": "부스 앞에 멈춘 인원",
+    "session_count": "세션장 인원",
+    "stay_time": "체류 시간",
+    "group_size": "일행 크기",
 }
 
 
@@ -38,6 +55,10 @@ class Observation(Doc):
     - service_time, wait_time: 한 사람의 소요 시간(초) 표본
     - visitor_count: 행사 동안 시설을 이용한 인원
     - zone_count: t_start 시각에 구역 안에 있던 인원 (target_ref는 구역 ID)
+    - booth_exposed, booth_stopped: 행사 동안 부스 앞을 지나며 본 인원, 멈춰 본 인원(B3 깔때기)
+    - session_count: t_start 시각에 세션장(target_ref는 세션 시설 ID)에 있던 인원
+    - stay_time: 한 사람의 체류 시간(분) 표본. target_ref에 참가자 유형 ID를 넣으면 유형별로 봅니다
+    - group_size: 일행 한 팀의 인원 표본. target_ref에 유형 ID를 넣을 수 있습니다
     """
 
     kind: ObservationKind
@@ -49,16 +70,16 @@ class Observation(Doc):
 
     @model_validator(mode="after")
     def _shape(self) -> Observation:
-        if self.kind != "checkin_count" and not self.target_ref:
+        if self.kind not in ("checkin_count", "stay_time", "group_size") and not self.target_ref:
             raise ValueError(f"{KIND_LABELS[self.kind]}에는 시설을 지정해야 합니다")
         if self.kind == "checkin_count":
             if self.t_start is None or self.t_end is None:
                 raise ValueError("입장 인원에는 시작과 끝 시각이 필요합니다")
             if clock_to_s(self.t_end) <= clock_to_s(self.t_start):
                 raise ValueError("입장 인원의 끝 시각은 시작보다 늦어야 합니다")
-        if self.kind in ("queue_count", "zone_count") and self.t_start is None:
+        if self.kind in ("queue_count", "zone_count", "session_count") and self.t_start is None:
             raise ValueError(f"{KIND_LABELS[self.kind]}에는 측정 시각이 필요합니다")
-        if self.kind in ("checkin_count", "queue_count", "visitor_count", "zone_count") and self.value != int(self.value):
+        if self.kind in ("checkin_count", "queue_count", "visitor_count", "zone_count", "booth_exposed", "booth_stopped", "session_count", "group_size") and self.value != int(self.value):
             raise ValueError(f"{KIND_LABELS[self.kind]}은 정수여야 합니다")
         return self
 

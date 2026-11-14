@@ -81,6 +81,10 @@ class Engine:
     def send_to(self, agent_id: int, point: Point) -> None:
         self._sim.agent(agent_id).target = point
 
+    def set_speed(self, agent_id: int, speed: float) -> None:
+        """원하는 걷기 속도를 바꿉니다(둘러보기와 이동의 속도 차이, docs/05 B4)."""
+        self._sim.agent(agent_id).model.desired_speed = speed
+
     def send_to_exit(self, agent_id: int, exit_index: int) -> None:
         journey, stage = self._exits[exit_index]
         self._sim.switch_agent_journey(agent_id, journey, stage)

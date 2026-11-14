@@ -8,10 +8,14 @@ from __future__ import annotations
 
 import statistics
 
+from pydantic import Field
+
 from .observations import ObservationSet, checkin_total, fit_duration
 from .schema import Doc, FixedDist, LayoutDoc, TriangularDist
 
 MIN_VISIT_FACILITIES = 1
+MIN_FUNNEL_BOOTHS = 2
+MIN_GROUP_SAMPLES = 30
 
 
 class TypeCalibration(Doc):
@@ -21,8 +25,26 @@ class TypeCalibration(Doc):
     samples: int = 0
 
 
+class DiscoveryCalibration(Doc):
+    """부스 깔때기 실측으로 정한 값(B3). 방문율은 '본 사람 중 들어간 비율'입니다."""
+
+    stop_rate: float | None = None
+    visit_given_exposure: float | None = None
+    booths: int = 0
+
+
+class ProfileCalibration(Doc):
+    stay_min: TriangularDist | FixedDist | None = None
+    samples: int = 0
+
+
 class BehaviorParams(Doc):
     types: dict[str, TypeCalibration]
+    discovery: DiscoveryCalibration | None = None
+    # 참가자 유형 ID별 체류 시간(분)
+    profiles: dict[str, ProfileCalibration] = Field(default_factory=dict)
+    # 일행 크기 분포(모든 유형 공통, 표본이 MIN_GROUP_SAMPLES 이상일 때)
+    group_size: dict[str, float] | None = None
 
 
 def calibrate(observations: ObservationSet, layout: LayoutDoc) -> tuple[BehaviorParams, list[str]]:
@@ -52,6 +74,40 @@ def calibrate(observations: ObservationSet, layout: LayoutDoc) -> tuple[Behavior
         types[kind] = TypeCalibration(visit_probability=visit, duration_s=duration, facilities=len(items), samples=len(samples))
     if any(t.visit_probability is not None for t in types.values()):
         notes.append("방문율은 이용 인원을 입장 인원으로 나눈 값이라 재방문이 섞여 있으면 높게 나옵니다")
-    if not types:
+    discovery = _calibrate_discovery(observations, notes)
+    profiles = {}
+    for profile_id in sorted({o.target_ref for o in observations.of("stay_time") if o.target_ref}):
+        stays = [o.value for o in observations.of("stay_time", profile_id)]
+        fitted = fit_duration(stays)
+        if fitted is not None:
+            profiles[profile_id] = ProfileCalibration(stay_min=fitted, samples=len(stays))
+    groups = [int(o.value) for o in observations.observations if o.kind == "group_size" and o.value >= 1]
+    group_size = None
+    if len(groups) >= MIN_GROUP_SAMPLES:
+        group_size = {str(size): round(groups.count(size) / len(groups), 3) for size in sorted(set(groups))}
+    elif groups:
+        notes.append(f"일행 크기 표본이 {len(groups)}팀이라 {MIN_GROUP_SAMPLES}팀 이상일 때 반영합니다")
+    if not types and discovery is None and not profiles and group_size is None:
         notes.append("보정할 측정값이 없습니다. 시설별 이용 인원이나 서비스 시간을 입력하세요")
-    return BehaviorParams(types=types), notes
+    return BehaviorParams(types=types, discovery=discovery, profiles=profiles, group_size=group_size), notes
+
+
+def _calibrate_discovery(observations: ObservationSet, notes: list[str]) -> DiscoveryCalibration | None:
+    """본 인원·멈춘 인원·이용 인원을 모두 잰 부스로 멈춤률과 '본 사람 중 들어간 비율'을 정합니다."""
+    exposed = stopped = visited = 0.0
+    booths = 0
+    for object_id in sorted({o.target_ref for o in observations.of("booth_exposed")}):
+        seen = sum(o.value for o in observations.of("booth_exposed", object_id))
+        stops = sum(o.value for o in observations.of("booth_stopped", object_id))
+        visits = sum(o.value for o in observations.of("visitor_count", object_id))
+        if seen <= 0 or not observations.of("booth_stopped", object_id):
+            continue
+        exposed += seen
+        stopped += stops
+        visited += visits
+        booths += 1
+    if booths == 0:
+        return None
+    if booths < MIN_FUNNEL_BOOTHS:
+        notes.append(f"깔때기를 잰 부스가 {booths}곳이라 {MIN_FUNNEL_BOOTHS}곳 이상이면 더 믿을 만합니다")
+    return DiscoveryCalibration(stop_rate=round(min(1.0, stopped / exposed), 3), visit_given_exposure=round(min(1.0, visited / exposed), 3), booths=booths)

@@ -34,7 +34,9 @@ def chance_of_match(zones: int, top: int = TOP_ZONES, needed: int = TOP_ZONES_MA
     return sum(comb(top, k) * comb(zones - top, top - k) for k in range(needed, top + 1)) / comb(zones, top)
 
 Verdict = Literal["pass", "fail", "not_evaluated"]
-PointKind = Literal["queue_count", "entry_cumulative", "entry_complete", "wait_mean", "visitors", "zone_count"]
+PointKind = Literal[
+    "queue_count", "entry_cumulative", "entry_complete", "wait_mean", "visitors", "zone_count", "booth_exposed", "booth_stopped", "session_count", "stay_mean"
+]
 
 
 class Band(Doc):
@@ -249,6 +251,36 @@ def evaluate(aggregate: dict, observations: ObservationSet, input_service_s: dic
                 actual_visitors=visitors,
             )
         )
+
+    # 행동 모델 v2(B1–B3) 측정: 부스 깔때기, 세션장 인원, 유형별 체류
+    for kind in ("booth_exposed", "booth_stopped"):
+        key = "exposed" if kind == "booth_exposed" else "stopped"
+        for object_id in sorted({o.target_ref for o in observations.of(kind)}):
+            predicted = _band(objects.get(object_id, {}).get(key))
+            if predicted is None:
+                continue
+            actual = sum(int(o.value) for o in observations.of(kind, object_id))
+            points.append(ReportPoint(kind=kind, object_id=object_id, label=label(object_id), time=None, actual=actual, predicted=predicted, inside=_inside(actual, predicted, COUNT_TOLERANCE)))
+    sessions = (aggregate.get("timeline") or {}).get("sessions", [])
+    for o in observations.of("session_count"):
+        at = clock_to_s(o.t_start)
+        session = next((s for s in sessions if s["object_id"] == o.target_ref and clock_to_s(s["start"]) - 1800 <= at <= clock_to_s(s["end"])), None)
+        if session is None:
+            warnings.append(f"{label(o.target_ref)} {o.t_start} 세션장 인원은 예측에 그 시각 세션이 없어 제외했습니다")
+            continue
+        # 시작 2분 안의 측정은 시작 시 착석과, 그 밖은 세션 중 최대 동시 인원과 비교합니다.
+        key = "at_start" if abs(at - clock_to_s(session["start"])) <= 120 else "peak_present"
+        predicted = _band(session.get(key))
+        if predicted is not None:
+            points.append(ReportPoint(kind="session_count", object_id=o.target_ref, label=session["title"], time=o.t_start, actual=o.value, predicted=predicted, inside=_inside(o.value, predicted, COUNT_TOLERANCE)))
+    profiles = aggregate.get("profiles") or {}
+    for profile_id in sorted({o.target_ref for o in observations.of("stay_time") if o.target_ref}):
+        predicted = _band((profiles.get(profile_id) or {}).get("stay_mean_min"))
+        stays = [o.value for o in observations.of("stay_time", profile_id)]
+        if predicted is None or not stays:
+            continue
+        actual = round(statistics.fmean(stays), 1)
+        points.append(ReportPoint(kind="stay_mean", object_id=profile_id, label=profiles[profile_id]["label"], time=None, actual=actual, predicted=predicted, inside=_inside(actual, predicted, 2.0)))
 
     wait_criterion = Criterion(key="wait_error", label="평균 대기시간 오차", target=f"±{WAIT_ERROR_TARGET:.0%}", value=None, verdict="not_evaluated", detail="대기 시간 표본이 없습니다")
     if wait_count and weighted_actual > 0:

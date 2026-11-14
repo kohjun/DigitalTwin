@@ -230,11 +230,37 @@ def _default_service(item: LayoutObject, gate_open: str, closes: str, behavior: 
     )
 
 
-def _type_visit(kind: str, behavior: BehaviorParams | None) -> float:
+def _type_visit(kind: str, behavior: BehaviorParams | None, discoverable: bool = False) -> float:
+    if discoverable and behavior is not None and behavior.discovery is not None and behavior.discovery.visit_given_exposure:
+        # 시야 기반 발견에서 방문 확률은 '보였을 때 들를 확률'이므로 깔때기 실측을 씁니다.
+        return behavior.discovery.visit_given_exposure
     calibrated = behavior.types.get(kind) if behavior else None
     if calibrated is not None and calibrated.visit_probability is not None:
         return calibrated.visit_probability
     return _TYPE_DEFAULTS.get(kind, (0.5,))[0]
+
+
+def _apply_behavior_v2(demand: DemandPlan, behavior: BehaviorParams | None) -> DemandPlan:
+    """같은 유형 행사에서 보정한 깔때기·체류·일행 값을 기본값 자리에만 반영합니다(사용자가 고친 값은 그대로)."""
+    if behavior is None:
+        return demand
+    updates: dict = {}
+    calibrated = behavior.discovery
+    if demand.discovery is not None and demand.discovery.source == "default" and calibrated is not None and calibrated.stop_rate:
+        # 멈춤률은 실측 그대로, 들르기는 '본 사람 중 들어간 비율'이 되도록 stop_base를 둡니다.
+        stop = max(calibrated.stop_rate, calibrated.visit_given_exposure or 0.0, 0.05)
+        updates["discovery"] = demand.discovery.model_copy(update={"stop_base": round(min(1.0, stop), 3), "source": "observed"})
+    profiles = []
+    for profile in demand.profiles:
+        change: dict = {}
+        stay = behavior.profiles.get(profile.id)
+        if profile.source == "default" and stay is not None and stay.stay_min is not None:
+            change["stay_min"] = stay.stay_min
+        if profile.source == "default" and behavior.group_size:
+            change["group_size"] = behavior.group_size
+        profiles.append(profile.model_copy(update=change) if change else profile)
+    updates["profiles"] = profiles
+    return demand.model_copy(update=updates)
 
 
 def _interest_weighted(base: float, item: LayoutObject, profile: Profile) -> float:
@@ -249,6 +275,7 @@ def prepare_for_simulation(
     """처리 능력이 없는 시설에 유형별 기본값을 채웁니다. 무엇을 채웠는지 함께 돌려줍니다.
 
     behavior는 같은 유형 행사에서 보정한 값이며, 사용자가 입력한 값은 덮어쓰지 않습니다."""
+    demand = _apply_behavior_v2(demand, behavior)
     gate_open = demand.arrival.gate_open
     last_end = max(clock_to_s(b.end) for b in demand.departure.bins) // 60
     closes = _clock(last_end + 30)
@@ -265,11 +292,12 @@ def prepare_for_simulation(
     resolved = layout.model_copy(update={"objects": objects})
 
     destinations = [o for o in objects if o.service is not None]
+    discoverable_types = set(demand.discovery.types) if demand.discovery is not None and demand.discovery.enabled else set()
     profiles = []
     for profile in demand.profiles:
         # 사용자가 정한 값이 우선이고, 없는 시설은 유형별 기본값을 씁니다. 삭제된 시설의 값은 버립니다.
         visits = {
-            o.id: profile.visit_probability.get(o.id, _interest_weighted(_type_visit(o.type, behavior), o, profile))
+            o.id: profile.visit_probability.get(o.id, _interest_weighted(_type_visit(o.type, behavior, o.type in discoverable_types), o, profile))
             for o in destinations
             if o.type != "reception" or o.id in profile.visit_probability
         }

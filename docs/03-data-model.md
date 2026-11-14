@@ -66,7 +66,7 @@ erDiagram
 | `agent_session` | `layout_id`, `model`, `transcript` (JSONB, 덧붙이기만 함), `usage` (JSONB, 토큰 합계), `turns` (JSONB, 화면용 턴 기록) |
 | `agent_proposal` | `session_id`, `layout_id`, `turn`, `base_revision`, `summary`, `options` (JSONB, 선택지별 명령과 검증 요약), `simulate` (JSONB), `status`, `chosen_option`, `applied_revision`, `batch_id` |
 
-`actual_observation.kind`: `checkin_count`(구간 입장 인원), `queue_count`(시각별 줄 선 인원, 개방형은 머무는 인원), `service_time`, `wait_time`(1인 소요 시간 초), `visitor_count`(시설 이용 인원), `zone_count`(시각별 구역 안 인원). `method`: `checkin_log`, `manual_count`, `video_count`, `stopwatch`, `synthetic`. 개인을 식별하는 값은 저장할 자리가 없습니다.
+`actual_observation.kind`: `checkin_count`(구간 입장 인원), `queue_count`(시각별 줄 선 인원, 개방형은 머무는 인원), `service_time`, `wait_time`(1인 소요 시간 초), `visitor_count`(시설 이용 인원), `zone_count`(시각별 구역 안 인원), `booth_exposed`·`booth_stopped`(부스 앞을 지나며 본·멈춘 인원), `session_count`(시각별 세션장 인원), `stay_time`(1인 체류 분, 유형 지정 가능), `group_size`(일행 인원). `method`: `checkin_log`, `manual_count`, `video_count`, `stopwatch`, `synthetic`. 개인을 식별하는 값은 저장할 자리가 없습니다.
 
 `agent_proposal.status`: `pending` → `approved` / `rejected` / `stale`(새 지시나 리비전 변경으로 낡음). 승인한 명령은 `layout_revision.actor`에 `{"kind": "agent", "id": 대화 ID, "proposal_id"}`로 남습니다.
 

@@ -339,6 +339,8 @@ class Profile(Doc):
     arrive_for_sessions: float = Field(default=0.0, ge=0, le=1)
     # 일행 크기 분포. 없으면 입장 계획의 group_size를 씁니다.
     group_size: dict[str, float] | None = None
+    # 둘러볼 때 걷는 속도(평소 속도 대비). 목적지로 갈 때는 평소 속도로 걷습니다.
+    browse_speed_factor: float = Field(default=0.65, gt=0, le=1)
 
 
 class Itinerary(Doc):

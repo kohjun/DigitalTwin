@@ -2678,6 +2678,37 @@
             },
             "type": "object",
             "title": "Types"
+          },
+          "discovery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiscoveryCalibration"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profiles": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProfileCalibration"
+            },
+            "type": "object",
+            "title": "Profiles"
+          },
+          "group_size": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Size"
           }
         },
         "additionalProperties": false,
@@ -3652,6 +3683,41 @@
         "type": "object",
         "title": "Discovery",
         "description": "시야 기반 발견(docs/05 B3). 켜면 부스는 미리 정한 행선지가 아니라, 보였을 때 멈추고 들어갈지 정합니다.\n\n방문 확률(visit_probability)은 \"눈에 띄었을 때 들를 확률\"이 됩니다. 정면 3m 부스가 처음 보이면\nstop_base 확률로 멈춰 보고, 멈춘 사람 중 visit_probability / stop_base 비율이 들어갑니다.\n그래서 잘 보이는 곳의 부스는 기존 방문 확률을 거의 그대로 얻고, 가려진 부스는 덜 방문됩니다.\nstop_base가 방문 확률보다 작으면 멈춘 사람이 모두 들어가 방문이 stop_base로 깎이므로, 기본값은\n부스 기본 방문 확률(0.6)보다 크게 둡니다(현장 관찰 전 가정값)."
+      },
+      "DiscoveryCalibration": {
+        "properties": {
+          "stop_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Rate"
+          },
+          "visit_given_exposure": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visit Given Exposure"
+          },
+          "booths": {
+            "type": "integer",
+            "title": "Booths",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DiscoveryCalibration",
+        "description": "부스 깔때기 실측으로 정한 값(B3). 방문율은 '본 사람 중 들어간 비율'입니다."
       },
       "DoorLoad": {
         "properties": {
@@ -5170,7 +5236,12 @@
               "service_time",
               "wait_time",
               "visitor_count",
-              "zone_count"
+              "zone_count",
+              "booth_exposed",
+              "booth_stopped",
+              "session_count",
+              "stay_time",
+              "group_size"
             ],
             "title": "Kind"
           },
@@ -5234,7 +5305,7 @@
           "value"
         ],
         "title": "Observation",
-        "description": "측정 한 건입니다.\n\n- checkin_count: t_start부터 t_end까지 입장한 인원\n- queue_count: t_start 시각에 시설 앞에 줄 선 인원 (이용 중인 사람 제외, 개방형은 머무는 인원)\n- service_time, wait_time: 한 사람의 소요 시간(초) 표본\n- visitor_count: 행사 동안 시설을 이용한 인원\n- zone_count: t_start 시각에 구역 안에 있던 인원 (target_ref는 구역 ID)"
+        "description": "측정 한 건입니다.\n\n- checkin_count: t_start부터 t_end까지 입장한 인원\n- queue_count: t_start 시각에 시설 앞에 줄 선 인원 (이용 중인 사람 제외, 개방형은 머무는 인원)\n- service_time, wait_time: 한 사람의 소요 시간(초) 표본\n- visitor_count: 행사 동안 시설을 이용한 인원\n- zone_count: t_start 시각에 구역 안에 있던 인원 (target_ref는 구역 ID)\n- booth_exposed, booth_stopped: 행사 동안 부스 앞을 지나며 본 인원, 멈춰 본 인원(B3 깔때기)\n- session_count: t_start 시각에 세션장(target_ref는 세션 시설 ID)에 있던 인원\n- stay_time: 한 사람의 체류 시간(분) 표본. target_ref에 참가자 유형 ID를 넣으면 유형별로 봅니다\n- group_size: 일행 한 팀의 인원 표본. target_ref에 유형 ID를 넣을 수 있습니다"
       },
       "ObservationSet": {
         "properties": {
@@ -5872,6 +5943,13 @@
               }
             ],
             "title": "Group Size"
+          },
+          "browse_speed_factor": {
+            "type": "number",
+            "maximum": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Browse Speed Factor",
+            "default": 0.65
           }
         },
         "additionalProperties": false,
@@ -5886,6 +5964,32 @@
         ],
         "title": "Profile",
         "description": "참가자 유형(docs/05 B2). 박람회 바이어·일반 관람객·가족처럼 목적과 머무는 시간이 다른 집단입니다."
+      },
+      "ProfileCalibration": {
+        "properties": {
+          "stay_min": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TriangularDist"
+              },
+              {
+                "$ref": "#/components/schemas/FixedDist"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stay Min"
+          },
+          "samples": {
+            "type": "integer",
+            "title": "Samples",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ProfileCalibration"
       },
       "Program": {
         "properties": {
@@ -6351,7 +6455,11 @@
               "entry_complete",
               "wait_mean",
               "visitors",
-              "zone_count"
+              "zone_count",
+              "booth_exposed",
+              "booth_stopped",
+              "session_count",
+              "stay_mean"
             ],
             "title": "Kind"
           },

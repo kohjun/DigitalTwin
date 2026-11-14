@@ -1068,6 +1068,15 @@ export interface components {
             types: {
                 [key: string]: components["schemas"]["TypeCalibration"];
             };
+            discovery?: components["schemas"]["DiscoveryCalibration"] | null;
+            /** Profiles */
+            profiles?: {
+                [key: string]: components["schemas"]["ProfileCalibration"];
+            };
+            /** Group Size */
+            group_size?: {
+                [key: string]: number;
+            } | null;
         };
         /** Bin */
         Bin: {
@@ -1499,6 +1508,21 @@ export interface components {
              * @enum {string}
              */
             source: "measured" | "observed" | "drawing" | "estimated" | "default";
+        };
+        /**
+         * DiscoveryCalibration
+         * @description 부스 깔때기 실측으로 정한 값(B3). 방문율은 '본 사람 중 들어간 비율'입니다.
+         */
+        DiscoveryCalibration: {
+            /** Stop Rate */
+            stop_rate?: number | null;
+            /** Visit Given Exposure */
+            visit_given_exposure?: number | null;
+            /**
+             * Booths
+             * @default 0
+             */
+            booths: number;
         };
         /** DoorLoad */
         DoorLoad: {
@@ -2068,13 +2092,17 @@ export interface components {
          *     - service_time, wait_time: 한 사람의 소요 시간(초) 표본
          *     - visitor_count: 행사 동안 시설을 이용한 인원
          *     - zone_count: t_start 시각에 구역 안에 있던 인원 (target_ref는 구역 ID)
+         *     - booth_exposed, booth_stopped: 행사 동안 부스 앞을 지나며 본 인원, 멈춰 본 인원(B3 깔때기)
+         *     - session_count: t_start 시각에 세션장(target_ref는 세션 시설 ID)에 있던 인원
+         *     - stay_time: 한 사람의 체류 시간(분) 표본. target_ref에 참가자 유형 ID를 넣으면 유형별로 봅니다
+         *     - group_size: 일행 한 팀의 인원 표본. target_ref에 유형 ID를 넣을 수 있습니다
          */
         Observation: {
             /**
              * Kind
              * @enum {string}
              */
-            kind: "checkin_count" | "queue_count" | "service_time" | "wait_time" | "visitor_count" | "zone_count";
+            kind: "checkin_count" | "queue_count" | "service_time" | "wait_time" | "visitor_count" | "zone_count" | "booth_exposed" | "booth_stopped" | "session_count" | "stay_time" | "group_size";
             /** Target Ref */
             target_ref?: string | null;
             /** T Start */
@@ -2309,6 +2337,21 @@ export interface components {
             group_size?: {
                 [key: string]: number;
             } | null;
+            /**
+             * Browse Speed Factor
+             * @default 0.65
+             */
+            browse_speed_factor: number;
+        };
+        /** ProfileCalibration */
+        ProfileCalibration: {
+            /** Stay Min */
+            stay_min?: components["schemas"]["TriangularDist"] | components["schemas"]["FixedDist"] | null;
+            /**
+             * Samples
+             * @default 0
+             */
+            samples: number;
         };
         /**
          * Program
@@ -2489,7 +2532,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "queue_count" | "entry_cumulative" | "entry_complete" | "wait_mean" | "visitors" | "zone_count";
+            kind: "queue_count" | "entry_cumulative" | "entry_complete" | "wait_mean" | "visitors" | "zone_count" | "booth_exposed" | "booth_stopped" | "session_count" | "stay_mean";
             /** Object Id */
             object_id: string | null;
             /** Label */

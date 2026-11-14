@@ -73,12 +73,24 @@ def build_agents(demand: DemandPlan, rng: np.random.Generator, t0: int, discover
                 first = min(s["gather"] for s in chosen)
                 arrival = max(gate, first - float(rng.uniform(*SESSION_ARRIVAL_LEAD_S)))
             stay = sample(profile.stay_min, rng) * 60 if profile.stay_min is not None else None
+            group_id = len(agents)
+            leader: Agent | None = None
             for _ in range(size):
                 departure = arrival + stay if stay is not None else departures.pop() if departures else close
                 later = [s["end"] for s in chosen if s["end"] > arrival]
                 if later:
                     departure = max(departure, max(later) + float(rng.uniform(*AFTER_SESSION_STAY_S)))
-                agents.append(_agent(demand, profile, rng, arrival, min(max(departure, arrival + MIN_STAY_S), close + 600.0), discoverable, sessions, planned, stay is not None))
+                member = _agent(demand, profile, rng, arrival, min(max(departure, arrival + MIN_STAY_S), close + 600.0), discoverable, sessions, planned, stay is not None)
+                member.group_id = group_id
+                if leader is None:
+                    leader = member
+                else:
+                    # 일행은 같은 곳을 보러 갑니다(행선지·관심을 리더와 같게).
+                    member.wishes = list(leader.wishes)
+                    member.free_visits = leader.free_visits
+                    member.interest = dict(leader.interest)
+                    member.departure_s = leader.departure_s
+                agents.append(member)
 
     agents.sort(key=lambda a: a.arrival_s)
     for index, agent in enumerate(agents):
@@ -103,6 +115,7 @@ def _agent(demand, profile, rng, arrival, departure, discoverable, sessions, pla
         free_visits=frozenset(wishes),
         interest=interest,
         profile_id=profile.id,
+        browse_factor=profile.browse_speed_factor,
         budgeted=budgeted,
         programs_seen={s["key"] for s in sessions},
         planned=set(planned),

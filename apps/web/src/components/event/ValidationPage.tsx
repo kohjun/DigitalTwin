@@ -20,7 +20,9 @@ import { type ActualsForm, emptyFacility, methodsOf, parseForm, toForm } from "@
 
 type Band = { mean: number; p10: number; p90: number };
 type Series = { origin: string; step_s: number; entered: Band[]; queues: Record<string, Band[]>; zones?: Record<string, Band[]> };
-type Objects = Record<string, { label: string; kind?: string | null }>;
+type Objects = Record<string, { label: string; kind?: string | null; exposed?: unknown }>;
+type TimelineAgg = { sessions?: { object_id: string; title: string; start: string; end: string }[] };
+type ProfilesAgg = Record<string, { label: string }>;
 type Zones = Record<string, { label: string; area_m2: number; from_space?: boolean }>;
 
 const RERUN = "실측 입력 재실행";
@@ -80,6 +82,16 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
   const prediction = predictions.find((p) => p.id === selected) ?? null;
   const objects: Objects = useMemo(() => ((fixedBatch?.aggregate as { objects?: Objects } | null)?.objects ?? {}) as Objects, [fixedBatch]);
   const zones: Zones = useMemo(() => ((fixedBatch?.aggregate as { zones?: Zones } | null)?.zones ?? {}) as Zones, [fixedBatch]);
+  const sessionVenues = useMemo(() => {
+    const list = ((fixedBatch?.aggregate as { timeline?: TimelineAgg } | null)?.timeline?.sessions ?? []) as NonNullable<TimelineAgg["sessions"]>;
+    const map: Record<string, string> = {};
+    for (const s of list) map[s.object_id] = map[s.object_id] ? `${map[s.object_id]}, ${s.title} ${s.start}` : `${s.title} ${s.start}`;
+    return map;
+  }, [fixedBatch]);
+  const profileLabels: Record<string, string> = useMemo(
+    () => Object.fromEntries(Object.entries(((fixedBatch?.aggregate as { profiles?: ProfilesAgg } | null)?.profiles ?? {}) as ProfilesAgg).map(([id, p]) => [id, p.label])),
+    [fixedBatch],
+  );
 
   const load = useCallback(async () => {
     const [eventRow, batchRows, predictionRows, actuals, modelRows] = await Promise.all([
@@ -111,8 +123,14 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
     api.getBatch(prediction.batch.id).then((batch) => {
       if (!active) return;
       setFixedBatch(batch);
-      const aggregate = batch.aggregate as { objects?: Objects; zones?: Zones } | null;
-      const next = toForm(observations, Object.keys(aggregate?.objects ?? {}), Object.keys(aggregate?.zones ?? {}));
+      const aggregate = batch.aggregate as { objects?: Objects; zones?: Zones; timeline?: TimelineAgg; profiles?: ProfilesAgg } | null;
+      const next = toForm(
+        observations,
+        Object.keys(aggregate?.objects ?? {}),
+        Object.keys(aggregate?.zones ?? {}),
+        [...new Set((aggregate?.timeline?.sessions ?? []).map((s) => s.object_id))],
+        Object.keys(aggregate?.profiles ?? {}),
+      );
       setForm(next);
       setChecked(next);
     });
@@ -432,12 +450,71 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
                           </div>
                           {issues[`visitors:${id}`] && <span className="et-err">{issues[`visitors:${id}`][0].message}</span>}
                         </div>
+                        {o.exposed != null && (
+                          <div className="et-insp__pair">
+                            {(
+                              [
+                                ["exposed", "앞을 지나며 본 인원"],
+                                ["stopped", "멈춰 본 인원"],
+                              ] as const
+                            ).map(([field, title]) => (
+                              <div className="et-field" key={field}>
+                                <label className="et-label" htmlFor={`${field}-${id}`}>
+                                  {title}
+                                </label>
+                                <div className={cx("et-num-input et-num-input--sm", issues[`${field}:${id}`] && "is-invalid")}>
+                                  <input id={`${field}-${id}`} inputMode="numeric" value={row[field]} onChange={(e) => setFacility(id, field, e.target.value)} />
+                                  <span className="et-num-input__unit">명</span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
                 </div>
               </Card>
             </div>
+            {(Object.keys(sessionVenues).length > 0 || Object.keys(profileLabels).length > 0) && (
+              <Card title="세션·체류·일행" meta="행동 모델(타임라인·참가자 유형) 검증과 다음 행사 보정에 씁니다">
+                <div className="vl-zones">
+                  {Object.entries(sessionVenues).map(([id, titles]) => (
+                    <LineTextarea
+                      key={`session-${id}`}
+                      label={`세션장 인원 · ${objects[id]?.label ?? id}`}
+                      format={`${titles} · 시각, 인원 (시작 시각에 한 번 세면 착석과 비교)`}
+                      rows={3}
+                      value={form.sessions?.[id] ?? ""}
+                      placeholder="14:00, 38"
+                      errors={issues[`session:${id}`]}
+                      onChange={(v) => setForm({ ...form, sessions: { ...(form.sessions ?? {}), [id]: v } })}
+                    />
+                  ))}
+                  {[...Object.entries(profileLabels), ["all", "유형 모름"] as const].map(([id, label]) => (
+                    <LineTextarea
+                      key={`stay-${id}`}
+                      label={`체류 시간 · ${label}`}
+                      format="분, 쉼표로 구분 (입장·퇴장 시각 표본)"
+                      rows={2}
+                      value={form.stays?.[id] ?? ""}
+                      placeholder="85, 120, 64"
+                      errors={issues[`stay:${id}`]}
+                      onChange={(v) => setForm({ ...form, stays: { ...(form.stays ?? {}), [id]: v } })}
+                    />
+                  ))}
+                  <LineTextarea
+                    label="일행 크기"
+                    format="명, 쉼표로 구분 · 입구에서 30팀 이상"
+                    rows={2}
+                    value={form.groups ?? ""}
+                    placeholder="2, 1, 4, 3"
+                    errors={issues.groups}
+                    onChange={(v) => setForm({ ...form, groups: v })}
+                  />
+                </div>
+              </Card>
+            )}
             {Object.keys(zones).length > 0 && (
               <Card title="구역별 인원" meta="시각마다 구역 안에 있던 인원 · 6곳 이상 재야 혼잡 상위 구역을 판정합니다">
                 <div className="vl-zones">
@@ -809,6 +886,25 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
                                 {t.duration_s ? ("value" in t.duration_s ? `${t.duration_s.value}초` : `${t.duration_s.min}/${t.duration_s.mode}/${t.duration_s.max}초`) : "–"} ({t.samples}건)
                               </div>
                             ))}
+                            {m.params.discovery && (
+                              <div className="et-num">
+                                부스 깔때기: 멈춤률 {m.params.discovery.stop_rate == null ? "–" : `${Math.round(m.params.discovery.stop_rate * 100)}%`}, 본 사람 중 방문{" "}
+                                {m.params.discovery.visit_given_exposure == null ? "–" : `${Math.round(m.params.discovery.visit_given_exposure * 100)}%`} ({m.params.discovery.booths}곳)
+                              </div>
+                            )}
+                            {Object.entries(m.params.profiles ?? {}).map(([id, p]) => (
+                              <div key={`profile-${id}`} className="et-num">
+                                {id} 체류: {p.stay_min ? ("value" in p.stay_min ? `${p.stay_min.value}분` : `${p.stay_min.min}/${p.stay_min.mode}/${p.stay_min.max}분`) : "–"} ({p.samples}건)
+                              </div>
+                            ))}
+                            {m.params.group_size && (
+                              <div className="et-num">
+                                일행 크기:{" "}
+                                {Object.entries(m.params.group_size)
+                                  .map(([size, share]) => `${size}명 ${Math.round(share * 100)}%`)
+                                  .join(", ")}
+                              </div>
+                            )}
                           </td>
                           <td className="n">
                             <Button size="sm" variant="ghost" icon={<Trash2 className="et-ico" />} disabled={busy} onClick={() => void removeModel(m)}>
