@@ -13,7 +13,14 @@ from edt_domain.commands import (
     apply_commands,
 )
 from edt_domain.layout_report import validate_layout
-from edt_domain.results import aggregate_runs, band, compare_runs, count_sources, representative_index
+from edt_domain.results import (
+    aggregate_runs,
+    band,
+    can_stop_early,
+    compare_runs,
+    count_sources,
+    representative_index,
+)
 from edt_domain.scenario import (
     CloseOpening,
     ConcentrateDeparture,
@@ -245,6 +252,20 @@ def test_bottlenecks_are_matched_across_runs():
 def test_needs_more_runs_flags_noisy_results():
     assert aggregate_runs([run_metrics(w) for w in (1.0, 100.0, 5.0, 200.0)])["needs_more_runs"] is True
     assert aggregate_runs([run_metrics(w) for w in (100.0, 101.0, 99.0, 100.0)])["needs_more_runs"] is False
+
+
+def test_early_stop_needs_eight_stable_runs():
+    stable = [run_metrics(100.0 + (i % 3), entry=200.0 + (i % 2)) for i in range(8)]
+    assert can_stop_early(stable) is True
+    assert can_stop_early(stable[:7]) is False  # 최소 8회
+
+
+def test_early_stop_waits_when_ranges_still_move():
+    noisy = [run_metrics(w) for w in (60, 140, 80, 120, 100, 70, 130, 90)]
+    assert can_stop_early(noisy) is False
+    # 평균은 안정적이어도 마지막 두 회차가 P90을 크게 바꾸면 멈추지 않습니다.
+    tail = [run_metrics(100.0) for _ in range(6)] + [run_metrics(100.0), run_metrics(160.0)]
+    assert can_stop_early(tail) is False
 
 
 def test_representative_is_closest_to_the_median():

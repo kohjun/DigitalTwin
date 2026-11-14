@@ -12,7 +12,7 @@ import { Card, Collapsible, KeyValue } from "@/components/ui/Surface";
 import { SegmentedToggle } from "@/components/ui/Toggle";
 import { ApiError, api } from "@/lib/api";
 import type { BatchOut } from "@/lib/api";
-import { clockAfter, fmtAuto, fmtDateTime, fmtDuration, fmtDurationShort, fmtNum, fmtPercent } from "@/lib/format";
+import { FINISHED_RUN_STATUSES, clockAfter, fmtAuto, fmtDateTime, fmtDuration, fmtDurationShort, fmtNum, fmtPercent, runsText } from "@/lib/format";
 
 type ObjectRow = { label: string; kind?: string | null; wait_mean_s?: Band; wait_p90_s?: Band; queue_peak?: Band; utilization?: Band; served?: Band; balks?: Band };
 type ZoneRow = { label: string; area_m2: number; from_space: boolean; peak_count: Band; peak_density_pm2: Band; peak_time_s: Band; mean_count: Band; crowded_s: Band };
@@ -92,7 +92,7 @@ export default function BatchResult({ batchId }: { batchId: string }) {
   if (!batch) return <PageSkeleton />;
 
   const trust = batch.trust as Trust | null;
-  const done = batch.runs.filter((r) => ["succeeded", "degraded", "failed"].includes(r.status)).length;
+  const done = batch.runs.filter((r) => FINISHED_RUN_STATUSES.has(r.status)).length;
   const failed = batch.runs.filter((r) => r.status === "failed").length;
   const degraded = batch.runs.filter((r) => r.status === "degraded").length;
   const global = aggregate?.global ?? {};
@@ -109,7 +109,7 @@ export default function BatchResult({ batchId }: { batchId: string }) {
         </Link>
         <div className="ed-title">
           <span className="et-topbar__sub">
-            {batch.scenario_name ?? "기본 운영"} · {batch.run_count}회 반복
+            {batch.scenario_name ?? "기본 운영"} · {runsText(batch)} 반복
           </span>
           <h1 className="et-topbar__title" style={{ margin: 0 }}>
             시뮬레이션 결과 · {batch.layout_name}
@@ -125,7 +125,7 @@ export default function BatchResult({ batchId }: { batchId: string }) {
           배치 편집
         </ButtonLink>
       </header>
-      <Disclaimer extra={`수치는 ${batch.run_count}회 반복의 평균과 P10–P90 범위입니다.`} />
+      <Disclaimer extra={`수치는 ${runsText(batch)} 반복의 평균과 P10–P90 범위입니다.`} />
 
       <div className="rs-body">
         <main className="rs-main">
@@ -140,7 +140,7 @@ export default function BatchResult({ batchId }: { batchId: string }) {
               {trust && <Badge tone="info">공간 등급 {trust.venue_fidelity === "standard" ? "Standard" : "Basic"}</Badge>}
               {!trust?.behavior_model_validated && <FlagBadge kind="unvalidated">미검증 행동 모델</FlagBadge>}
               {model?.synthetic && <FlagBadge kind="synthetic">합성 데이터로 보정</FlagBadge>}
-              <Badge>{batch.run_count}회 · P10–P90</Badge>
+              <Badge>{batch.stopped_early ? batch.completed_runs : batch.run_count}회 · P10–P90</Badge>
             </div>
           </div>
 

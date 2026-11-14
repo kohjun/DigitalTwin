@@ -320,7 +320,7 @@ export default function LayoutEditor({ layoutId }: { layoutId: string }) {
       .getBatch(batchId)
       .then((created) => {
         sim.adopt(created);
-        toast.info(`시뮬레이션 ${created.run_count}회를 시작했습니다`, { sub: "다른 작업을 계속해도 됩니다." });
+        toast.info(`시뮬레이션을 시작했습니다 (최대 ${created.run_count}회)`, { sub: "결과가 안정되면 8회 이후 일찍 끝납니다. 다른 작업을 계속해도 됩니다." });
       })
       .catch((caught) => toast.error(message(caught, "실행 상태를 확인하지 못했습니다.")));
   };

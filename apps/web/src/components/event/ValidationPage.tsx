@@ -15,7 +15,7 @@ import { Card, SectionHeader } from "@/components/ui/Surface";
 import { SegmentedToggle } from "@/components/ui/Toggle";
 import { ApiError, api } from "@/lib/api";
 import type { BatchBrief, BatchOut, BehaviorModelOut, EventOut, Observation, PredictionOut, PredictionReportOut, ValidationReport } from "@/lib/api";
-import { fmtDateTime, fmtDuration, fmtNum, fmtTime } from "@/lib/format";
+import { fmtDateTime, fmtDuration, fmtNum, fmtTime, runsText } from "@/lib/format";
 import { type ActualsForm, emptyFacility, methodsOf, parseForm, toForm } from "@/lib/observations";
 
 type Band = { mean: number; p10: number; p90: number };
@@ -28,7 +28,7 @@ const POLL_MS = 2000;
 const VALIDATE_DELAY_MS = 300;
 
 function label(batch: BatchBrief): string {
-  return `${batch.layout_name} · ${batch.scenario_name ?? "기본 운영"} · ${batch.run_count}회 · ${fmtDateTime(batch.created_at)}`;
+  return `${batch.layout_name} · ${batch.scenario_name ?? "기본 운영"} · ${runsText(batch)} · ${fmtDateTime(batch.created_at)}`;
 }
 
 function criterionValue(key: string, value: number | null | undefined): string {
@@ -183,7 +183,7 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
           <div className="et-row" style={{ marginBottom: 8 }}>
             <PredictionBadge kind={blindNow ? "blind" : "posthoc"} />
           </div>
-          {chosen.scenario_name ?? "기본 운영"} · {chosen.run_count}회 실행을 비교 기준으로 묶습니다. 고정한 예측은 바꾸거나 지울 수 없습니다.
+          {chosen.scenario_name ?? "기본 운영"} · {runsText(chosen)} 실행을 비교 기준으로 묶습니다. 고정한 예측은 바꾸거나 지울 수 없습니다.
           {!blindNow && " 행사가 이미 시작됐거나 측정값이 있어 사후 예측으로 표시됩니다."}
         </>
       ),

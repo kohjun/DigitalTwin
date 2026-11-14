@@ -74,6 +74,8 @@ class BatchOut(BaseModel):
     layout_revision: int
     status: str
     run_count: int
+    completed_runs: int = 0
+    stopped_early: bool = False
     created_at: datetime
     defaults_used: list[str]
     scenario_name: str | None
@@ -92,6 +94,9 @@ class BatchBrief(BaseModel):
     layout_revision: int
     status: str
     run_count: int
+    # 실제로 끝낸 회차 수. 결과가 안정돼 조기 종료하면 run_count(계획)보다 적습니다.
+    completed_runs: int = 0
+    stopped_early: bool = False
     created_at: datetime
     scenario_name: str | None
 
@@ -119,6 +124,8 @@ def _brief(batch: SimulationBatch) -> BatchBrief:
         layout_revision=batch.revision.number,
         status=batch.status,
         run_count=batch.run_count,
+        completed_runs=sum(1 for r in batch.runs if r.status in OK_STATUSES),
+        stopped_early=any(r.status == "skipped" for r in batch.runs),
         created_at=batch.created_at,
         scenario_name=batch.scenario_name,
     )

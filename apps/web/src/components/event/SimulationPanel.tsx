@@ -13,12 +13,12 @@ import { NumberField } from "@/components/venue/Fields";
 import { ApiError, api } from "@/lib/api";
 import type { BatchOut, DemandPlan, Floor, LayoutDoc, PrecheckReport, ScenarioIn } from "@/lib/api";
 import { DESTINATION_TYPES } from "@/lib/catalog";
-import { fmtNum } from "@/lib/format";
+import { FINISHED_RUN_STATUSES, fmtNum, runsText } from "@/lib/format";
 
 const ACTIVE = new Set(["queued", "running"]);
 const POLL_MS = 2000;
 const WORKER_HINT_AFTER_S = 15;
-const FINISHED = new Set(["succeeded", "degraded", "failed"]);
+const FINISHED = FINISHED_RUN_STATUSES;
 
 function message(caught: unknown, fallback: string): string {
   return caught instanceof ApiError ? caught.message : fallback;
@@ -137,7 +137,7 @@ export function useSimulation({
           if (!ACTIVE.has(next.status) && announced.current !== next.id) {
             announced.current = next.id;
             if (next.status === "failed") toast.error("시뮬레이션이 실패했습니다", { sub: next.runs.find((r) => r.error)?.error ?? undefined });
-            else toast.success(`시뮬레이션 ${next.run_count}회를 마쳤습니다`, { action: { label: "결과 보기", onClick: () => router.push(`/simulation-batches/${next.id}`) } });
+            else toast.success(`시뮬레이션 ${runsText(next)}를 마쳤습니다`, { action: { label: "결과 보기", onClick: () => router.push(`/simulation-batches/${next.id}`) } });
           }
         })
         .catch((caught) => toast.error(message(caught, "실행 상태를 확인하지 못했습니다.")));
@@ -156,7 +156,7 @@ export function useSimulation({
         announced.current = created.id;
         toast.info("같은 조건의 실행이 이미 있어 그 결과를 씁니다");
       } else {
-        toast.info(`시뮬레이션 ${created.run_count}회를 시작했습니다`, { sub: "다른 작업을 계속해도 됩니다." });
+        toast.info(`시뮬레이션을 시작했습니다 (최대 ${created.run_count}회)`, { sub: "결과가 안정되면 8회 이후 일찍 끝납니다. 다른 작업을 계속해도 됩니다." });
       }
     } catch (caught) {
       toast.error(message(caught, "실행을 시작하지 못했습니다."), { action: { label: "다시 시도", onClick: () => void run() } });
@@ -212,7 +212,7 @@ export function SimulationSection({ sim, eventId }: { sim: Simulation; eventId: 
         {sim.scenarios.find((s) => s.id === sim.scenarioId)?.description}
       </p>
       <div className="et-row et-caption">
-        <span className="et-muted">반복 20회 · 행동 모델 {model}</span>
+        <span className="et-muted">최대 20회(8회 이후 결과가 안정되면 조기 종료) · 행동 모델 {model}</span>
         <FlagBadge kind="unvalidated" />
       </div>
       {batch && sim.running && (
@@ -233,7 +233,7 @@ export function SimulationSection({ sim, eventId }: { sim: Simulation; eventId: 
       {batch && !sim.running && (
         <div className="et-row et-caption">
           <span className="et-muted">
-            직전 실행 · {batch.scenario_name ?? "기본 운영"} · {batch.run_count}회
+            직전 실행 · {batch.scenario_name ?? "기본 운영"} · {runsText(batch)}
           </span>
           <RunStatus status={runStateOf(batch.status)} />
         </div>

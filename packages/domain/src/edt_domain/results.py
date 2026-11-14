@@ -9,6 +9,12 @@ from collections import Counter
 IOU_MATCH = 0.3
 MIN_CONVERGENCE_RUNS = 3
 CONVERGENCE_LIMIT = 0.10
+# 조기 종료: 최소 8회, 평균 신뢰구간과 P10·P90이 평균의 5% 안에서 안정되면 남은 회차를 건너뜁니다.
+# 8은 작업자 수(8 vCPU)와 맞춘 값입니다. 회차 길이가 비슷해 8개씩 한꺼번에 끝나므로, 9 이상이면
+# 두 번째 묶음이 끝날 때까지 기다려야 해 시간이 거의 줄지 않습니다.
+EARLY_STOP_MIN_RUNS = 8
+EARLY_STOP_LIMIT = 0.05
+EARLY_STOP_HOLDOUT = 2
 GLOBAL_KEYS = (
     "wait_mean_s",
     "queue_peak_max",
@@ -93,6 +99,34 @@ def _needs_more_runs(runs: list[dict]) -> bool:
         if mean > 0 and 1.96 * statistics.stdev(values) / math.sqrt(len(values)) > CONVERGENCE_LIMIT * mean:
             return True
     return False
+
+
+def can_stop_early(runs: list[dict]) -> bool:
+    """시드 순서로 끝난 회차들만으로 결과가 안정됐는지 봅니다(조기 종료 규칙).
+
+    EARLY_STOP_MIN_RUNS회 이상 끝났고, 주요 지표마다 다음을 모두 만족해야 합니다.
+    - 평균의 95% 신뢰구간 반폭이 평균의 EARLY_STOP_LIMIT 이하(권장 기준 10%보다 엄격).
+    - 마지막 EARLY_STOP_HOLDOUT회를 빼고 계산한 P10·P90과 전부로 계산한 P10·P90의 차이가 평균의 EARLY_STOP_LIMIT 이하.
+    값이 없는 지표는 판단에서 뺍니다. 지표가 하나도 없으면 멈추지 않습니다.
+    """
+    if len(runs) < EARLY_STOP_MIN_RUNS:
+        return False
+    judged = 0
+    for key in CONVERGENCE_KEYS:
+        values = _numbers(runs, key)
+        if len(values) < EARLY_STOP_MIN_RUNS:
+            continue
+        mean = statistics.fmean(values)
+        if mean <= 0:
+            continue
+        judged += 1
+        if 1.96 * statistics.stdev(values) / math.sqrt(len(values)) > EARLY_STOP_LIMIT * mean:
+            return False
+        head = values[:-EARLY_STOP_HOLDOUT]
+        for fraction in (0.1, 0.9):
+            if abs(percentile(values, fraction) - percentile(head, fraction)) > EARLY_STOP_LIMIT * mean:
+                return False
+    return judged > 0
 
 
 def _pad(values: list[float], length: int, fill: float) -> list[float]:

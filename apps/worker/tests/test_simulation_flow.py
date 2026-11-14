@@ -233,6 +233,43 @@ def test_repeated_runs_are_aggregated_with_a_representative(client, worker):
         assert client.get(f"/v1/simulation-runs/{run['id']}/playback/manifest.json").status_code == expected
 
 
+def test_stable_results_skip_the_remaining_runs(client, worker, monkeypatch):
+    # 판정 규칙 자체는 도메인 시험에서 봅니다. 여기서는 "2회 끝나면 안정"으로 바꿔 작업자 흐름만 확인합니다.
+    import edt_worker.main as worker_main
+
+    run_all(worker)
+    monkeypatch.setattr(worker_main, "can_stop_early", lambda runs: len(runs) >= 2)
+    _, layout_id = new_layout(client)
+    place(client, layout_id, [add("booth", "a", [8, 4]), configure_booth("a")])
+    batch = client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 5}).json()
+    run_all(worker)
+    done = client.get(f"/v1/simulation-batches/{batch['id']}").json()
+    assert done["status"] == "succeeded"
+    assert (done["completed_runs"], done["stopped_early"], done["run_count"]) == (2, True, 5)
+    # 시드 순서로 실행했으므로 앞쪽 두 시드가 끝나고 나머지는 건너뜁니다.
+    by_seed = {r["seed"]: r["status"] for r in done["runs"]}
+    assert by_seed == {1001: "succeeded", 1002: "succeeded", 1003: "skipped", 1004: "skipped", 1005: "skipped"}
+    assert done["aggregate"]["run_count_effective"] == 2
+
+
+def test_run_skipped_while_running_discards_its_result(client, worker):
+    run_all(worker)
+    _, layout_id = new_layout(client)
+    place(client, layout_id, [add("booth", "a", [8, 4]), configure_booth("a")])
+    batch = client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1}).json()
+    with worker.sessions() as db:
+        run_id = worker.claim(db)
+        # 다른 작업자가 조기 종료를 결정해 실행 중인 이 회차를 건너뛰었다고 둡니다.
+        row = db.get(SimulationRun, run_id)
+        row.status = "skipped"
+        db.commit()
+    worker.execute(run_id)
+    done = client.get(f"/v1/simulation-batches/{batch['id']}").json()
+    assert done["runs"][0]["status"] == "skipped"
+    assert done["runs"][0]["metrics"] is None
+    assert client.get(f"/v1/simulation-runs/{run_id}/playback/manifest.json").status_code == 404
+
+
 def test_precheck_endpoint_uses_demand_and_capacity(client):
     _, layout_id = new_layout(client)
     place(client, layout_id, [add("booth", "a", [8, 4]), configure_booth("a", service=(1200, 1200, 1200))])

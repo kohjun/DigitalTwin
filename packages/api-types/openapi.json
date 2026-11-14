@@ -1647,6 +1647,57 @@
         }
       }
     },
+    "/v1/venue-versions/{version_id}/import-draft": {
+      "post": {
+        "summary": "Import Draft",
+        "description": "도면(DXF)에서 만든 공간 초안으로 이 버전의 구조와 실측값을 바꿉니다. 편집기 상태(밑그림 등)는 유지합니다.",
+        "operationId": "import_draft_v1_venue_versions__version_id__import_draft_post",
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftImport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/venue-versions/{version_id}/measurements": {
       "put": {
         "summary": "Save Measurements",
@@ -2209,6 +2260,16 @@
             "type": "integer",
             "title": "Run Count"
           },
+          "completed_runs": {
+            "type": "integer",
+            "title": "Completed Runs",
+            "default": 0
+          },
+          "stopped_early": {
+            "type": "boolean",
+            "title": "Stopped Early",
+            "default": false
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -2297,6 +2358,16 @@
           "run_count": {
             "type": "integer",
             "title": "Run Count"
+          },
+          "completed_runs": {
+            "type": "integer",
+            "title": "Completed Runs",
+            "default": 0
+          },
+          "stopped_early": {
+            "type": "boolean",
+            "title": "Stopped Early",
+            "default": false
           },
           "created_at": {
             "type": "string",
@@ -3496,6 +3567,25 @@
           "passable"
         ],
         "title": "DoorState"
+      },
+      "DraftImport": {
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Asset Id"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_id",
+          "revision"
+        ],
+        "title": "DraftImport"
       },
       "DxfPreview": {
         "properties": {

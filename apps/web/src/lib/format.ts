@@ -51,3 +51,11 @@ export function fmtDateTime(value: string): string {
 export function fmtTime(value: Date): string {
   return value.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
 }
+
+/** 실행 회차 표시. 결과가 안정돼 조기 종료한 묶음은 실제 회차와 계획을 함께 보여 줍니다. */
+export function runsText(batch: { run_count: number; completed_runs?: number; stopped_early?: boolean }): string {
+  return batch.stopped_early ? `${batch.completed_runs ?? batch.run_count}회(결과가 안정돼 조기 종료, 계획 ${batch.run_count}회)` : `${batch.run_count}회`;
+}
+
+/** 조기 종료로 건너뛴 회차까지 끝난 것으로 셉니다(진행률이 100%에 닿도록). */
+export const FINISHED_RUN_STATUSES = new Set(["succeeded", "degraded", "failed", "skipped"]);

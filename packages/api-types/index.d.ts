@@ -639,6 +639,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/venue-versions/{version_id}/import-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Draft
+         * @description 도면(DXF)에서 만든 공간 초안으로 이 버전의 구조와 실측값을 바꿉니다. 편집기 상태(밑그림 등)는 유지합니다.
+         */
+        post: operations["import_draft_v1_venue_versions__version_id__import_draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/venue-versions/{version_id}/measurements": {
         parameters: {
             query?: never;
@@ -875,6 +895,16 @@ export interface components {
             /** Run Count */
             run_count: number;
             /**
+             * Completed Runs
+             * @default 0
+             */
+            completed_runs: number;
+            /**
+             * Stopped Early
+             * @default false
+             */
+            stopped_early: boolean;
+            /**
              * Created At
              * Format: date-time
              */
@@ -916,6 +946,16 @@ export interface components {
             status: string;
             /** Run Count */
             run_count: number;
+            /**
+             * Completed Runs
+             * @default 0
+             */
+            completed_runs: number;
+            /**
+             * Stopped Early
+             * @default false
+             */
+            stopped_early: boolean;
             /**
              * Created At
              * Format: date-time
@@ -1379,6 +1419,16 @@ export interface components {
             passable: boolean;
             /** Use */
             use?: ("entry" | "exit")[] | null;
+        };
+        /** DraftImport */
+        DraftImport: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /** Revision */
+            revision: number;
         };
         /** DxfPreview */
         DxfPreview: {
@@ -4245,6 +4295,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["GeometrySave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_draft_v1_venue_versions__version_id__import_draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftImport"];
             };
         };
         responses: {

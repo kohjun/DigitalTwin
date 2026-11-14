@@ -12,7 +12,7 @@ import { Banner, Disclaimer, EmptyState, PageSkeleton } from "@/components/ui/No
 import { Card } from "@/components/ui/Surface";
 import { ApiError, api } from "@/lib/api";
 import type { BatchBrief, ComparisonOut } from "@/lib/api";
-import { fmtAuto, fmtDateTime, fmtDuration, fmtDurationShort } from "@/lib/format";
+import { fmtAuto, fmtDateTime, fmtDuration, fmtDurationShort, runsText } from "@/lib/format";
 
 type Metric = { key: string; label: string; a: Band; b: Band; difference: Band; b_better_runs: number; b_worse_runs: number; pairs: number };
 
@@ -20,7 +20,7 @@ type Metric = { key: string; label: string; a: Band; b: Band; difference: Band; 
 const SURE_SHARE = 0.9;
 
 function label(batch: BatchBrief): string {
-  return `${batch.layout_name} · ${batch.scenario_name ?? "기본 운영"} · ${batch.run_count}회 · ${fmtDateTime(batch.created_at)}`;
+  return `${batch.layout_name} · ${batch.scenario_name ?? "기본 운영"} · ${runsText(batch)} · ${fmtDateTime(batch.created_at)}`;
 }
 
 function formatter(key: string): { main: (v: number) => string; short: (v: number) => string; unit: string } {
@@ -103,7 +103,7 @@ export default function CompareBatches({ eventId }: { eventId: string }) {
         { label: "시나리오", a: result.a.scenario_name ?? "기본 운영", b: result.b.scenario_name ?? "기본 운영", same: result.same_scenario },
         { label: "배치안", a: `${result.a.layout_name} · 리비전 ${result.a.layout_revision}`, b: `${result.b.layout_name} · 리비전 ${result.b.layout_revision}`, same: null },
         { label: "운영 설정 없는 시설", a: `${result.defaults_used_a}곳`, b: `${result.defaults_used_b}곳`, same: result.defaults_used_a === result.defaults_used_b },
-        { label: "회차", a: `${result.a.run_count}회`, b: `${result.b.run_count}회`, same: result.a.run_count === result.b.run_count },
+        { label: "회차", a: runsText(result.a), b: runsText(result.b), same: result.a.completed_runs === result.b.completed_runs },
       ]
     : [];
   const differing = conditions.filter((c) => c.same === false);

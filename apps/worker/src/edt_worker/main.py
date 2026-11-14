@@ -13,7 +13,7 @@ from edt_api.settings import Settings, load_settings
 from edt_api.sim_models import SimulationBatch, SimulationRun
 from edt_api.storage import LocalStorage
 from edt_domain.compiler import CompileError
-from edt_domain.results import aggregate_runs, representative_index
+from edt_domain.results import aggregate_runs, can_stop_early, representative_index
 from edt_domain.simulation_input import SimulationInput
 from edt_sim.engine import EngineConfig
 from edt_sim.playback import write_playback
@@ -30,8 +30,13 @@ STUCK_LIMIT = 0.01
 MIN_COMPLETION = 0.95
 MIN_SUCCESS_RATIO = 0.8
 OK_STATUSES = ("succeeded", "degraded")
-TERMINAL_STATUSES = (*OK_STATUSES, "failed")
+# skipped: 결과가 안정돼 조기 종료하면서 실행하지 않은 회차
+TERMINAL_STATUSES = (*OK_STATUSES, "failed", "skipped")
 INPUT_ERRORS = (CompileError, ValueError, ValidationError, RunTimedOut)
+
+
+class RunSkipped(Exception):
+    """조기 종료로 이 회차를 건너뛰게 되어 실행을 멈춥니다."""
 
 
 def _now() -> datetime:
@@ -39,8 +44,9 @@ def _now() -> datetime:
 
 
 class Worker:
-    def __init__(self, settings: Settings | None = None):
+    def __init__(self, settings: Settings | None = None, early_stop: bool = True):
         settings = settings or load_settings()
+        self.early_stop = early_stop
         self.engine = create_engine(settings.database_url, pool_pre_ping=True)
         self.sessions = sessionmaker(self.engine, expire_on_commit=False)
         self.storage = LocalStorage(settings.storage_dir)
@@ -70,7 +76,12 @@ class Worker:
     def claim(self, db: Session) -> uuid.UUID | None:
         """대기 중인 회차 하나를 잠그고 가져옵니다. 여러 작업자가 동시에 돌아도 겹치지 않습니다."""
         run = db.scalars(
-            select(SimulationRun).where(SimulationRun.status == "queued").order_by(SimulationRun.created_at).limit(1).with_for_update(skip_locked=True)
+            # 같은 묶음 안에서는 시드 순서로 실행해, 조기 종료해도 끝난 회차가 앞쪽 시드로 모입니다(배치안 비교의 시드 짝 유지).
+            select(SimulationRun)
+            .where(SimulationRun.status == "queued")
+            .order_by(SimulationRun.created_at, SimulationRun.seed)
+            .limit(1)
+            .with_for_update(skip_locked=True)
         ).first()
         if run is None:
             db.rollback()
@@ -84,10 +95,12 @@ class Worker:
 
     def finish_batch(self, db: Session, batch_id: uuid.UUID) -> None:
         batch = db.scalars(select(SimulationBatch).where(SimulationBatch.id == batch_id).with_for_update()).one()
+        self.stop_early_if_stable(db, batch)
         statuses = [r.status for r in batch.runs]
         if all(s in TERMINAL_STATUSES for s in statuses):
             succeeded = [r for r in batch.runs if r.status in OK_STATUSES and r.metrics]
-            batch.status = "succeeded" if len(succeeded) / len(statuses) >= MIN_SUCCESS_RATIO else "failed"
+            attempted = [s for s in statuses if s != "skipped"]
+            batch.status = "succeeded" if attempted and len(succeeded) / len(attempted) >= MIN_SUCCESS_RATIO else "failed"
             if batch.status == "succeeded":
                 metrics = [r.metrics for r in succeeded]
                 batch.aggregate = aggregate_runs(metrics)
@@ -99,6 +112,27 @@ class Worker:
                         self.storage.remove_tree(run.trajectory_uri)
                         run.trajectory_uri = None
         db.commit()
+
+    def stop_early_if_stable(self, db: Session, batch: SimulationBatch) -> None:
+        """끝난 회차만으로 범위가 안정되면 남은 회차를 건너뜁니다.
+
+        회차 길이가 비슷해 작업자 수만큼 한꺼번에 끝나므로, 실행 중인 회차도 함께 멈춰야 시간이 줄어듭니다.
+        실행 중인 회차는 다음 하트비트(최대 HEARTBEAT_EVERY_S초)에서 멈추고 결과를 버립니다.
+        """
+        if not self.early_stop:
+            return
+        done = sorted((r for r in batch.runs if r.status in OK_STATUSES and r.metrics), key=lambda r: r.seed)
+        if not can_stop_early([r.metrics for r in done]):
+            return
+        waiting = db.scalars(
+            select(SimulationRun)
+            .where(SimulationRun.batch_id == batch.id, SimulationRun.status.in_(("queued", "running")))
+            .with_for_update(skip_locked=True)
+        ).all()
+        for run in waiting:
+            run.status = "skipped"
+            run.finished_at = _now()
+        db.flush()
 
     def execute(self, run_id: uuid.UUID) -> None:
         with self.sessions() as db:
@@ -113,6 +147,8 @@ class Worker:
             last_beat[0] = time.monotonic()
             with self.sessions() as db:
                 row = db.get(SimulationRun, run_id)
+                if row.status == "skipped":
+                    raise RunSkipped
                 row.progress = round(progress, 3)
                 row.heartbeat_at = _now()
                 db.commit()
@@ -130,6 +166,8 @@ class Worker:
             result = simulate(case, options, beat)
             key = f"simulations/runs/{run_id}"
             write_playback(self.storage.path(key), case, result)
+        except RunSkipped:
+            return
         except INPUT_ERRORS as error:
             self._fail(run_id, batch_id, str(error))
             return
@@ -144,6 +182,10 @@ class Worker:
         unreliable = result.summary["stuck_ratio"] > STUCK_LIMIT or result.summary["completion_ratio"] < MIN_COMPLETION
         with self.sessions() as db:
             row = db.get(SimulationRun, run_id)
+            if row.status == "skipped":
+                # 실행 중에 조기 종료가 결정됐습니다. 묶음은 이미 집계됐으므로 결과를 버립니다.
+                self.storage.remove_tree(key)
+                return
             row.status = "degraded" if unreliable else "succeeded"
             row.progress = 1.0
             row.metrics = result.summary
