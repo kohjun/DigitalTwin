@@ -251,6 +251,8 @@ class LayoutObject(Doc):
     height_m: float
     blocks_walking: bool = True
     service: Service | None = None
+    # 관심 태그(예: 업계, 체험, 먹거리, 굿즈). 참가자 유형의 관심 배수와 맞춰 방문 확률을 조정합니다.
+    tags: list[str] = []
 
 
 class Shift(Doc):
@@ -316,6 +318,8 @@ class Departure(Doc):
 
 
 class Profile(Doc):
+    """참가자 유형(docs/05 B2). 박람회 바이어·일반 관람객·가족처럼 목적과 머무는 시간이 다른 집단입니다."""
+
     id: str
     share: float = Field(gt=0, le=1)
     speed_mps: Distribution
@@ -324,6 +328,17 @@ class Profile(Doc):
     rest_probability: float = 0.0
     patience_s: Distribution
     source: Source
+    label: str = ""
+    # 머무는 시간(분). 있으면 퇴장 시각 = 도착 + 이 값이고, 없으면 퇴장 구간을 따릅니다.
+    stay_min: Distribution | None = None
+    # 시설 태그별 관심 배수. 유형 기본 방문 확률에 곱합니다(최대 1). 사용자가 직접 정한 시설 방문 확률에는 곱하지 않습니다.
+    interests: dict[str, float] = {}
+    # 세션 유형별 참석 배수(세션 참석 비율에 곱함)
+    session_interest: dict[str, float] = {}
+    # 갈 세션이 있으면 그 세션 집결 시각에 맞춰 도착하는 비율
+    arrive_for_sessions: float = Field(default=0.0, ge=0, le=1)
+    # 일행 크기 분포. 없으면 입장 계획의 group_size를 씁니다.
+    group_size: dict[str, float] | None = None
 
 
 class Itinerary(Doc):

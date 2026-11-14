@@ -9,6 +9,7 @@ import { Button, LinkButton } from "@/components/ui/Button";
 import { Badge, FlagBadge, Progress, RunStatus, runStateOf } from "@/components/ui/Data";
 import { Checkbox, Select } from "@/components/ui/Form";
 import { Banner } from "@/components/ui/Notice";
+import { ProfileEditor } from "@/components/event/ProfileEditor";
 import { TimelineEditor } from "@/components/event/TimelineEditor";
 import { NumberField } from "@/components/venue/Fields";
 import { ApiError, api } from "@/lib/api";
@@ -318,7 +319,7 @@ export function PrecheckSection({ precheck }: { precheck: PrecheckReport | null 
 }
 
 export function DemandSection({ sim, demand, isDefault, doc }: { sim: Simulation; demand: DemandPlan | null; isDefault: boolean; doc: LayoutDoc }) {
-  const [panel, setPanel] = useState<"none" | "arrival" | "timeline" | "behavior">("none");
+  const [panel, setPanel] = useState<"none" | "arrival" | "types" | "timeline" | "behavior">("none");
   if (!demand) return <p className="et-caption et-muted">불러오는 중입니다.</p>;
   const profile = demand.profiles[0];
   const sessions = demand.programs ?? [];
@@ -335,6 +336,9 @@ export function DemandSection({ sim, demand, isDefault, doc }: { sim: Simulation
       <div className="et-seg" role="group" aria-label="편집할 계획">
         <button type="button" className="et-seg__btn" aria-pressed={panel === "arrival"} onClick={() => setPanel(panel === "arrival" ? "none" : "arrival")}>
           입장 인원
+        </button>
+        <button type="button" className="et-seg__btn" aria-pressed={panel === "types"} onClick={() => setPanel(panel === "types" ? "none" : "types")}>
+          참가자 유형{demand.profiles.length > 1 ? ` ${demand.profiles.length}` : ""}
         </button>
         <button type="button" className="et-seg__btn" aria-pressed={panel === "timeline"} onClick={() => setPanel(panel === "timeline" ? "none" : "timeline")}>
           타임라인{sessions.length + breaks.length > 0 ? ` ${sessions.length + breaks.length}` : ""}
@@ -369,6 +373,7 @@ export function DemandSection({ sim, demand, isDefault, doc }: { sim: Simulation
           ))}
         </div>
       )}
+      {panel === "types" && <ProfileEditor demand={demand} onSave={(next) => void sim.save(next)} />}
       {panel === "timeline" && <TimelineEditor demand={demand} doc={doc} onSave={(next) => void sim.save(next)} />}
       {panel === "behavior" && (
         <>

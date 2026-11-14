@@ -57,6 +57,12 @@ class Agent:
     explore_left: int | None = None
     heading: tuple[float, float] | None = None
     exploring: bool = False
+    # 참가자 유형과 개인 일정(B2): 유형, 머무는 시간으로 퇴장이 정해졌는지, 세는 값들
+    profile_id: str = ""
+    budgeted: bool = False
+    counted: set[str] = field(default_factory=set)
+    visits: int = 0
+    sessions_attended: int = 0
     entered_s: float | None = None
     exited_s: float | None = None
     joined_s: float | None = None

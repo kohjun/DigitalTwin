@@ -66,6 +66,8 @@ class UpdateObject(Doc):
     label: str | None = None
     height_m: float | None = Field(default=None, gt=0)
     blocks_walking: bool | None = None
+    # 관심 태그. 빈 목록이면 모두 지웁니다.
+    tags: list[str] | None = None
 
 
 class DeleteObject(Doc):

@@ -189,6 +189,7 @@ def aggregate_runs(runs: list[dict]) -> dict:
         "series": aggregate_series(runs),
         "zones": aggregate_zones(runs),
         "timeline": aggregate_timeline(runs),
+        "profiles": aggregate_profiles(runs),
     }
 
 
@@ -219,6 +220,24 @@ def aggregate_timeline(runs: list[dict]) -> dict:
         "sessions": sorted(sessions.values(), key=lambda s: (s["start"], s["title"])),
         "breaks": sorted(breaks.values(), key=lambda b: b["start"]),
     }
+
+
+PROFILE_KEYS = ("entered", "stay_mean_min", "visits_mean", "session_share")
+
+
+def aggregate_profiles(runs: list[dict]) -> dict:
+    """참가자 유형별 지표의 범위."""
+    table: dict[str, dict] = {}
+    for run in runs:
+        for pid, row in (run.get("profiles") or {}).items():
+            table.setdefault(pid, {"label": row["label"], "_rows": []})["_rows"].append(row)
+    for entry in table.values():
+        rows = entry.pop("_rows")
+        for key in PROFILE_KEYS:
+            values = _numbers(rows, key)
+            if values:
+                entry[key] = band(values)
+    return table
 
 
 def representative_index(runs: list[dict]) -> int:

@@ -655,6 +655,25 @@ export default function LayoutEditor({ layoutId }: { layoutId: string }) {
                       <NumberField inline label="Y" unit="m" min={-1000} value={center[1]} onCommit={(v) => v != null && void send([{ op: "move_object", id: selected.id, center: [center[0], v] }])} />
                     </div>
                   </InspectorRow>
+                  <InspectorRow label="관심 태그">
+                    <TextField
+                      inline
+                      label="관심 태그(쉼표로 구분, 예: 업계, 체험, 먹거리, 굿즈)"
+                      value={(selected.tags ?? []).join(", ")}
+                      onCommit={(text) =>
+                        void send([
+                          {
+                            op: "update_object",
+                            id: selected.id,
+                            tags: text
+                              .split(",")
+                              .map((tag) => tag.trim())
+                              .filter(Boolean),
+                          },
+                        ])
+                      }
+                    />
+                  </InspectorRow>
                   <InspectorRow label="높이 · 회전">
                     <div className="et-insp__pair">
                       <NumberField inline label="높이" unit="m" value={selected.height_m} onCommit={(v) => v && void send([{ op: "update_object", id: selected.id, height_m: v }])} />

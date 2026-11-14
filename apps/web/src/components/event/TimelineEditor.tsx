@@ -10,6 +10,8 @@ import { DESTINATION_TYPES } from "@/lib/catalog";
 type Session = DemandPlan["programs"][number];
 type BreakWindow = DemandPlan["breaks"][number];
 
+// 처리 방식을 따로 정하지 않았을 때 개방형으로 동작하는 시설 유형(simulation_input 기본값과 같음)
+const OPEN_BY_DEFAULT = new Set(["stage", "booth", "food", "photo_zone", "rest_area"]);
 const KINDS = [
   ["keynote", "기조·발표"],
   ["performance", "공연"],
@@ -53,7 +55,10 @@ const percent = (value: number) => Math.round(value * 100);
  * 정원을 넘으면 넘침 규칙을 따르며, 끝나면 일부가 먹거리·휴게로 갑니다(docs/05 B1).
  */
 export function TimelineEditor({ demand, doc, onSave }: { demand: DemandPlan; doc: LayoutDoc; onSave: (next: DemandPlan) => void }) {
-  const venues = (doc.objects ?? []).filter((o) => DESTINATION_TYPES.has(o.type) && o.type !== "reception");
+  // 세션은 참석자가 끝날 때까지 머무는 개방형 시설(무대, 휴게·체험 공간 등)에서만 엽니다. 줄 서는 부스는 제외합니다.
+  const venues = (doc.objects ?? []).filter(
+    (o) => DESTINATION_TYPES.has(o.type) && o.type !== "reception" && (o.service ? o.service.mode === "open" : OPEN_BY_DEFAULT.has(o.type)),
+  );
   const sessions = demand.programs ?? [];
   const breaks = demand.breaks ?? [];
   const placeOptions = venues.map((o) => [o.id, o.label] as const);

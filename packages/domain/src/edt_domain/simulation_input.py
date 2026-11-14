@@ -91,7 +91,67 @@ def _split(total: int, weights: tuple[float, ...]) -> list[int]:
     return counts
 
 
-def default_demand(starts_at: str, ends_at: str, participants: int) -> DemandPlan:
+def expo_profiles() -> list[Profile]:
+    """박람회 참가자 유형 템플릿(docs/05 B2). 모두 현장 관찰 전 가정값이며 보정 대상입니다.
+
+    - 바이어: 목적 부스 위주로 짧게 머물고, 업계 태그 부스에 더 끌리며 발표 세션을 챙깁니다.
+    - 일반 관람객: 넓게 둘러보며 오래 머뭅니다.
+    - 가족: 체험·먹거리에 끌리고 공연·추첨을 좋아하며, 걸음이 느리고 일행이 큽니다.
+    """
+    patience = TriangularDist(dist="triangular", min=300, mode=900, max=1800)
+    return [
+        Profile(
+            id="buyer",
+            label="바이어",
+            share=0.2,
+            speed_mps=NormalDist(dist="normal", mean=1.3, sd=0.15, min=0.8, max=1.8),
+            visit_probability={},
+            revisit_probability=0.05,
+            rest_probability=0.1,
+            patience_s=TriangularDist(dist="triangular", min=180, mode=600, max=1200),
+            source="default",
+            stay_min=TriangularDist(dist="triangular", min=45, mode=75, max=120),
+            interests={"업계": 1.6, "체험": 0.6, "먹거리": 0.5, "굿즈": 0.5},
+            session_interest={"keynote": 1.4, "workshop": 1.2, "performance": 0.3, "draw": 0.4, "ceremony": 0.8},
+            arrive_for_sessions=0.6,
+            group_size={"1": 0.6, "2": 0.4},
+        ),
+        Profile(
+            id="general",
+            label="일반 관람객",
+            share=0.65,
+            speed_mps=NormalDist(dist="normal", mean=1.2, sd=0.2, min=0.6, max=1.8),
+            visit_probability={},
+            revisit_probability=0.1,
+            rest_probability=0.3,
+            patience_s=patience,
+            source="default",
+            stay_min=TriangularDist(dist="triangular", min=60, mode=110, max=180),
+            interests={},
+            session_interest={},
+            arrive_for_sessions=0.3,
+            group_size={"1": 0.35, "2": 0.45, "3": 0.2},
+        ),
+        Profile(
+            id="family",
+            label="가족",
+            share=0.15,
+            speed_mps=NormalDist(dist="normal", mean=1.0, sd=0.15, min=0.6, max=1.4),
+            visit_probability={},
+            revisit_probability=0.15,
+            rest_probability=0.5,
+            patience_s=TriangularDist(dist="triangular", min=240, mode=600, max=1200),
+            source="default",
+            stay_min=TriangularDist(dist="triangular", min=60, mode=100, max=150),
+            interests={"체험": 1.6, "먹거리": 1.4, "업계": 0.5},
+            session_interest={"performance": 1.5, "draw": 1.5, "keynote": 0.3, "workshop": 1.2},
+            arrive_for_sessions=0.3,
+            group_size={"3": 0.4, "4": 0.45, "5": 0.15},
+        ),
+    ]
+
+
+def default_demand(starts_at: str, ends_at: str, participants: int, event_type: str | None = None) -> DemandPlan:
     """행사 시간과 인원으로 첫 수요 계획을 만듭니다. 모든 값은 사용자가 고칠 수 있는 추정치입니다."""
     start = clock_to_s(starts_at) // 60
     end = clock_to_s(ends_at) // 60
@@ -123,7 +183,9 @@ def default_demand(starts_at: str, ends_at: str, participants: int) -> DemandPla
             ],
             source="default",
         ),
-        profiles=[
+        profiles=expo_profiles()
+        if event_type == "expo"
+        else [
             Profile(
                 id="general",
                 share=1.0,
@@ -175,6 +237,12 @@ def _type_visit(kind: str, behavior: BehaviorParams | None) -> float:
     return _TYPE_DEFAULTS.get(kind, (0.5,))[0]
 
 
+def _interest_weighted(base: float, item: LayoutObject, profile: Profile) -> float:
+    """유형의 태그 관심 배수를 기본 방문 확률에 곱합니다. 태그가 여러 개면 가장 큰 배수를 씁니다."""
+    weights = [profile.interests[tag] for tag in item.tags if tag in profile.interests]
+    return round(min(1.0, base * max(weights)), 4) if weights else base
+
+
 def prepare_for_simulation(
     layout: LayoutDoc, demand: DemandPlan, behavior: BehaviorParams | None = None
 ) -> tuple[LayoutDoc, DemandPlan, list[str]]:
@@ -201,7 +269,7 @@ def prepare_for_simulation(
     for profile in demand.profiles:
         # 사용자가 정한 값이 우선이고, 없는 시설은 유형별 기본값을 씁니다. 삭제된 시설의 값은 버립니다.
         visits = {
-            o.id: profile.visit_probability.get(o.id, _type_visit(o.type, behavior))
+            o.id: profile.visit_probability.get(o.id, _interest_weighted(_type_visit(o.type, behavior), o, profile))
             for o in destinations
             if o.type != "reception" or o.id in profile.visit_probability
         }

@@ -41,6 +41,8 @@ from .zones import zone_counts, zone_summary
 SERIES_STEP_S = 300
 # 타임라인: 세션 끝나기 이 시간 전까지 들어온 사람만 새로 초대합니다.
 LATE_JOIN_CUTOFF_S = 300.0
+# 머무는 시간이 정해진 사람은 떠나기 이만큼 전부터는 새로 둘러보지 않습니다.
+EXPLORE_STOP_BEFORE_S = 120.0
 # 먹거리·휴게 수요를 받는 시설 유형
 FOOD_TYPES = frozenset({"food", "rest_area"})
 # 정원 초과로 서서 보는 사람은 시설에서 가까운 빈 자리 중 이만큼에서 고릅니다.
@@ -153,6 +155,7 @@ class Run:
         self.previous_positions: dict[int, Point] = {}
         self.linger_points = self._linger_points(48)
         self.rest_stations = [o.id for o in case.layout.objects if o.type == "rest_area" and o.id in self.stations]
+        self.reception_ids = frozenset(o.id for o in case.layout.objects if o.type == "reception")
         self.food_stations = [o.id for o in case.layout.objects if o.type in FOOD_TYPES and o.id in self.stations]
         labels = {o.id: o.label for o in case.layout.objects}
         self.programs = []
@@ -224,6 +227,10 @@ class Run:
         if agent.station is not None:
             agent.last_station = agent.station.id
             until = agent.program_until.get(agent.station.id)
+            if until is not None and t >= until - 1.0:
+                agent.sessions_attended += 1
+            elif agent.station.id not in self.reception_ids:
+                agent.visits += 1
             if until is not None and t >= until - 1.0:
                 # 세션이 끝나 나왔습니다. 일부는 바로 먹거리·휴게로 갑니다.
                 program = next((p for p in self.programs if p["station"] == agent.station.id and p["end"] == until), None)
@@ -336,6 +343,21 @@ class Run:
         agent.ready_at = until
         self.send(agent, nearest[int(self.rng.integers(len(nearest)))])
 
+    def _profile_rows(self) -> dict[str, dict]:
+        """참가자 유형별 입장 인원, 평균 체류(분), 1인 평균 방문 시설 수, 세션 참석 비율."""
+        rows: dict[str, dict] = {}
+        for profile in self.case.demand.profiles:
+            members = [a for a in self.agents if a.profile_id == profile.id and a.entered_s is not None]
+            stays = [(a.exited_s - a.entered_s) / 60 for a in members if a.exited_s is not None]
+            rows[profile.id] = {
+                "label": profile.label or profile.id,
+                "entered": len(members),
+                "stay_mean_min": round(float(np.mean(stays)), 1) if stays else None,
+                "visits_mean": round(float(np.mean([a.visits for a in members])), 2) if members else None,
+                "session_share": round(sum(1 for a in members if a.sessions_attended > 0) / len(members), 3) if members else None,
+            }
+        return rows
+
     def _attendees_committed(self, program: dict) -> int:
         """정원 판정용: 자리를 예약하고 오는 중인 참석자까지 셉니다."""
         station = self.stations[program["station"]]
@@ -351,13 +373,16 @@ class Run:
         return station.observed_count()
 
     def _plan(self, agent: Agent, program: dict) -> bool:
-        """이 세션에 갈지 한 번만 정합니다. 가기로 하면 세션이 열릴 때까지 행사장에 머뭅니다."""
-        if program["key"] not in agent.programs_seen:
-            agent.programs_seen.add(program["key"])
+        """이 세션에 갈지 봅니다. 보통은 참가자를 만들 때(개인 일정) 정해 두고, 아니면 여기서 한 번만 정합니다."""
+        key = program["key"]
+        if key not in agent.programs_seen:
+            agent.programs_seen.add(key)
             if float(self.rng.random()) < program["attendance"]:
-                agent.planned.add(program["key"])
-                program["invited"] += 1
-        return program["key"] in agent.planned
+                agent.planned.add(key)
+        if key in agent.planned and key not in agent.counted:
+            agent.counted.add(key)
+            program["invited"] += 1
+        return key in agent.planned
 
     def _attend(self, agent: Agent, program: dict) -> None:
         station = program["station"]
@@ -522,11 +547,16 @@ class Run:
         d = self.discovery
         if not any(s not in agent.exposed for s in agent.interest):
             return False
-        if agent.explore_left is None:
-            agent.explore_left = int(self.rng.integers(d.browse_legs_min, d.browse_legs_max + 1))
-        if agent.explore_left <= 0:
-            return False
-        agent.explore_left -= 1
+        if agent.budgeted:
+            # 머무는 시간이 정해진 사람은 시간이 남는 동안 계속 둘러봅니다.
+            if t > agent.departure_s - EXPLORE_STOP_BEFORE_S:
+                return False
+        else:
+            if agent.explore_left is None:
+                agent.explore_left = int(self.rng.integers(d.browse_legs_min, d.browse_legs_max + 1))
+            if agent.explore_left <= 0:
+                return False
+            agent.explore_left -= 1
         position = self.position(agent)
         # 무작위 후보 셋 중 가장 가까운 곳으로 갑니다(멀리 건너뛰지 않고 이어서 훑는 경향).
         picks = [self.linger_points[int(self.rng.integers(len(self.linger_points)))] for _ in range(3)]
@@ -846,6 +876,7 @@ class Run:
             "dt_s": self.options.engine.dt_s,
             "trajectory_sha256": digest,
             "stations": stations,
+            "profiles": self._profile_rows(),
             "sessions": [
                 {
                     "key": p["key"],

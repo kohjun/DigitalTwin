@@ -1436,6 +1436,8 @@ export interface components {
          *     방문 확률(visit_probability)은 "눈에 띄었을 때 들를 확률"이 됩니다. 정면 3m 부스가 처음 보이면
          *     stop_base 확률로 멈춰 보고, 멈춘 사람 중 visit_probability / stop_base 비율이 들어갑니다.
          *     그래서 잘 보이는 곳의 부스는 기존 방문 확률을 거의 그대로 얻고, 가려진 부스는 덜 방문됩니다.
+         *     stop_base가 방문 확률보다 작으면 멈춘 사람이 모두 들어가 방문이 stop_base로 깎이므로, 기본값은
+         *     부스 기본 방문 확률(0.6)보다 크게 둡니다(현장 관찰 전 가정값).
          */
         Discovery: {
             /**
@@ -1455,7 +1457,7 @@ export interface components {
             view_angle_deg: number;
             /**
              * Stop Base
-             * @default 0.5
+             * @default 0.8
              */
             stop_base: number;
             /**
@@ -1950,6 +1952,11 @@ export interface components {
             blocks_walking: boolean;
             /** Service */
             service?: (components["schemas"]["ServersService"] | components["schemas"]["BatchService"] | components["schemas"]["OpenService"]) | null;
+            /**
+             * Tags
+             * @default []
+             */
+            tags: string[];
         };
         /** LayoutOut */
         LayoutOut: {
@@ -2240,7 +2247,10 @@ export interface components {
             /** Observation Count */
             observation_count: number;
         };
-        /** Profile */
+        /**
+         * Profile
+         * @description 참가자 유형(docs/05 B2). 박람회 바이어·일반 관람객·가족처럼 목적과 머무는 시간이 다른 집단입니다.
+         */
         Profile: {
             /** Id */
             id: string;
@@ -2269,6 +2279,36 @@ export interface components {
              * @enum {string}
              */
             source: "measured" | "observed" | "drawing" | "estimated" | "default";
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /** Stay Min */
+            stay_min?: (components["schemas"]["FixedDist"] | components["schemas"]["TriangularDist"] | components["schemas"]["NormalDist"] | components["schemas"]["ExponentialDist"]) | null;
+            /**
+             * Interests
+             * @default {}
+             */
+            interests: {
+                [key: string]: number;
+            };
+            /**
+             * Session Interest
+             * @default {}
+             */
+            session_interest: {
+                [key: string]: number;
+            };
+            /**
+             * Arrive For Sessions
+             * @default 0
+             */
+            arrive_for_sessions: number;
+            /** Group Size */
+            group_size?: {
+                [key: string]: number;
+            } | null;
         };
         /**
          * Program
@@ -2911,6 +2951,8 @@ export interface components {
             height_m?: number | null;
             /** Blocks Walking */
             blocks_walking?: boolean | null;
+            /** Tags */
+            tags?: string[] | null;
         };
         /** UpdateService */
         UpdateService: {

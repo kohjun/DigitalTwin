@@ -44,7 +44,9 @@ type SessionRow = {
   after_food?: Band;
 };
 type BreakRow = { label: string; start: string; end: string; sent?: Band; food_peak?: Band };
+type ProfileRow = { label: string; entered?: Band; stay_mean_min?: Band; visits_mean?: Band; session_share?: Band };
 type Aggregate = {
+  profiles?: Record<string, ProfileRow>;
   timeline?: { sessions: SessionRow[]; breaks: BreakRow[] };
   zones?: Record<string, ZoneRow>;
   series?: { origin: string } | null;
@@ -242,6 +244,39 @@ export default function BatchResult({ batchId }: { batchId: string }) {
                 </p>
               </Card>
 
+              {aggregate.profiles && Object.keys(aggregate.profiles).length > 1 && (
+                <Card title="참가자 유형별" meta={`P10–P90 · ${aggregate.run_count_effective}회`} flush>
+                  <div className="et-table-wrap rs-flush">
+                    <table className="et-table">
+                      <thead>
+                        <tr>
+                          <th>유형</th>
+                          <th className="n">입장</th>
+                          <th className="n">
+                            평균 체류 <HelpTip label="평균 체류">입장해서 나갈 때까지 걸린 시간의 평균입니다.</HelpTip>
+                          </th>
+                          <th className="n">
+                            1인 방문 시설 <HelpTip label="1인 방문 시설">한 사람이 이용한 시설(접수·세션 제외) 수의 평균입니다.</HelpTip>
+                          </th>
+                          <th className="n">세션 참석</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {Object.entries(aggregate.profiles).map(([id, row]) => (
+                          <tr key={id}>
+                            <td>{row.label}</td>
+                            <td className="n">{row.entered ? <Metric band={row.entered} unit="명" /> : "–"}</td>
+                            <td className="n">{row.stay_mean_min ? <Metric band={row.stay_mean_min} unit="분" /> : "–"}</td>
+                            <td className="n">{row.visits_mean ? <Metric band={row.visits_mean} unit="곳" /> : "–"}</td>
+                            <td className="n et-num">{row.session_share ? fmtPercent(row.session_share.mean) : "–"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="rs-legend">유형 비율, 머무는 시간, 관심 배수는 박람회 템플릿의 가정값입니다(운영 설정 → 참가자 유형).</p>
+                </Card>
+              )}
               {Object.values(aggregate.objects).some((row) => row.exposed) && (
                 <Card title="부스 깔때기" meta={`노출 → 멈춤 → 방문 · P10–P90 · ${aggregate.run_count_effective}회`} flush>
                   <div className="et-table-wrap rs-flush">

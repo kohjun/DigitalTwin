@@ -247,7 +247,7 @@ def demand_of(db: Session, event: Event) -> tuple[DemandPlan, bool]:
     row = db.scalars(select(DemandPlanRow).where(DemandPlanRow.event_id == event.id)).first()
     if row is not None:
         return DemandPlan.model_validate(row.doc), False
-    return default_demand(event.starts_at.strftime("%H:%M"), event.ends_at.strftime("%H:%M"), event.expected_participants), True
+    return default_demand(event.starts_at.strftime("%H:%M"), event.ends_at.strftime("%H:%M"), event.expected_participants, event.event_type), True
 
 
 def head_revision(db: Session, layout: Layout) -> LayoutRevision:

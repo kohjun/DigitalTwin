@@ -46,5 +46,6 @@ export function makeObject(item: CatalogItem, center: Point, sameTypeCount: numb
     footprint: { shape: "rect", center, size: item.size, rotation_deg: 0 },
     height_m: item.height,
     blocks_walking: item.blocks,
+    tags: [],
   };
 }
