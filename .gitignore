@@ -11,3 +11,39 @@ apps/web/public/runs/
 var/
 .claude/settings.local.json
 .claude/launch.json
+
+# ── 공개 저장소: 비밀값은 커밋하지 않습니다 ───────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials*.json
+secrets*.json
+service-account*.json
+.anthropic/
+.config/anthropic/
+
+# ── 고객 자료: 도면·현장 사진·영상·DB 덤프는 커밋하지 않습니다 ─────────────
+# 시험용 공간은 fixtures/ 안의 직접 만든 데이터만 씁니다.
+*.dxf
+*.dwg
+*.ifc
+*.rvt
+*.e57
+*.las
+*.laz
+*.ply
+*.mp4
+*.mov
+*.heic
+*.sql
+*.dump
+*.sqlite
+*.db
+*.traineddata
+!fixtures/**
