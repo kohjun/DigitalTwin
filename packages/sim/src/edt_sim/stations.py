@@ -47,6 +47,10 @@ class StationStats:
     board_timeouts: int = 0
     queue_peak: int = 0
     busy_s: float = 0.0
+    # 시야 기반 발견: 처음 본 사람, 멈춰 본 사람, 들르기로 한 사람
+    exposed: int = 0
+    stopped: int = 0
+    interested: int = 0
     waits: list[float] = field(default_factory=list)
     # 한 사람이 서비스를 받은(개방형은 머문) 시간입니다. 합성 실측을 만들 때만 씁니다.
     service_times: list[float] = field(default_factory=list)

@@ -27,7 +27,7 @@ GLOBAL_KEYS = (
     "completion_ratio",
     "squeezes",
 )
-OBJECT_KEYS = ("wait_mean_s", "wait_p90_s", "wait_max_s", "queue_peak", "utilization", "served", "balks")
+OBJECT_KEYS = ("wait_mean_s", "wait_p90_s", "wait_max_s", "queue_peak", "utilization", "served", "balks", "joined", "exposed", "stopped", "interested", "visible_cells")
 ZONE_KEYS = ("peak_count", "peak_density_pm2", "peak_time_s", "mean_count", "crowded_s")
 CONVERGENCE_KEYS = ("wait_mean_s", "entry_complete_s", "peak_density_pm2")
 REPRESENTATIVE_KEYS = ("wait_mean_s", "entry_complete_s", "peak_density_pm2")

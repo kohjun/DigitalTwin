@@ -7,7 +7,7 @@ import { useToast } from "@/components/feedback/Toast";
 import { HelpTip } from "@/components/feedback/Tooltip";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { Badge, FlagBadge, Progress, RunStatus, runStateOf } from "@/components/ui/Data";
-import { Select } from "@/components/ui/Form";
+import { Checkbox, Select } from "@/components/ui/Form";
 import { Banner } from "@/components/ui/Notice";
 import { TimelineEditor } from "@/components/event/TimelineEditor";
 import { NumberField } from "@/components/venue/Fields";
@@ -383,6 +383,60 @@ export function DemandSection({ sim, demand, isDefault, doc }: { sim: Simulation
             </div>
           </div>
           <p className="et-caption et-muted">휴식은 휴게 공간을 배치했을 때만 반영됩니다.</p>
+          <Checkbox
+            label="보이는 부스만 들르기 (시야 기반 발견)"
+            description="부스를 미리 정해 두지 않고, 걷다가 눈에 띈 부스 앞에서 멈춰 보고 들어갈지 정합니다. 높은 부스·가벽에 가린 부스는 덜 보입니다. 방문 확률은 '눈에 띄었을 때 들를 확률'이 됩니다."
+            checked={Boolean(demand.discovery?.enabled)}
+            onChange={(event) =>
+              void sim.save({
+                ...demand,
+                discovery: event.target.checked
+                  ? {
+                      view_range_m: 15,
+                      view_angle_deg: 120,
+                      stop_base: 0.8,
+                      glance_min_s: 3,
+                      glance_max_s: 10,
+                      eye_height_m: 1.5,
+                      browse_legs_min: 4,
+                      browse_legs_max: 10,
+                      types: ["booth", "photo_zone"],
+                      source: "default",
+                      ...(demand.discovery ?? {}),
+                      ...{ enabled: true },
+                    }
+                  : null,
+              })
+            }
+          />
+          {demand.discovery?.enabled && (
+            <div className="et-insp">
+              <div className="et-insp__k">멈춰 보기</div>
+              <div className="et-insp__v">
+                <NumberField
+                  inline
+                  label="정면 3m 부스가 처음 보였을 때 멈춰 볼 확률"
+                  unit="%"
+                  min={1}
+                  step={5}
+                  value={Math.round(demand.discovery.stop_base * 100)}
+                  onCommit={(v) => v && void sim.save({ ...demand, discovery: { ...demand.discovery!, stop_base: Math.min(100, v) / 100 } })}
+                />
+              </div>
+              <div className="et-insp__k">시야 거리</div>
+              <div className="et-insp__v">
+                <NumberField
+                  inline
+                  label="시야 거리"
+                  unit="m"
+                  min={3}
+                  step={1}
+                  value={demand.discovery.view_range_m}
+                  onCommit={(v) => v && void sim.save({ ...demand, discovery: { ...demand.discovery!, view_range_m: v } })}
+                />
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

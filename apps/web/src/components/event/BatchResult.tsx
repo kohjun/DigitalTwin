@@ -14,7 +14,21 @@ import { ApiError, api } from "@/lib/api";
 import type { BatchOut } from "@/lib/api";
 import { FINISHED_RUN_STATUSES, clockAfter, fmtAuto, fmtDateTime, fmtDuration, fmtDurationShort, fmtNum, fmtPercent, runsText } from "@/lib/format";
 
-type ObjectRow = { label: string; kind?: string | null; wait_mean_s?: Band; wait_p90_s?: Band; queue_peak?: Band; utilization?: Band; served?: Band; balks?: Band };
+type ObjectRow = {
+  label: string;
+  kind?: string | null;
+  wait_mean_s?: Band;
+  wait_p90_s?: Band;
+  queue_peak?: Band;
+  utilization?: Band;
+  served?: Band;
+  balks?: Band;
+  joined?: Band;
+  exposed?: Band;
+  stopped?: Band;
+  interested?: Band;
+  visible_cells?: Band;
+};
 type ZoneRow = { label: string; area_m2: number; from_space: boolean; peak_count: Band; peak_density_pm2: Band; peak_time_s: Band; mean_count: Band; crowded_s: Band };
 type SessionRow = {
   title: string;
@@ -228,6 +242,52 @@ export default function BatchResult({ batchId }: { batchId: string }) {
                 </p>
               </Card>
 
+              {Object.values(aggregate.objects).some((row) => row.exposed) && (
+                <Card title="부스 깔때기" meta={`노출 → 멈춤 → 방문 · P10–P90 · ${aggregate.run_count_effective}회`} flush>
+                  <div className="et-table-wrap rs-flush">
+                    <table className="et-table">
+                      <thead>
+                        <tr>
+                          <th>부스</th>
+                          <th className="n">
+                            노출 <HelpTip label="노출">부스가 시야(앞쪽 120도, 15m, 높은 부스·가벽에 가리지 않음)에 처음 들어온 사람 수입니다.</HelpTip>
+                          </th>
+                          <th className="n">
+                            멈춤 <HelpTip label="멈춤">노출된 사람 중 그 자리에서 몇 초 멈춰 본 사람 수입니다.</HelpTip>
+                          </th>
+                          <th className="n">방문</th>
+                          <th className="n">
+                            방문율 <HelpTip label="방문율">방문 ÷ 노출. 위치가 같으면 부스의 매력, 매력이 같으면 위치의 손해를 보여 줍니다.</HelpTip>
+                          </th>
+                          <th className="n">
+                            보이는 범위 <HelpTip label="보이는 범위">이 부스가 보이는 바닥 칸(1m²) 수입니다. 클수록 많은 사람 눈에 띌 기회가 있습니다.</HelpTip>
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {Object.entries(aggregate.objects)
+                          .filter(([, row]) => row.exposed)
+                          .sort(([, a], [, b]) => (b.exposed?.mean ?? 0) - (a.exposed?.mean ?? 0))
+                          .map(([id, row]) => {
+                            const visits = row.joined ?? row.served;
+                            const rate = row.exposed && visits && row.exposed.mean > 0 ? visits.mean / row.exposed.mean : null;
+                            return (
+                              <tr key={id}>
+                                <td>{row.label}</td>
+                                <td className="n">{row.exposed ? <Metric band={row.exposed} unit="명" /> : "–"}</td>
+                                <td className="n">{row.stopped ? <Metric band={row.stopped} unit="명" /> : "–"}</td>
+                                <td className="n">{visits ? <Metric band={visits} unit="명" /> : "–"}</td>
+                                <td className="n et-num">{rate == null ? "–" : fmtPercent(rate)}</td>
+                                <td className="n et-num">{row.visible_cells ? `${fmtNum(row.visible_cells.mean, 0)}㎡` : "–"}</td>
+                              </tr>
+                            );
+                          })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="rs-legend">멈춤 확률과 시야는 현장 관찰 전 가정값입니다. 부스 2–3곳에서 지나가는 사람·멈추는 사람·들어가는 사람을 세면 보정할 수 있습니다.</p>
+                </Card>
+              )}
               {aggregate.timeline && (aggregate.timeline.sessions.length > 0 || aggregate.timeline.breaks.length > 0) && (
                 <Card title="타임라인" meta={`세션·휴식 시간대 · P10–P90 · ${aggregate.run_count_effective}회`} flush>
                   {aggregate.timeline.sessions.length > 0 && (

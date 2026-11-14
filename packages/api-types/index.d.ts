@@ -1412,6 +1412,7 @@ export interface components {
              * @default []
              */
             breaks: components["schemas"]["BreakWindow"][];
+            discovery?: components["schemas"]["Discovery"] | null;
         };
         /** Departure */
         Departure: {
@@ -1424,6 +1425,75 @@ export interface components {
             bins: components["schemas"]["Bin"][];
             /**
              * Source
+             * @enum {string}
+             */
+            source: "measured" | "observed" | "drawing" | "estimated" | "default";
+        };
+        /**
+         * Discovery
+         * @description 시야 기반 발견(docs/05 B3). 켜면 부스는 미리 정한 행선지가 아니라, 보였을 때 멈추고 들어갈지 정합니다.
+         *
+         *     방문 확률(visit_probability)은 "눈에 띄었을 때 들를 확률"이 됩니다. 정면 3m 부스가 처음 보이면
+         *     stop_base 확률로 멈춰 보고, 멈춘 사람 중 visit_probability / stop_base 비율이 들어갑니다.
+         *     그래서 잘 보이는 곳의 부스는 기존 방문 확률을 거의 그대로 얻고, 가려진 부스는 덜 방문됩니다.
+         */
+        Discovery: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * View Range M
+             * @default 15
+             */
+            view_range_m: number;
+            /**
+             * View Angle Deg
+             * @default 120
+             */
+            view_angle_deg: number;
+            /**
+             * Stop Base
+             * @default 0.5
+             */
+            stop_base: number;
+            /**
+             * Glance Min S
+             * @default 3
+             */
+            glance_min_s: number;
+            /**
+             * Glance Max S
+             * @default 10
+             */
+            glance_max_s: number;
+            /**
+             * Eye Height M
+             * @default 1.5
+             */
+            eye_height_m: number;
+            /**
+             * Browse Legs Min
+             * @default 4
+             */
+            browse_legs_min: number;
+            /**
+             * Browse Legs Max
+             * @default 10
+             */
+            browse_legs_max: number;
+            /**
+             * Types
+             * @default [
+             *       "booth",
+             *       "photo_zone"
+             *     ]
+             */
+            types: string[];
+            /**
+             * Source
+             * @default default
              * @enum {string}
              */
             source: "measured" | "observed" | "drawing" | "estimated" | "default";

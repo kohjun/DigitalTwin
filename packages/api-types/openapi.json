@@ -3507,6 +3507,16 @@
             "type": "array",
             "title": "Breaks",
             "default": []
+          },
+          "discovery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Discovery"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -3555,6 +3565,93 @@
           "source"
         ],
         "title": "Departure"
+      },
+      "Discovery": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "view_range_m": {
+            "type": "number",
+            "maximum": 60.0,
+            "exclusiveMinimum": 0.0,
+            "title": "View Range M",
+            "default": 15.0
+          },
+          "view_angle_deg": {
+            "type": "number",
+            "maximum": 360.0,
+            "exclusiveMinimum": 0.0,
+            "title": "View Angle Deg",
+            "default": 120.0
+          },
+          "stop_base": {
+            "type": "number",
+            "maximum": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Stop Base",
+            "default": 0.5
+          },
+          "glance_min_s": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Glance Min S",
+            "default": 3.0
+          },
+          "glance_max_s": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Glance Max S",
+            "default": 10.0
+          },
+          "eye_height_m": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Eye Height M",
+            "default": 1.5
+          },
+          "browse_legs_min": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Browse Legs Min",
+            "default": 4
+          },
+          "browse_legs_max": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Browse Legs Max",
+            "default": 10
+          },
+          "types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Types",
+            "default": [
+              "booth",
+              "photo_zone"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "measured",
+              "observed",
+              "drawing",
+              "estimated",
+              "default"
+            ],
+            "title": "Source",
+            "default": "default"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Discovery",
+        "description": "시야 기반 발견(docs/05 B3). 켜면 부스는 미리 정한 행선지가 아니라, 보였을 때 멈추고 들어갈지 정합니다.\n\n방문 확률(visit_probability)은 \"눈에 띄었을 때 들를 확률\"이 됩니다. 정면 3m 부스가 처음 보이면\nstop_base 확률로 멈춰 보고, 멈춘 사람 중 visit_probability / stop_base 비율이 들어갑니다.\n그래서 잘 보이는 곳의 부스는 기존 방문 확률을 거의 그대로 얻고, 가려진 부스는 덜 방문됩니다."
       },
       "DoorLoad": {
         "properties": {

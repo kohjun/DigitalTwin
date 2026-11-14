@@ -33,6 +33,7 @@ from .demand import build_agents
 from .density import DensityGrid, compute_density
 from .engine import Engine, EngineConfig
 from .model import Agent, State
+from .perception import VisibilityIndex
 from .stations import OpenStation, QueuedStation, Station, build_stations
 from .zones import zone_counts, zone_summary
 
@@ -127,7 +128,12 @@ class Run:
 
         self.rng = np.random.default_rng(options.seed)
         self.t0 = clock_to_s(case.demand.arrival.gate_open)
-        self.agents = build_agents(case.demand, self.rng, self.t0)
+        discovery = case.demand.discovery
+        self.discovery = discovery if discovery is not None and discovery.enabled else None
+        discoverable = (
+            frozenset(o.id for o in case.layout.objects if o.type in self.discovery.types and o.service is not None) if self.discovery else frozenset()
+        )
+        self.agents = build_agents(case.demand, self.rng, self.t0, discoverable)
         self.outside = deque(self.agents)
         self.active: list[Agent] = []
 
@@ -136,6 +142,15 @@ class Run:
         self.exit_centers = [z.centroid.coords[0] for z in zones]
         self.engine = Engine(self.space.walkable, zones, options.engine, options.seed)
         self.stations: dict[str, Station] = build_stations(case.layout, self.space.clear, self, self.t0)
+        self.view: VisibilityIndex | None = None
+        self.attract: dict[str, float] = {}
+        if self.discovery:
+            d = self.discovery
+            self.view = VisibilityIndex(case.venue, case.layout, self.space.walkable, sorted(discoverable), d.view_range_m, d.eye_height_m)
+            self.view_cos = math.cos(math.radians(min(d.view_angle_deg, 359.0) / 2))
+            # 정면 폭 3m를 기준으로 넓은 부스는 더 눈에 띕니다(0.5–1.5배).
+            self.attract = {o.id: min(1.5, max(0.5, o.footprint.size[0] / 3.0)) for o in case.layout.objects if o.id in discoverable and hasattr(o.footprint, "size")}
+        self.previous_positions: dict[int, Point] = {}
         self.linger_points = self._linger_points(48)
         self.rest_stations = [o.id for o in case.layout.objects if o.type == "rest_area" and o.id in self.stations]
         self.food_stations = [o.id for o in case.layout.objects if o.type in FOOD_TYPES and o.id in self.stations]
@@ -240,6 +255,8 @@ class Run:
             self._fire_programs(t)
             for station in self.stations.values():
                 station.tick(t)
+            if self.view is not None:
+                self._perceive(t)
             self._update_agents(t)
             self._record()
             if t >= next_sample - 1e-6:
@@ -393,6 +410,7 @@ class Run:
             agent.route.insert(0, self.rest_stations[int(self.rng.integers(len(self.rest_stations)))])
 
     def _decide(self, agent: Agent, t: float) -> None:
+        agent.exploring = False
         self._after_service(agent)
         while agent.route:
             station = self.stations[agent.route[0]]
@@ -447,7 +465,77 @@ class Run:
             # 가기로 한 세션이 남았습니다. 나가지 않고 둘러보며 기다립니다.
             self._linger(agent, t)
             return
+        if self.view is not None and t < agent.departure_s and self._explore(agent, t):
+            return
         self._go_exit(agent)
+
+    # 시야 기반 발견 ---------------------------------------------------------------
+
+    def _perceive(self, t: float) -> None:
+        """걷는 사람이 처음 본 부스마다 멈춰 볼지, 들어갈지 정합니다(노출 → 멈춤 → 방문 깔때기)."""
+        d = self.discovery
+        moving = (State.WALKING, State.LINGERING, State.DECIDING)
+        for agent in self.active:
+            if agent.state not in moving or agent.engine_id not in self.current_positions:
+                continue
+            position = self.current_positions[agent.engine_id]
+            previous = self.previous_positions.get(agent.engine_id)
+            if previous is not None:
+                dx, dy = position[0] - previous[0], position[1] - previous[1]
+                step = math.hypot(dx, dy)
+                if step > 0.05:
+                    agent.heading = (dx / step, dy / step)
+            for seen in self.view.seen_from(position):
+                sid = seen.station_id
+                if sid in agent.exposed or sid not in agent.interest:
+                    continue
+                if agent.heading is not None and agent.heading[0] * seen.ux + agent.heading[1] * seen.uy < self.view_cos:
+                    continue
+                agent.exposed.add(sid)
+                stats = self.stations[sid].stats
+                stats.exposed += 1
+                if float(self.rng.random()) >= d.stop_base * self.attract.get(sid, 1.0):
+                    continue
+                stats.stopped += 1
+                if float(self.rng.random()) < min(1.0, agent.interest[sid] / d.stop_base):
+                    stats.interested += 1
+                    if sid not in agent.wishes and sid not in agent.route:
+                        agent.wishes.append(sid)
+                        agent.free_visits = agent.free_visits | {sid}
+                self._glance(agent, t)
+        self.previous_positions = dict(self.current_positions)
+
+    def _glance(self, agent: Agent, t: float) -> None:
+        """둘러보던 사람은 그 자리에서 몇 초 멈춰 봅니다. 목적지로 가는 중이거나 줄을 선 사람은 멈추지 않습니다."""
+        if agent.station is not None or not (agent.exploring or agent.state is State.DECIDING):
+            return
+        d = self.discovery
+        agent.state = State.LINGERING
+        agent.ready_at = t + float(self.rng.uniform(d.glance_min_s, max(d.glance_min_s, d.glance_max_s)))
+        self.send(agent, self.position(agent))
+
+    def _explore(self, agent: Agent, t: float) -> bool:
+        """근처 통로를 임의로 거닐며 둘러봅니다. 어디에 무슨 부스가 있는지는 모르므로 특정 부스를 찾아가지 않습니다.
+
+        사람마다 거니는 횟수(browse_legs)가 정해져 있고, 관심 부스를 모두 봤거나 횟수를 다 쓰면 False입니다.
+        """
+        d = self.discovery
+        if not any(s not in agent.exposed for s in agent.interest):
+            return False
+        if agent.explore_left is None:
+            agent.explore_left = int(self.rng.integers(d.browse_legs_min, d.browse_legs_max + 1))
+        if agent.explore_left <= 0:
+            return False
+        agent.explore_left -= 1
+        position = self.position(agent)
+        # 무작위 후보 셋 중 가장 가까운 곳으로 갑니다(멀리 건너뛰지 않고 이어서 훑는 경향).
+        picks = [self.linger_points[int(self.rng.integers(len(self.linger_points)))] for _ in range(3)]
+        point = min(picks, key=lambda p: math.dist(position, p))
+        agent.state = State.LINGERING
+        agent.exploring = True
+        agent.ready_at = t + math.dist(position, point) / max(agent.speed, 0.3) + 5.0
+        self.send(agent, point)
+        return True
 
     def _choose(self, agent: Agent, options: list[str], t: float) -> str:
         """이동 시간과 예상 대기를 고려한 다항 로짓 선택."""
@@ -717,6 +805,10 @@ class Run:
                 "balks": stats.balks,
                 "board_timeouts": stats.board_timeouts,
                 "queue_peak": stats.queue_peak,
+                "exposed": stats.exposed if sid in self.attract else None,
+                "stopped": stats.stopped if sid in self.attract else None,
+                "interested": stats.interested if sid in self.attract else None,
+                "visible_cells": self.view.visible_cells(sid) if self.view is not None and sid in self.attract else None,
                 "wait_mean_s": round(float(np.mean(stats.waits)), 1) if stats.waits else None,
                 "wait_max_s": round(float(np.max(stats.waits)), 1) if stats.waits else None,
                 "wait_p90_s": round(float(np.percentile(stats.waits, 90)), 1) if stats.waits else None,

@@ -12,6 +12,7 @@ from .schema import (
     Bin,
     DemandPlan,
     Departure,
+    Discovery,
     Doc,
     FixedDist,
     Itinerary,
@@ -135,6 +136,8 @@ def default_demand(starts_at: str, ends_at: str, participants: int) -> DemandPla
             )
         ],
         itinerary=Itinerary(),
+        # 새 행사는 시야 기반 발견을 켭니다(부스는 보였을 때 들를지 정함). 기존에 저장된 계획은 그대로 둡니다.
+        discovery=Discovery(),
     )
 
 

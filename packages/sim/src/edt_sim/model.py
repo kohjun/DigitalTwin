@@ -51,6 +51,12 @@ class Agent:
     # 입장할 때 세션마다 참석 여부를 정합니다(개인 일정). seen은 정한 세션, planned는 가기로 한 세션.
     programs_seen: set[str] = field(default_factory=set)
     planned: set[str] = field(default_factory=set)
+    # 시야 기반 발견: 부스별 "보이면 들를" 확률, 이미 본 부스, 남은 둘러보기 횟수, 이동 방향
+    interest: dict[str, float] = field(default_factory=dict)
+    exposed: set[str] = field(default_factory=set)
+    explore_left: int | None = None
+    heading: tuple[float, float] | None = None
+    exploring: bool = False
     entered_s: float | None = None
     exited_s: float | None = None
     joined_s: float | None = None

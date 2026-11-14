@@ -367,6 +367,31 @@ class BreakWindow(Doc):
     source: Source = "estimated"
 
 
+class Discovery(Doc):
+    """시야 기반 발견(docs/05 B3). 켜면 부스는 미리 정한 행선지가 아니라, 보였을 때 멈추고 들어갈지 정합니다.
+
+    방문 확률(visit_probability)은 "눈에 띄었을 때 들를 확률"이 됩니다. 정면 3m 부스가 처음 보이면
+    stop_base 확률로 멈춰 보고, 멈춘 사람 중 visit_probability / stop_base 비율이 들어갑니다.
+    그래서 잘 보이는 곳의 부스는 기존 방문 확률을 거의 그대로 얻고, 가려진 부스는 덜 방문됩니다.
+    stop_base가 방문 확률보다 작으면 멈춘 사람이 모두 들어가 방문이 stop_base로 깎이므로, 기본값은
+    부스 기본 방문 확률(0.6)보다 크게 둡니다(현장 관찰 전 가정값).
+    """
+
+    enabled: bool = True
+    view_range_m: float = Field(default=15.0, gt=0, le=60)
+    view_angle_deg: float = Field(default=120.0, gt=0, le=360)
+    stop_base: float = Field(default=0.8, gt=0, le=1)
+    glance_min_s: float = Field(default=3.0, ge=0)
+    glance_max_s: float = Field(default=10.0, ge=0)
+    # 이 높이 이상인 시설물·기둥이 시야를 가립니다(눈높이).
+    eye_height_m: float = Field(default=1.5, gt=0)
+    # 볼 곳을 다 본 뒤 근처 통로를 거니는 횟수(사람마다 이 범위에서 정함). 시간 예산(B2) 전 임시 가정값
+    browse_legs_min: int = Field(default=4, ge=0)
+    browse_legs_max: int = Field(default=10, ge=0)
+    types: list[str] = ["booth", "photo_zone"]
+    source: Source = "default"
+
+
 class DemandPlan(Doc):
     schema_version: str
     total_participants: int = Field(gt=0)
@@ -376,6 +401,7 @@ class DemandPlan(Doc):
     itinerary: Itinerary = Itinerary()
     programs: list[Program] = []
     breaks: list[BreakWindow] = []
+    discovery: Discovery | None = None
 
     @model_validator(mode="after")
     def _totals_match(self) -> DemandPlan:

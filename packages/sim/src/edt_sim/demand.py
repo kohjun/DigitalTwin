@@ -30,7 +30,8 @@ def _arrival_times(arrival: Arrival, rng: np.random.Generator, t0: int) -> list[
     return sorted(times)
 
 
-def build_agents(demand: DemandPlan, rng: np.random.Generator, t0: int) -> list[Agent]:
+def build_agents(demand: DemandPlan, rng: np.random.Generator, t0: int, discoverable: frozenset[str] = frozenset()) -> list[Agent]:
+    """discoverable에 든 시설은 미리 행선지로 정하지 않고, 보였을 때 들를 확률(interest)로만 들고 다닙니다."""
     arrivals = _arrival_times(demand.arrival, rng, t0)
     departures = [
         float(rng.uniform(*_bin_window(b, t0))) for b in demand.departure.bins for _ in range(b.count)
@@ -42,10 +43,11 @@ def build_agents(demand: DemandPlan, rng: np.random.Generator, t0: int) -> list[
     for index, (arrival, departure) in enumerate(zip(arrivals, departures, strict=True)):
         profile = demand.profiles[int(rng.choice(len(demand.profiles), p=shares))]
         wishes = (
-            [sid for sid, p in sorted(profile.visit_probability.items()) if rng.random() < p]
+            [sid for sid, p in sorted(profile.visit_probability.items()) if sid not in discoverable and rng.random() < p]
             if demand.itinerary.free_visit
             else []
         )
+        interest = {sid: p for sid, p in profile.visit_probability.items() if sid in discoverable} if demand.itinerary.free_visit else {}
         agents.append(
             Agent(
                 index=index,
@@ -59,6 +61,7 @@ def build_agents(demand: DemandPlan, rng: np.random.Generator, t0: int) -> list[
                 revisit_probability=profile.revisit_probability,
                 rest_probability=profile.rest_probability,
                 free_visits=frozenset(wishes),
+                interest=interest,
             )
         )
     return agents
