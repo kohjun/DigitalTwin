@@ -149,7 +149,7 @@ def _batch_out(batch: SimulationBatch, reused: bool = False) -> BatchOut:
                 progress=r.progress,
                 error=r.error,
                 stuck_ratio=r.stuck_ratio,
-                metrics=r.metrics,
+                metrics={k: v for k, v in r.metrics.items() if k != "slots"} if r.metrics else None,
                 finished_at=r.finished_at,
             )
             for r in batch.runs

@@ -270,6 +270,29 @@ def test_run_skipped_while_running_discards_its_result(client, worker):
     assert client.get(f"/v1/simulation-runs/{run_id}/playback/manifest.json").status_code == 404
 
 
+def test_wall_limit_is_a_setting_that_fails_only_the_slow_run(client, settings):
+    from dataclasses import replace
+
+    from edt_api.settings import load_settings
+
+    # 기본 상한은 측정한 최악의 회차(1,778초)보다 넉넉해야 하고, 환경 변수로 바꿀 수 있습니다.
+    assert load_settings().worker_wall_limit_s >= 3000
+
+    strict = Worker(replace(settings, worker_wall_limit_s=0.05))
+    try:
+        run_all(strict)
+        _, layout_id = new_layout(client)
+        place(client, layout_id, [add("booth", "a", [8, 4]), configure_booth("a")])
+        batch = client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1}).json()
+        run_all(strict)
+        done = client.get(f"/v1/simulation-batches/{batch['id']}").json()
+        assert done["runs"][0]["status"] == "failed"
+        assert "제한" in done["runs"][0]["error"]
+        assert done["status"] == "failed"
+    finally:
+        strict.engine.dispose()
+
+
 def test_precheck_endpoint_uses_demand_and_capacity(client):
     _, layout_id = new_layout(client)
     place(client, layout_id, [add("booth", "a", [8, 4]), configure_booth("a", service=(1200, 1200, 1200))])

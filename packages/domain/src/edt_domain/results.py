@@ -190,6 +190,7 @@ def aggregate_runs(runs: list[dict]) -> dict:
         "zones": aggregate_zones(runs),
         "timeline": aggregate_timeline(runs),
         "profiles": aggregate_profiles(runs),
+        "slot_maps": aggregate_slot_maps(runs),
     }
 
 
@@ -222,6 +223,40 @@ def aggregate_timeline(runs: list[dict]) -> dict:
     }
 
 
+def aggregate_slot_maps(runs: list[dict]) -> dict | None:
+    """슬롯별 칸 밀도를 회차 사이에서 합칩니다. 칸마다 평균과 P90(없는 회차는 0)을 냅니다."""
+    maps = [r["slots"] for r in runs if r.get("slots") and r["slots"].get("rows")]
+    if not maps:
+        return None
+    grid = {k: maps[0][k] for k in ("origin", "cell_m", "nx", "ny")}
+    by_key: dict[str, dict] = {}
+    for run_map in maps:
+        for row in run_map["rows"]:
+            entry = by_key.setdefault(row["key"], {k: row[k] for k in ("key", "label", "kind", "start", "end")} | {"_rows": []})
+            entry["_rows"].append(row)
+    total = len(maps)
+    slots = []
+    for entry in by_key.values():
+        rows = entry.pop("_rows")
+        cells: dict[tuple[int, int], list[float]] = {}
+        for row in rows:
+            for x, y, value in row["cells"]:
+                cells.setdefault((x, y), []).append(value)
+        merged = []
+        for (x, y), values in cells.items():
+            padded = values + [0.0] * (total - len(values))
+            merged.append([x, y, round(statistics.fmean(padded), 2), round(percentile(padded, 0.9), 2)])
+        merged.sort(key=lambda c: -c[3])
+        del merged[MAX_SLOT_CELLS:]
+        entry["peak"] = band(_numbers(rows, "peak_pm2"))
+        entry["crowded_cells"] = band(_numbers(rows, "crowded_cells"))
+        entry["cells"] = merged
+        slots.append(entry)
+    return {**grid, "slots": slots}
+
+
+# 슬롯 하나에 남기는 칸 수 상한(P90 큰 순). 큰 행사장에서 응답 크기를 제한합니다.
+MAX_SLOT_CELLS = 4000
 PROFILE_KEYS = ("entered", "stay_mean_min", "visits_mean", "session_share")
 
 

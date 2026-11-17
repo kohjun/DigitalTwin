@@ -3,6 +3,8 @@
 import { ArrowLeft, Box, CircleAlert, Columns2, History, Ruler, ShieldQuestion, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { SlotMap } from "@/components/event/SlotMap";
+import type { SlotMaps } from "@/components/event/SlotMap";
 import { HelpTip, Term } from "@/components/feedback/Tooltip";
 import { ButtonLink, LinkButton } from "@/components/ui/Button";
 import { Badge, DensityBadge, FlagBadge, Metric, Progress, RangeBar, RunStatus, densityLevel, runStateOf } from "@/components/ui/Data";
@@ -46,6 +48,7 @@ type SessionRow = {
 type BreakRow = { label: string; start: string; end: string; sent?: Band; food_peak?: Band };
 type ProfileRow = { label: string; entered?: Band; stay_mean_min?: Band; visits_mean?: Band; session_share?: Band };
 type Aggregate = {
+  slot_maps?: SlotMaps | null;
   profiles?: Record<string, ProfileRow>;
   timeline?: { sessions: SessionRow[]; breaks: BreakRow[] };
   zones?: Record<string, ZoneRow>;
@@ -277,6 +280,7 @@ export default function BatchResult({ batchId }: { batchId: string }) {
                   <p className="rs-legend">유형 비율, 머무는 시간, 관심 배수는 박람회 템플릿의 가정값입니다(운영 설정 → 참가자 유형).</p>
                 </Card>
               )}
+              {aggregate.slot_maps && aggregate.slot_maps.slots.length > 0 && <SlotMap maps={aggregate.slot_maps} layoutId={batch.layout_id} />}
               {Object.values(aggregate.objects).some((row) => row.exposed) && (
                 <Card title="부스 깔때기" meta={`노출 → 멈춤 → 방문 · P10–P90 · ${aggregate.run_count_effective}회`} flush>
                   <div className="et-table-wrap rs-flush">

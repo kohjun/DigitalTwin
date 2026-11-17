@@ -63,9 +63,10 @@ def test_hidden_booth_gets_fewer_exposures_and_visits(case):
     assert hidden_runs[0]["visible_cells"] < open_runs[0]["visible_cells"] * 0.5
     assert exposed(hidden_runs) < exposed(open_runs)
     # 방문은 노출 × 멈춤 × 들르기 확률이라 회차가 적으면 무작위 변동이 큽니다. 여기서는 깔때기 관계만 봅니다.
-    # 깔때기는 노출 ≥ 멈춤 ≥ 들르기로 함 ≥ 실제 방문 순서를 지킵니다(부스 방문은 노출된 사람만).
+    # 깔때기는 노출 ≥ 멈춤 ≥ 들르기로 함 순서를 지킵니다. 실제 방문(joined)은 리더가 들어간 부스에 함께 들어가는
+    # 일행(B4)이 있어 들르기로 한 사람 수보다 많을 수 있으므로 비교하지 않습니다.
     for row in open_runs + hidden_runs:
-        assert row["exposed"] >= row["stopped"] >= row["interested"] >= row["joined"]
+        assert row["exposed"] >= row["stopped"] >= row["interested"]
 
 
 @pytest.mark.slow

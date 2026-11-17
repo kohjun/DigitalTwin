@@ -19,6 +19,9 @@ class Settings:
     # AI 에이전트 모델. 골든 평가로 바꿀 수 있습니다 (docs/02-architecture.md 10절).
     agent_model: str = "claude-opus-5-5"
     agent_effort: str = "high"
+    # 시뮬레이션 회차 하나의 실행 시간 상한(초). 넘으면 그 회차를 실패 처리합니다.
+    # 세션·머무는 시간이 있는 박람회 행사는 회차당 20분 넘게 걸릴 수 있어 1시간으로 둡니다(docs/05 7절).
+    worker_wall_limit_s: float = 3600.0
 
 
 def load_settings() -> Settings:
@@ -31,4 +34,5 @@ def load_settings() -> Settings:
         event_utc_offset_min=int(os.environ.get("EDT_EVENT_UTC_OFFSET_MIN", defaults.event_utc_offset_min)),
         agent_model=os.environ.get("EDT_AGENT_MODEL", defaults.agent_model),
         agent_effort=os.environ.get("EDT_AGENT_EFFORT", defaults.agent_effort),
+        worker_wall_limit_s=float(os.environ.get("EDT_WORKER_WALL_LIMIT_S", defaults.worker_wall_limit_s)),
     )

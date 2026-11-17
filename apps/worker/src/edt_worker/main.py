@@ -25,7 +25,6 @@ from sqlalchemy.orm import Session, sessionmaker
 MAX_ATTEMPTS = 3
 STALE_AFTER = timedelta(seconds=120)
 HEARTBEAT_EVERY_S = 3.0
-WALL_LIMIT_S = 1800.0
 STUCK_LIMIT = 0.01
 MIN_COMPLETION = 0.95
 MIN_SUCCESS_RATIO = 0.8
@@ -46,6 +45,7 @@ def _now() -> datetime:
 class Worker:
     def __init__(self, settings: Settings | None = None, early_stop: bool = True):
         settings = settings or load_settings()
+        self.wall_limit_s = settings.worker_wall_limit_s
         self.early_stop = early_stop
         self.engine = create_engine(settings.database_url, pool_pre_ping=True)
         self.sessions = sessionmaker(self.engine, expire_on_commit=False)
@@ -104,6 +104,9 @@ class Worker:
             if batch.status == "succeeded":
                 metrics = [r.metrics for r in succeeded]
                 batch.aggregate = aggregate_runs(metrics)
+                # 시간대별 혼잡 지도 원본은 집계에만 쓰고 회차에는 남기지 않습니다(큰 행사장에서 회차당 수백 KB).
+                for run in succeeded:
+                    run.metrics = {k: v for k, v in run.metrics.items() if k != "slots"}
                 representative = succeeded[representative_index(metrics)]
                 batch.representative_run_id = representative.id
                 # 궤적은 용량이 크므로 대표 회차만 남깁니다.
@@ -161,7 +164,7 @@ class Worker:
                 seed=seed,
                 engine=EngineConfig(model=settings.model, dt_s=settings.dt_s, time_gap_s=settings.time_gap_s, radius_m=settings.radius_m),
                 tick_s=settings.behavior_tick_s,
-                wall_limit_s=WALL_LIMIT_S,
+                wall_limit_s=self.wall_limit_s,
             )
             result = simulate(case, options, beat)
             key = f"simulations/runs/{run_id}"

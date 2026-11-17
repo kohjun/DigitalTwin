@@ -41,6 +41,11 @@ from .zones import zone_counts, zone_summary
 SERIES_STEP_S = 300
 # 타임라인: 세션 끝나기 이 시간 전까지 들어온 사람만 새로 초대합니다.
 LATE_JOIN_CUTOFF_S = 300.0
+# 시간대별 혼잡 지도(docs/05 B1): 지도 칸 크기, 저장할 최소 밀도, "붐빔" 기준(명/㎡), 세션 종료 후 보는 시간
+SLOT_CELL_M = 1.0
+SLOT_MIN_DENSITY = 0.2
+SLOT_CROWDED_PM2 = 1.0
+AFTER_SESSION_WINDOW_S = 600.0
 # 머무는 시간이 정해진 사람은 떠나기 이만큼 전부터는 새로 둘러보지 않습니다.
 EXPLORE_STOP_BEFORE_S = 120.0
 # 먹거리·휴게 수요를 받는 시설 유형
@@ -117,6 +122,11 @@ class RunResult:
     space: CompiledSpace
     stuck_log: list[dict] = field(default_factory=list)
     density: DensityGrid | None = None
+
+
+def _clock_text(seconds: float) -> str:
+    minutes = int(seconds // 60) % (24 * 60)
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
 
 
 class Run:
@@ -348,6 +358,53 @@ class Run:
         agent.state = State.LINGERING
         agent.ready_at = until
         self.send(agent, nearest[int(self.rng.integers(len(nearest)))])
+
+    def _slot_definitions(self) -> list[dict]:
+        """타임라인에서 "어디가 막히나"를 물을 시간대: 세션 집결, 세션 종료 직후, 휴식, 도착 피크, 퇴장 피크."""
+        origin = self.t0
+        window = lambda a, b: (a, b)
+        slots: list[dict] = []
+        for p in self.programs:
+            slots.append({"key": f"gather:{p['key']}", "label": f"{p['title']} 집결", "kind": "gather", "span": window(p["gather_at"], p["start"])})
+            slots.append({"key": f"after:{p['key']}", "label": f"{p['title']} 종료 직후", "kind": "after", "span": window(p["end"], p["end"] + AFTER_SESSION_WINDOW_S)})
+        for b in self.breaks:
+            slots.append({"key": f"break:{b['label']}@{b['clock'][0]}", "label": b["label"], "kind": "break", "span": window(b["start"], b["end"])})
+        arrival = max(self.case.demand.arrival.bins, key=lambda b: b.count)
+        slots.append({"key": "arrival_peak", "label": "도착 피크", "kind": "arrival", "span": window(clock_to_s(arrival.start) - origin, clock_to_s(arrival.end) - origin)})
+        departure = max(self.case.demand.departure.bins, key=lambda b: b.count)
+        slots.append({"key": "departure_peak", "label": "퇴장 피크", "kind": "departure", "span": window(clock_to_s(departure.start) - origin, clock_to_s(departure.end) - origin)})
+        return [s for s in slots if s["span"][1] > s["span"][0]]
+
+    def _slot_maps(self, density: DensityGrid) -> dict:
+        """슬롯마다 칸별 최대 밀도(30초 평균 중 가장 붐빈 순간)를 1m 칸으로 줄여 듬성하게 저장합니다."""
+        values = density.values
+        frames, ny, nx = values.shape
+        pad_y, pad_x = ny % 2, nx % 2
+        out_ny, out_nx = (ny + pad_y) // 2, (nx + pad_x) // 2
+        rows = []
+        for slot in self._slot_definitions():
+            first = max(0, int(slot["span"][0] // density.frame_s))
+            last = min(frames, math.ceil(slot["span"][1] / density.frame_s))
+            if last <= first:
+                continue
+            peak = values[first:last].max(axis=0)
+            if pad_y or pad_x:
+                peak = np.pad(peak, ((0, pad_y), (0, pad_x)))
+            coarse = peak.reshape(out_ny, 2, out_nx, 2).max(axis=(1, 3))
+            ys, xs = np.nonzero(coarse >= SLOT_MIN_DENSITY)
+            rows.append(
+                {
+                    "key": slot["key"],
+                    "label": slot["label"],
+                    "kind": slot["kind"],
+                    "start": _clock_text(self.t0 + slot["span"][0]),
+                    "end": _clock_text(self.t0 + slot["span"][1]),
+                    "peak_pm2": round(float(coarse.max()), 2),
+                    "crowded_cells": int((coarse >= SLOT_CROWDED_PM2).sum()),
+                    "cells": [[int(x), int(y), round(float(coarse[y, x]), 2)] for x, y in zip(xs, ys, strict=True)],
+                }
+            )
+        return {"origin": [round(density.origin[0], 2), round(density.origin[1], 2)], "cell_m": SLOT_CELL_M, "nx": out_nx, "ny": out_ny, "rows": rows}
 
     def _profile_rows(self) -> dict[str, dict]:
         """참가자 유형별 입장 인원, 평균 체류(분), 1인 평균 방문 시설 수, 세션 참석 비율."""
@@ -943,6 +1000,7 @@ class Run:
             "dt_s": self.options.engine.dt_s,
             "trajectory_sha256": digest,
             "stations": stations,
+            "slots": self._slot_maps(density),
             "profiles": self._profile_rows(),
             "group_spread_m": round(float(np.mean(self._spread)), 2) if self._spread else None,
             "group_spread_p90_m": round(float(np.percentile(self._spread, 90)), 2) if self._spread else None,

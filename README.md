@@ -44,6 +44,8 @@ pnpm dev
 uv run edt-worker --concurrency 8
 ```
 
+회차 하나의 실행 시간 상한은 기본 3,600초이고 `EDT_WORKER_WALL_LIMIT_S`(초)로 바꿉니다. 세션과 머무는 시간이 있는 박람회 행사는 회차당 20분 넘게 걸릴 수 있습니다([docs/05](docs/05-behavior-model-v2.md) 7절).
+
 AI 지시를 쓰려면 API 서버를 실행하는 터미널에 Claude API 자격 증명이 있어야 합니다. `ANTHROPIC_API_KEY`를 설정하거나 `ant auth login`을 실행합니다. 모델은 `EDT_AGENT_MODEL`(기본 `claude-opus-5-5`)로 바꿉니다.
 
 AI 에이전트 골든 평가(지시문 50개)를 실행합니다. 실제 모델을 부르므로 비용이 들고, 결과는 `var/agent-eval`에 저장됩니다.
