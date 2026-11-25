@@ -1,0 +1,50 @@
+{
+  "_readme": [
+    "영상 키프레임과 참고 사진에서 읽은 마감재·조명·가구 스타일입니다. config/style_spec.json으로 복사해서 씁니다(커밋되지 않음).",
+    "기하(치수·위치)는 여기에 쓰지 않습니다. 기하는 venue.json과 manual_overrides.json만 원본입니다.",
+    "값마다 source(observed: 영상·사진에서 측정 / estimated: 눈으로 판단 / default: 템플릿)와 confidence(high|medium|low)를 둡니다.",
+    "영상 색은 카메라 자동 화이트밸런스를 거친 값이라 색온도(K)는 estimated로 시작합니다."
+  ],
+  "schema": "indoor_lookdev.style_spec/0.1",
+  "evidence": {
+    "keyframes_sheet": "output/keyframes_sheet.png",
+    "keyframes": [],
+    "photos": []
+  },
+  "color_management": {
+    "view_transform": "AgX",
+    "look": "None",
+    "exposure_ev": 0.0
+  },
+  "lighting": {
+    "fixtures": [
+      {
+        "id": "lt_main",
+        "kind": "panel",
+        "_kind": "panel | downlight | linear | spot | pendant | window",
+        "cct_k": null,
+        "lumen_each": null,
+        "layout": "grid",
+        "spacing_m": null,
+        "mount_height_m": null,
+        "spaces": ["sp_1"],
+        "source": "estimated",
+        "confidence": "low"
+      }
+    ],
+    "daylight": { "enabled": false, "cct_k": 6500, "strength": null, "source": "default", "confidence": "low" }
+  },
+  "surfaces": {
+    "_keys": "floor | wall | ceiling | column | fixed. per_space에서 공간별로 덮어씁니다",
+    "floor": { "material": null, "base_color_srgb": null, "roughness": null, "pattern": null, "tile_size_m": null, "source": "estimated", "confidence": "low" },
+    "wall": { "material": null, "base_color_srgb": null, "roughness": null, "pattern": null, "tile_size_m": null, "source": "estimated", "confidence": "low" },
+    "ceiling": { "material": null, "base_color_srgb": null, "roughness": null, "pattern": null, "tile_size_m": null, "source": "estimated", "confidence": "low" },
+    "column": { "material": null, "base_color_srgb": null, "roughness": null, "pattern": null, "tile_size_m": null, "source": "estimated", "confidence": "low" },
+    "fixed": { "material": null, "base_color_srgb": null, "roughness": null, "pattern": null, "tile_size_m": null, "source": "estimated", "confidence": "low" }
+  },
+  "per_space": {},
+  "props": [
+    { "id": "prop_example", "kind": null, "style": null, "count": null, "source": "estimated", "confidence": "low" }
+  ],
+  "notes": []
+}

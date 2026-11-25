@@ -47,3 +47,19 @@ service-account*.json
 *.db
 *.traineddata
 !fixtures/**
+
+# ── spikes/indoor_lookdev: 원본·생성물·실제 공간 설정은 커밋하지 않습니다 ──────
+# 실제 행사장에서 나온 venue.json·overrides·style_spec도 고객 자료로 봅니다. 템플릿(*.example.json)만 커밋합니다.
+spikes/indoor_lookdev/input/
+spikes/indoor_lookdev/output/
+spikes/indoor_lookdev/config/*.json
+!spikes/indoor_lookdev/config/*.example.json
+*.blend
+*.blend1
+*.mkv
+*.avi
+*.m4v
+*.splat
+*.ksplat
+*.spz
+*.exr

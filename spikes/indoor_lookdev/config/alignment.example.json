@@ -1,0 +1,19 @@
+{
+  "_readme": [
+    "트랙 A(3DGS)를 채택할 때만 씁니다. 3DGS 결과를 venue.json 충돌 좌표에 맞추는 변환입니다.",
+    "좌표는 뷰어(Three.js, Y-up, 1.0 = 1 m) 기준입니다. venue (x, y, 높이 h) = Three.js (x, h, -y).",
+    "적용 순서: level_rotation(COLMAP 좌표의 바닥을 수평으로) → scale → yaw(Y축 회전) → offset.",
+    "correspondences는 기둥 모서리처럼 두 쪽에서 모두 찾을 수 있는 점 3개 이상입니다. 변환을 이 점들로 맞추고 RMS 오차를 기록합니다."
+  ],
+  "source": "output/gs/scene.ply",
+  "level_rotation_quat_wxyz": [1.0, 0.0, 0.0, 0.0],
+  "scale": 1.0,
+  "yaw_deg": 0.0,
+  "offset_x_m": 0.0,
+  "offset_y_m": 0.0,
+  "offset_z_m": 0.0,
+  "correspondences": [
+    { "label": "col_1 남서 모서리 바닥", "splat_xyz": [0.0, 0.0, 0.0], "venue_xy": [0.0, 0.0], "height_m": 0.0 }
+  ],
+  "residual_rms_m": null
+}
