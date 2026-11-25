@@ -6,7 +6,8 @@
     "dev": "next dev -p 4310",
     "build": "next build",
     "start": "next start -p 4310",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:walk": "node --test src/components/walkthrough/collision.test.ts"
   },
   "dependencies": {
     "@edt/api-types": "workspace:*",

@@ -1,0 +1,176 @@
+/* 실내 둘러보기(components/walkthrough). 색·간격은 styles/tokens.css 토큰만 씁니다. */
+
+.wt-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 320px;
+  overflow: hidden;
+  background: #050403;
+  font-family: var(--font-sans);
+}
+
+.wt-root canvas {
+  display: block;
+  touch-action: none;
+}
+
+.wt-panel {
+  position: absolute;
+  background: var(--gray-0);
+  border: var(--border-hair) solid var(--gray-200);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-2);
+  padding: var(--space-3);
+  color: var(--gray-900);
+  font-size: 13px;
+  line-height: 18px;
+  user-select: none;
+}
+
+.wt-top-left {
+  top: var(--space-3);
+  left: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(360px, calc(100% - 24px));
+}
+
+.wt-bottom-left {
+  bottom: var(--space-3);
+  left: var(--space-3);
+  max-width: calc(100% - 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wt-top-right {
+  top: var(--space-3);
+  right: var(--space-3);
+  width: 300px;
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+}
+
+.wt-top-right summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.wt-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: 600 14px/20px var(--font-sans);
+}
+
+.wt-title > span:first-child {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wt-title > .et-caption {
+  white-space: nowrap;
+}
+
+.wt-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.wt-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.wt-mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.wt-warn {
+  color: var(--warning-text);
+  font-weight: 600;
+}
+
+.wt-ok {
+  color: var(--success-text);
+  font-weight: 600;
+}
+
+.wt-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--space-2);
+}
+
+.wt-slider input {
+  width: 100%;
+  accent-color: var(--brand-600);
+}
+
+.wt-hint {
+  position: absolute;
+  left: 50%;
+  top: var(--space-3);
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  background: rgba(23, 28, 35, 0.72);
+  color: var(--gray-0);
+  font-size: 12px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.wt-hint--subtle {
+  color: var(--gray-200);
+}
+
+.wt-crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.wt-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--gray-200);
+  font-size: 14px;
+  pointer-events: none;
+}
+
+@media (max-width: 980px) {
+  .wt-hint {
+    top: auto;
+    bottom: 150px;
+  }
+}
+
+@media (max-width: 720px) {
+  .wt-top-right {
+    width: calc(100% - 24px);
+    top: auto;
+    bottom: 120px;
+  }
+}

@@ -8,6 +8,8 @@ node_modules/
 next-env.d.ts
 *.tsbuildinfo
 apps/web/public/runs/
+# 고화질 둘러보기 정적 번들(실제 공간에서 만든 GLB·라이트맵·충돌 경계). 고객 자료이므로 절대 커밋하지 않습니다.
+apps/web/public/walkthrough/
 var/
 .claude/settings.local.json
 .claude/launch.json
