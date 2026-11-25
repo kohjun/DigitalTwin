@@ -79,6 +79,60 @@ uv run python spikes/indoor_lookdev/pipeline/p1_frames.py
 2. `floorplan_debug.png`의 ID를 보며 `null`을 채웁니다.
 3. `p1_venue.py`와 `p1_floorplan_debug.py`를 다시 실행합니다.
 
+## Phase 2 실행 (트랙 B: Blender + Cycles 라이트맵)
+
+```powershell
+uv run python spikes/indoor_lookdev/pipeline/p2_room_parts.py
+```
+
+```powershell
+& 'C:\tools\blender-4.3.2\blender.exe' -b --factory-startup --python spikes/indoor_lookdev/blender/build_room.py
+```
+
+```powershell
+uv run python spikes/indoor_lookdev/pipeline/p2_check_uv1.py
+```
+
+```powershell
+& 'C:\tools\blender-4.3.2\blender.exe' -b spikes/indoor_lookdev/output/blender/room_source.blend --python spikes/indoor_lookdev/blender/lookdev_renders.py -- --samples 256 --exposure 2.5
+```
+
+```powershell
+uv run python spikes/indoor_lookdev/pipeline/p2_lookdev_sheet.py
+```
+
+- `p2_room_parts.py`: venue.json → `output/room_parts.json`(벽 띠·문 구멍·인방·걸레받이·문틀·바닥·천장·기둥·BAR·카운터·무대 단면, 덕트·레일·에어컨, 조명, 사진 맞춤 카메라, 가구 매개변수)과 `output/collision.json`(compile_space 보행 영역을 실내 기준으로 자른 충돌 경계). 천장 설비·조명·카메라는 사진을 보고 정한 추정 배치입니다.
+- `blender/build_room.py`: `output/blender/room_source.blend`. 컬렉션 `static/*`(UV_Albedo 1 UV = 1 m 박스 투영 + UV_Lightmap), `props/prop_*`(베이크 때 숨김), `lights/*`(조명과 `lamp_*` 기구 메시), `cameras`.
+  - 라이트맵 아틀라스 두 장: A(큰 면, 2048px)와 B(걸레받이·문틀·덕트·레일·LED 등 작은 마감재, 1024px).
+  - UV1: Smart UV Project(여백 0)로 섬을 나누고 pack_islands를 아틀라스 대비 비율 여백(A 0.002, B 0.0035)으로. 섬마다 여백이 붙어 섬 사이 간격은 그 2배(A 약 8px, B 약 7px).
+  - 보이지 않는 면(바닥판 아랫면·옆면, 천장판 윗면, 땅에 닿은 아랫면)은 지웁니다.
+- `p2_check_uv1.py`: 아틀라스마다 객체 간 포함 겹침, 0–1 밖 UV, 섬 사이 최소 간격(px). Blender `uv.select_overlap` 결과도 함께 표시합니다.
+- `blender/lookdev_renders.py`: 참고 사진 시점 4장(576×768) + 돌하우스. 대표 컷은 AgX와 Khronos PBR Neutral 두 장. `--only cam_photo1,cam_photo3`처럼 고를 수 있습니다. `p2_lookdev_sheet.py`로 비교 시트.
+
+라이트맵 베이크와 웹 내보내기:
+
+```powershell
+& 'C:\tools\blender-4.3.2\blender.exe' -b spikes/indoor_lookdev/output/blender/room_source.blend --python spikes/indoor_lookdev/blender/bake_lightmaps.py -- --samples 512
+```
+
+```powershell
+& 'C:\tools\blender-4.3.2\blender.exe' -b spikes/indoor_lookdev/output/blender/room_source.blend --python spikes/indoor_lookdev/blender/bake_textures.py
+```
+
+```powershell
+& 'C:\tools\blender-4.3.2\blender.exe' -b spikes/indoor_lookdev/output/blender/room_source.blend --python spikes/indoor_lookdev/blender/export_glb.py
+```
+
+```powershell
+uv run python spikes/indoor_lookdev/pipeline/p2_validate_glb.py
+```
+
+- `bake_lightmaps.py`: 가구를 숨기고 DIFFUSE(직접+간접, 색 제외)를 float로 굽고, 컴포지터 Denoise(OIDN)로 디노이즈합니다. 섬 안 픽셀의 상위 99.9%가 1.0이 되도록 scale을 곱해 sRGB 8비트 WebP로 저장합니다. Three.js에서는 `lightMapIntensity = π / scale`, `colorSpace = SRGB`, `channel = 1`, `flipY = false`.
+- `bake_textures.py`: 절차 재질(플랭크·도장)을 UV0 반복 타일(basecolor, orm, normal)로 굽습니다. 타일 크기는 무늬 주기의 정수배입니다.
+- `export_glb.py`: `output/web/`에 `room_static.glb`(공간별 바닥·벽·천장, 기둥, BAR, 카운터, 무대는 요소별, 작은 마감재·천장 설비·조명 기구는 묶음), `room_props.glb`(컬렉션별 빈 노드 아래 가구), 라이트맵, `collision.json`, `lightmap_manifest.json`.
+- `p2_validate_glb.py`: TEXCOORD_1, 천장 노드·이름 규칙, 아틀라스 지표, venue.json 대비 바운딩 박스(1mm), 총 용량(15MB). 결과는 `output/web/validation.json`.
+- `blender/preview_lightmap.py`: 내보낸 GLB를 다시 불러와 '알베도 × 라이트맵 ÷ scale'만으로 렌더해 Cycles와 비교합니다(UV1·이미지 방향 확인).
+
 ## 단계
 
 | 단계 | 내용 | 검수 산출물 |
