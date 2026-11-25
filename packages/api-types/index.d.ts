@@ -485,6 +485,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/venue-versions/{version_id}/walkthrough": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Venue Walkthrough
+         * @description 공간 버전만으로 만든 둘러보기(배치 없음). 3D 모델 확인 화면에서 씁니다.
+         */
+        get: operations["venue_walkthrough_v1_venue_versions__version_id__walkthrough_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/walkthrough": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Layout Walkthrough
+         * @description 배치안 head 리비전 그대로의 둘러보기. revision을 주면 head와 같을 때만 돌려줍니다(다르면 409).
+         */
+        get: operations["layout_walkthrough_v1_layouts__layout_id__walkthrough_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/health": {
         parameters: {
             query?: never;
@@ -1169,6 +1209,22 @@ export interface components {
             op: "close_opening";
             /** Opening Id */
             opening_id: string;
+        };
+        /**
+         * CollisionPolygon
+         * @description 보행 영역 한 덩어리. 바깥 고리 + 구멍(기둥·고정 시설·걷기를 막는 배치 시설물·무대 등). 고리는 닫지 않습니다.
+         */
+        CollisionPolygon: {
+            /** Outer */
+            outer: [
+                number,
+                number
+            ][];
+            /** Holes */
+            holes: [
+                number,
+                number
+            ][][];
         };
         /** Column */
         Column: {
@@ -3223,6 +3279,64 @@ export interface components {
              */
             source: "measured" | "observed" | "drawing" | "estimated" | "default";
         };
+        /** WalkBounds */
+        WalkBounds: {
+            /** Min */
+            min: [
+                number,
+                number
+            ];
+            /** Max */
+            max: [
+                number,
+                number
+            ];
+        };
+        /** WalkSpawn */
+        WalkSpawn: {
+            /** Pos */
+            pos: [
+                number,
+                number
+            ];
+            /** Heading Deg */
+            heading_deg: number;
+            /** Space Id */
+            space_id: string;
+            /** Via */
+            via: string[];
+            /** Label */
+            label: string;
+            /** Mean View M */
+            mean_view_m: number;
+        };
+        /** WalkthroughDoc */
+        WalkthroughDoc: {
+            /**
+             * Schema Version
+             * @default 1.0
+             * @constant
+             */
+            schema_version: "1.0";
+            /** Polygons */
+            polygons: components["schemas"]["CollisionPolygon"][];
+            /** Segment Count */
+            segment_count: number;
+            /** Area M2 */
+            area_m2: number;
+            /** Walkable Area M2 */
+            walkable_area_m2: number;
+            spawn: components["schemas"]["WalkSpawn"] | null;
+            bounds: components["schemas"]["WalkBounds"];
+            /** Geometry Sha256 */
+            geometry_sha256: string;
+        };
+        /** WalkthroughOut */
+        WalkthroughOut: {
+            /** Revision */
+            revision: number;
+            walkthrough: components["schemas"]["WalkthroughDoc"];
+        };
         /**
          * Zone
          * @description 혼잡도를 따로 보고 싶은 영역입니다. 현장에서 인원을 세는 단위이기도 합니다. 겹쳐도 됩니다.
@@ -4215,6 +4329,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProposalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    venue_walkthrough_v1_venue_versions__version_id__walkthrough_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalkthroughOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    layout_walkthrough_v1_layouts__layout_id__walkthrough_get: {
+        parameters: {
+            query?: {
+                revision?: number | null;
+            };
+            header?: never;
+            path: {
+                layout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalkthroughOut"];
                 };
             };
             /** @description Validation Error */

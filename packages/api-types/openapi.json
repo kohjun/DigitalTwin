@@ -1264,6 +1264,104 @@
         }
       }
     },
+    "/v1/venue-versions/{version_id}/walkthrough": {
+      "get": {
+        "summary": "Venue Walkthrough",
+        "description": "공간 버전만으로 만든 둘러보기(배치 없음). 3D 모델 확인 화면에서 씁니다.",
+        "operationId": "venue_walkthrough_v1_venue_versions__version_id__walkthrough_get",
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalkthroughOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/layouts/{layout_id}/walkthrough": {
+      "get": {
+        "summary": "Layout Walkthrough",
+        "description": "배치안 head 리비전 그대로의 둘러보기. revision을 주면 head와 같을 때만 돌려줍니다(다르면 409).",
+        "operationId": "layout_walkthrough_v1_layouts__layout_id__walkthrough_get",
+        "parameters": [
+          {
+            "name": "layout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Layout Id"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalkthroughOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/health": {
       "get": {
         "summary": "Health",
@@ -2930,6 +3028,55 @@
           "opening_id"
         ],
         "title": "CloseOpening"
+      },
+      "CollisionPolygon": {
+        "properties": {
+          "outer": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Outer"
+          },
+          "holes": {
+            "items": {
+              "items": {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Holes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "outer",
+          "holes"
+        ],
+        "title": "CollisionPolygon",
+        "description": "보행 영역 한 덩어리. 바깥 고리 + 구멍(기둥·고정 시설·걷기를 막는 배치 시설물·무대 등). 고리는 닫지 않습니다."
       },
       "Column": {
         "properties": {
@@ -8381,6 +8528,172 @@
           "source"
         ],
         "title": "VerticalLink"
+      },
+      "WalkBounds": {
+        "properties": {
+          "min": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Min"
+          },
+          "max": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Max"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "min",
+          "max"
+        ],
+        "title": "WalkBounds"
+      },
+      "WalkSpawn": {
+        "properties": {
+          "pos": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Pos"
+          },
+          "heading_deg": {
+            "type": "number",
+            "title": "Heading Deg"
+          },
+          "space_id": {
+            "type": "string",
+            "title": "Space Id"
+          },
+          "via": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Via"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "mean_view_m": {
+            "type": "number",
+            "title": "Mean View M"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pos",
+          "heading_deg",
+          "space_id",
+          "via",
+          "label",
+          "mean_view_m"
+        ],
+        "title": "WalkSpawn"
+      },
+      "WalkthroughDoc": {
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "const": "1.0",
+            "title": "Schema Version",
+            "default": "1.0"
+          },
+          "polygons": {
+            "items": {
+              "$ref": "#/components/schemas/CollisionPolygon"
+            },
+            "type": "array",
+            "title": "Polygons"
+          },
+          "segment_count": {
+            "type": "integer",
+            "title": "Segment Count"
+          },
+          "area_m2": {
+            "type": "number",
+            "title": "Area M2"
+          },
+          "walkable_area_m2": {
+            "type": "number",
+            "title": "Walkable Area M2"
+          },
+          "spawn": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WalkSpawn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bounds": {
+            "$ref": "#/components/schemas/WalkBounds"
+          },
+          "geometry_sha256": {
+            "type": "string",
+            "title": "Geometry Sha256"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "polygons",
+          "segment_count",
+          "area_m2",
+          "walkable_area_m2",
+          "spawn",
+          "bounds",
+          "geometry_sha256"
+        ],
+        "title": "WalkthroughDoc"
+      },
+      "WalkthroughOut": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "walkthrough": {
+            "$ref": "#/components/schemas/WalkthroughDoc"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "walkthrough"
+        ],
+        "title": "WalkthroughOut"
       },
       "Zone": {
         "properties": {

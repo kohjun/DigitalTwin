@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from . import agent, dto, dxf_draft, events, field, floorplan, simulations
+from . import agent, dto, dxf_draft, events, field, floorplan, simulations, walkthrough
 from .models import DerivedArtifact, Measurement, Venue, VenueAsset, VenueVersion
 from .settings import Settings, load_settings
 from .storage import LocalStorage, TooLarge
@@ -140,6 +140,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     simulations.register(app, Db, get_or_404, storage, COMPILER_VERSION)
     field.register(app, Db, get_or_404, storage, settings.event_utc_offset_min)
     agent.register(app, Db, get_or_404, storage, COMPILER_VERSION, settings)
+    walkthrough.register(app, Db, get_or_404)
 
     @app.get("/v1/health")
     def health() -> dict[str, str]:
