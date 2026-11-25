@@ -131,7 +131,46 @@ uv run python spikes/indoor_lookdev/pipeline/p2_validate_glb.py
 - `bake_textures.py`: 절차 재질(플랭크·도장)을 UV0 반복 타일(basecolor, orm, normal)로 굽습니다. 타일 크기는 무늬 주기의 정수배입니다.
 - `export_glb.py`: `output/web/`에 `room_static.glb`(공간별 바닥·벽·천장, 기둥, BAR, 카운터, 무대는 요소별, 작은 마감재·천장 설비·조명 기구는 묶음), `room_props.glb`(컬렉션별 빈 노드 아래 가구), 라이트맵, `collision.json`, `lightmap_manifest.json`.
 - `p2_validate_glb.py`: TEXCOORD_1, 천장 노드·이름 규칙, 아틀라스 지표, venue.json 대비 바운딩 박스(1mm), 총 용량(15MB). 결과는 `output/web/validation.json`.
-- `blender/preview_lightmap.py`: 내보낸 GLB를 다시 불러와 '알베도 × 라이트맵 ÷ scale'만으로 렌더해 Cycles와 비교합니다(UV1·이미지 방향 확인).
+- `blender/preview_lightmap.py`: 내보낸 GLB를 다시 불러와 '알베도 × 라이트맵 ÷ scale'만으로 렌더해 Cycles와 비교합니다(UV1·이미지 방향 확인). 결과는 `output/lookdev/`(웹 폴더에는 두지 않음).
+- `build_room.py`는 면 법선을 정리한 뒤 연결 성분마다 부호 있는 부피를 재서 안팎이 뒤집힌 성분을 바로잡고 `build_report.json`의 `normals_flipped_outward`에 남깁니다. 렌더는 양면이라 티가 안 나지만 베이크는 법선 쪽 빛만 굽기 때문입니다(홀–사무실 칸막이가 검게 구워졌던 원인).
+
+## Phase 3 실행 (로컬 웹 뷰어)
+
+뷰어 설정(스폰·사진 시점·환경광 발광체·가구 보조광)을 만들고 뷰어를 띄웁니다. 뷰어는 `output/web/`을 그대로 정적 파일로 서빙합니다.
+
+```powershell
+uv run python spikes/indoor_lookdev/pipeline/p3_viewer_config.py
+```
+
+```powershell
+pnpm --dir spikes/indoor_lookdev/viewer install --ignore-workspace
+```
+
+```powershell
+pnpm --dir spikes/indoor_lookdev/viewer dev
+```
+
+브라우저에서 http://127.0.0.1:4330 을 엽니다. 검증은 `test`(node --test, collision.ts), `typecheck`(tsc --noEmit), `build`(tsc + vite build, 결과는 `viewer/dist/`, 무시 대상)입니다.
+
+```powershell
+pnpm --dir spikes/indoor_lookdev/viewer test
+```
+
+```powershell
+pnpm --dir spikes/indoor_lookdev/viewer build
+```
+
+- 시점: `1` 1인칭(눈높이 1.65 m), `2` 3인칭(1.75 m 아바타, 카메라 거리 2.5–3.0 m 휠 조절, 벽·기둥·천장 광선 스프링 암, 막히면 위로 올려 내려다봄), `3` 전체 보기(천장·조명 기구 노드 숨김, 45° 댐핑 궤도, `T` 2D 직교 탑뷰). `R`은 입구로, 사진 시점 버튼 1–4는 LookDev 카메라 위치로 순간 이동.
+- 마우스(FPS/TPS 방식): 1·3인칭에서 화면을 클릭하면 포인터 락(가능하면 OS 가속 없는 원시 입력)에 들어가 마우스 이동으로 시점(1인칭)·카메라 궤도(3인칭)를 돌립니다. ESC로 해제, `3`으로 가면 자동 해제. 락 밖에서는 드래그로도 돌릴 수 있고(짧은 클릭 = 락, 끌기 = 드래그), 감도는 HUD 슬라이더. 이동은 WASD·방향키(Shift 달리기), 1인칭은 시선 기준, 3인칭은 카메라 방위 기준이며 아바타가 이동 방향을 부드럽게 봅니다.
+- 충돌: `src/collision.ts`. `collision.json`(venue 좌표) 위 반경 0.35 m 원-선분 슬라이딩, 서브스텝(반경 × 0.5 이하), 서브스텝마다 3회 반복, 지름보다 좁은 틈·영역 이탈은 그 서브스텝 취소.
+- 색 관리: AgX, 노출 `toneMappingExposure`(manifest 2.83). 기본 룩은 THREE.AgXToneMapping에 Blender "AgX - Medium High Contrast" 대비(중간 회색 기준 스톱 간격 1.2배)를 더한 CustomToneMapping이고, HUD에서 순수 AgX로 바꿀 수 있습니다.
+- 이중 조명 방지: 구운 메시(manifest.meshes)는 라이트맵만 난반사로 쓰고 환경광 난반사·스폿 난반사·반구광을 셰이더에서 뺍니다. 환경광(PMREM Lightformer)은 반사로만, 바닥·시설은 핵심 스폿의 반사 하이라이트만 받습니다.
+- 실시간 광원은 핵심 스폿 3개(전력 큰 조명 묶음, 한 공간 최대 2개) + 반구광 1개뿐이고 그림자 맵은 없습니다. 가구 발광면(아케이드·다트)은 베이크 때 숨겨져 라이트맵에 없으므로, 광원 대신 바닥·주변 벽에 얹는 가산 블렌딩 방사형 글로우 평면(전부 합쳐 드로우콜 1)으로 번짐을 냅니다.
+- 가구: 환경광(난반사+반사) + 핵심 스폿 + 반구광 + 접촉 그림자(`frames=1`로 한 번만 굽고 가구만, 정적 메시는 레이어 1). 움직이지 않으므로 재질별로 합쳐 그립니다(드로우콜 118 → 16). 아바타 발밑은 원형 그림자 메시 하나.
+- 성능: `dpr` 상한 1.5. 환경광·접촉 그림자·광원 구성 요소는 memo로 감싸 시점 전환·포인터 락·슬라이더로 부모가 다시 그려질 때 다시 굽지 않습니다. 드로우콜은 화면에 따라 26–67입니다(1280×800 기준).
+- HUD 왼쪽 아래: 실시간 FPS(0.5초 창), 드로우콜, 삼각형, DPR·렌더 해상도, `WEBGL_debug_renderer_info`의 실제 GPU 이름. 내장 그래픽이면 Windows 그래픽 설정에서 브라우저를 고성능 GPU로 지정하라는 안내가 뜹니다.
+- HUD 오른쪽 "톤 조절(디버그)": 마우스 감도·룩·노출·라이트맵 배율·반사·스폿·반구광·발광 세기·글로우를 조절하고 "값 복사"로 JSON을 넘길 수 있습니다(브라우저 localStorage에 저장).
+- 개발 서버에서만 `window.__viewer`로 장면 상태를 볼 수 있습니다(자동 점검용).
 
 ## 단계
 

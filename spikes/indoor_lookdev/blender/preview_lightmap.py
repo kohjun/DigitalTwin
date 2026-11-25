@@ -3,7 +3,7 @@
     C:\\tools\\blender-4.3.2\\blender.exe -b --factory-startup --python spikes/indoor_lookdev/blender/preview_lightmap.py
 
 GLB의 TEXCOORD_1과 라이트맵 이미지 방향(glTF v 뒤집기 포함)이 맞는지 Cycles LookDev와 비교하려는 확인용입니다.
-반사(스페큘러)와 가구는 없습니다. 결과: output/web/preview_lightmap_photo1.png
+반사(스페큘러)와 가구는 없습니다. 결과: output/lookdev/preview_lightmap_photo1.png(웹 배포 폴더 output/web에는 두지 않음)
 """
 
 from __future__ import annotations
@@ -93,7 +93,7 @@ def main() -> int:
     cam.rotation_euler = (Vector(cam_spec["target"]) - Vector(cam_spec["pos"])).to_track_quat("-Z", "Y").to_euler()
     scene.camera = cam
     scene.render.resolution_x, scene.render.resolution_y = 576, 768
-    scene.render.filepath = str(WEB / "preview_lightmap_photo1.png")
+    scene.render.filepath = str(SPIKE / "output" / "lookdev" / "preview_lightmap_photo1.png")
     bpy.ops.render.render(write_still=True)
     print("PREVIEW done")
     return 0

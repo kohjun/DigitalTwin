@@ -1,0 +1,30 @@
+{
+  "name": "indoor-lookdev-viewer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Phase 3 spike: output/web 산출물(GLB·라이트맵·충돌)을 1인칭·3인칭·돌하우스로 보는 로컬 뷰어",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test src/collision.test.ts"
+  },
+  "dependencies": {
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "typescript": "5.9.3",
+    "vite": "8.3.8"
+  }
+}

@@ -311,12 +311,48 @@ def bm_primitive(bm, prim: dict) -> None:
         bmesh.ops.transform(bm, matrix=Matrix.Translation((a + b) / 2) @ rot, verts=result["verts"])
 
 
-def finish_bmesh(bm, merge=True) -> None:
+def orient_outward(bm) -> int:
+    """연결 성분마다 부호 있는 부피를 재서 음수(안팎 뒤집힘)면 면을 뒤집습니다. 뒤집은 성분 수를 돌려줍니다.
+
+    recalc_face_normals는 성분마다 휴리스틱으로 바깥을 고르는데, 벽 단면이 겹쳐 비다양체가 된 곳에서
+    성분 전체를 안쪽으로 뒤집는 일이 있습니다(홀–사무실 칸막이). 렌더는 양면이라 티가 안 나지만 라이트맵 베이크는
+    법선 쪽 빛만 구우므로 그 면이 검게 구워집니다.
+    """
+    bm.faces.ensure_lookup_table()
+    seen: set[int] = set()
+    flipped = 0
+    for start in bm.faces:
+        if start.index in seen:
+            continue
+        stack, comp = [start], []
+        seen.add(start.index)
+        while stack:
+            face = stack.pop()
+            comp.append(face)
+            for edge in face.edges:
+                for other in edge.link_faces:
+                    if other.index not in seen:
+                        seen.add(other.index)
+                        stack.append(other)
+        volume = sum(f.calc_center_median().dot(f.normal) * f.calc_area() for f in comp) / 3.0
+        if volume < -1e-6:
+            bmesh.ops.reverse_faces(bm, faces=comp)
+            flipped += 1
+    return flipped
+
+
+FLIPPED_COMPONENTS: dict[str, int] = {}
+
+
+def finish_bmesh(bm, merge=True, name: str = "") -> None:
     if merge:
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
         bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges)
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_area() < 1e-8], context="FACES")
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    flipped = orient_outward(bm)
+    if flipped:
+        FLIPPED_COMPONENTS[name] = FLIPPED_COMPONENTS.get(name, 0) + flipped
     if merge:
         bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(0.5), use_dissolve_boundaries=False, verts=bm.verts, edges=bm.edges, delimit={"NORMAL"})
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_area() < 1e-8], context="FACES")
@@ -521,7 +557,7 @@ def model(item: dict, mats: Materials, col):
                 b.box("prop_walnut", (sx * (length / 2 - 0.2), sy * (width / 2 - 0.2), 0.28), (0.14, 0.14, 0.56))
     elif m == "dart_machine":
         b.box("prop_cabinet_black", (0, 0, 1.0), (0.5, 0.6, 2.0))
-        b.cyl("prop_dart_face", (0.26, 0, 1.6), 0.22, 0.02, segments=32)
+        b.rod("prop_dart_face", (0.25, 0, 1.6), (0.27, 0, 1.6), 0.22, segments=32)  # 앞(+x)을 보는 세운 원판
         b.box("prop_screen_blue", (0.255, 0, 1.92), (0.01, 0.4, 0.12))
         b.box("prop_neon_blue", (0.255, 0, 0.9), (0.01, 0.5, 0.02))
     elif m == "arcade_cabinet":
@@ -657,7 +693,7 @@ def main() -> int:
             bm_primitive(bm, part["primitive"])
         if part.get("profile"):
             bm_profile(bm, part["profile"])
-        finish_bmesh(bm, merge=part.get("primitive", {}).get("type") != "cylinder")
+        finish_bmesh(bm, merge=part.get("primitive", {}).get("type") != "cylinder", name=part["name"])
         cull_hidden(bm, part["category"], part["name"])
         smooth = part.get("primitive", {}).get("type") == "cylinder"
         obj = new_object(part["name"], bm, mats.get(part["material"]), static_cols[part["category"]], smooth=smooth)
@@ -701,6 +737,7 @@ def main() -> int:
         "lightmap_atlases": {atlas: {"size_px": size, "objects": sum(1 for o in static_objects if atlas_of(o.name) == atlas)} for atlas, size in ATLASES.items()},
         "overlap_faces_select_overlap": uv_report["overlap_faces_select_overlap"],
         "duplicate_suffix_names": [n for n in names if "." in n],
+        "normals_flipped_outward": FLIPPED_COMPONENTS,
         "triangles_static": sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in static_objects),
     }
     (BLEND_DIR / "uv1_islands.json").write_text(json.dumps(uv_report["islands"]), encoding="utf-8")

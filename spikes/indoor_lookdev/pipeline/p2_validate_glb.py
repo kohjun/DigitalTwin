@@ -239,7 +239,7 @@ def main() -> int:
         failures.append("바운딩 박스 1mm")
 
     # 5. 용량·드로우콜·텍스처 채널
-    files = sorted(p for p in web.iterdir() if p.is_file() and p.name != "validation.json")
+    files = sorted(p for p in web.iterdir() if p.is_file() and p.name != "validation.json" and not p.name.startswith("preview_"))
     total = sum(p.stat().st_size for p in files)
     draw_static = sum(len(static["meshes"][n["mesh"]]["primitives"]) for n in static["nodes"] if "mesh" in n)
     draw_props = sum(len(props["meshes"][n["mesh"]]["primitives"]) for n in props["nodes"] if "mesh" in n)
