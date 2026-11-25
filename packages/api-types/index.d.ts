@@ -22,6 +22,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/event-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Event Types */
+        get: operations["list_event_types_v1_event_types_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{event_id}/starter-timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Starter Timeline
+         * @description 행사 종류별 기본 일정(세션·점심/휴식). 저장하지 않고 돌려주기만 하며, 화면에서 확인 후 저장합니다.
+         */
+        get: operations["get_starter_timeline_v1_events__event_id__starter_timeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/events/{event_id}": {
         parameters: {
             query?: never;
@@ -1679,6 +1716,24 @@ export interface components {
             /** Layouts */
             layouts: components["schemas"]["LayoutBrief"][];
         };
+        /**
+         * EventTypeOut
+         * @description 행사를 만들 때 고르는 종류와 그 참가자 유형 템플릿 요약.
+         */
+        EventTypeOut: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Summary */
+            summary: string;
+            /** Start Means */
+            start_means: string;
+            /** Profiles */
+            profiles: components["schemas"]["ProfileBrief"][];
+            /** Has Starter */
+            has_starter: boolean;
+        };
         /** ExponentialDist */
         ExponentialDist: {
             /**
@@ -2328,20 +2383,38 @@ export interface components {
             session_interest: {
                 [key: string]: number;
             };
+            /** Max Sessions */
+            max_sessions?: number | null;
             /**
              * Arrive For Sessions
              * @default 0
              */
             arrive_for_sessions: number;
+            /**
+             * Arrive At Gate
+             * @default 0
+             */
+            arrive_at_gate: number;
             /** Group Size */
             group_size?: {
                 [key: string]: number;
             } | null;
+            /** After Session Min */
+            after_session_min?: (components["schemas"]["FixedDist"] | components["schemas"]["TriangularDist"] | components["schemas"]["NormalDist"] | components["schemas"]["ExponentialDist"]) | null;
             /**
              * Browse Speed Factor
              * @default 0.65
              */
             browse_speed_factor: number;
+        };
+        /** ProfileBrief */
+        ProfileBrief: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Share */
+            share: number;
         };
         /** ProfileCalibration */
         ProfileCalibration: {
@@ -2884,6 +2957,13 @@ export interface components {
             ];
             shift: components["schemas"]["Shift"];
         };
+        /** StarterTimelineOut */
+        StarterTimelineOut: {
+            /** Programs */
+            programs: components["schemas"]["Program"][];
+            /** Breaks */
+            breaks: components["schemas"]["BreakWindow"][];
+        };
         /** Swing */
         Swing: {
             /**
@@ -3309,6 +3389,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_event_types_v1_event_types_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventTypeOut"][];
+                };
+            };
+        };
+    };
+    get_starter_timeline_v1_events__event_id__starter_timeline_get: {
+        parameters: {
+            query: {
+                stage_id: string;
+            };
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StarterTimelineOut"];
                 };
             };
             /** @description Validation Error */

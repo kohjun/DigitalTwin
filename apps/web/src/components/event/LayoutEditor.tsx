@@ -721,7 +721,7 @@ export default function LayoutEditor({ layoutId }: { layoutId: string }) {
           </Collapsible>
 
           <Collapsible id="demand" defaultOpen={false} title="운영 설정" summary={demand ? `${demand.total_participants}명 · ${demand.arrival.gate_open}부터` : undefined}>
-            <DemandSection sim={sim} demand={demand} isDefault={demandIsDefault} doc={layout.doc} />
+            <DemandSection sim={sim} demand={demand} isDefault={demandIsDefault} doc={layout.doc} event={context.event} />
           </Collapsible>
 
           <Collapsible id="zones" defaultOpen={false} title="구역" summary={`${zones.length}개`} forceOpen={Boolean(selectedZone)}>

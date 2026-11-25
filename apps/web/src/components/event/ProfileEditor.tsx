@@ -49,7 +49,9 @@ export function ProfileEditor({ demand, onSave }: { demand: DemandPlan; onSave: 
 
   return (
     <div className="et-stack ev-timeline">
-      {profiles.length === 1 && <p className="et-caption et-muted">참가자 유형이 하나입니다. 박람회로 만든 행사는 바이어·일반 관람객·가족 세 유형으로 시작합니다.</p>}
+      {profiles.length === 1 && (
+        <p className="et-caption et-muted">참가자 유형이 하나입니다. 박람회·컨퍼런스·공연·대학 축제로 만든 행사는 종류에 맞는 세 유형으로 시작합니다.</p>
+      )}
       {profiles.map((profile, index) => (
         <section key={profile.id} className="ev-timeline__item">
           <div className="et-row">
@@ -79,6 +81,25 @@ export function ProfileEditor({ demand, onSave }: { demand: DemandPlan; onSave: 
               onCommit={(v) => update(index, { arrive_for_sessions: Math.min(100, v ?? 0) / 100 })}
             />
             <NumberField
+              label="게이트 열리자마자 도착"
+              unit="%"
+              size="sm"
+              min={0}
+              step={10}
+              value={Math.round((profile.arrive_at_gate ?? 0) * 100)}
+              onCommit={(v) => update(index, { arrive_at_gate: Math.min(100, v ?? 0) / 100 })}
+            />
+            <NumberField
+              label="들을 세션 최대"
+              unit="개"
+              size="sm"
+              min={1}
+              step={1}
+              placeholder="제한 없음"
+              value={profile.max_sessions ?? null}
+              onCommit={(v) => update(index, { max_sessions: v ? Math.max(1, Math.round(v)) : null })}
+            />
+            <NumberField
               label="휴식 확률"
               unit="%"
               size="sm"
@@ -88,10 +109,11 @@ export function ProfileEditor({ demand, onSave }: { demand: DemandPlan; onSave: 
               onCommit={(v) => update(index, { rest_probability: Math.min(100, v ?? 0) / 100 })}
             />
           </div>
-          {(weights(profile.interests) || weights(profile.session_interest, KIND_LABEL)) && (
+          {(weights(profile.interests) || weights(profile.session_interest, KIND_LABEL) || profile.after_session_min) && (
             <p className="et-caption et-muted" style={{ margin: 0 }}>
               {weights(profile.interests) && <>관심 태그 {weights(profile.interests)}. </>}
-              {weights(profile.session_interest, KIND_LABEL) && <>세션 {weights(profile.session_interest, KIND_LABEL)}.</>}
+              {weights(profile.session_interest, KIND_LABEL) && <>세션 {weights(profile.session_interest, KIND_LABEL)}. </>}
+              {typical(profile.after_session_min) != null && <>세션이 끝나면 보통 {typical(profile.after_session_min)}분 뒤에 나갑니다.</>}
             </p>
           )}
         </section>

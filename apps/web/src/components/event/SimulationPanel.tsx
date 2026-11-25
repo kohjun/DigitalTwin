@@ -13,7 +13,7 @@ import { ProfileEditor } from "@/components/event/ProfileEditor";
 import { TimelineEditor } from "@/components/event/TimelineEditor";
 import { NumberField } from "@/components/venue/Fields";
 import { ApiError, api } from "@/lib/api";
-import type { BatchOut, DemandPlan, Floor, LayoutDoc, PrecheckReport, ScenarioIn } from "@/lib/api";
+import type { BatchOut, DemandPlan, EventOut, Floor, LayoutDoc, PrecheckReport, ScenarioIn } from "@/lib/api";
 import { DESTINATION_TYPES } from "@/lib/catalog";
 import { FINISHED_RUN_STATUSES, fmtNum, runsText } from "@/lib/format";
 
@@ -318,7 +318,7 @@ export function PrecheckSection({ precheck }: { precheck: PrecheckReport | null 
   );
 }
 
-export function DemandSection({ sim, demand, isDefault, doc }: { sim: Simulation; demand: DemandPlan | null; isDefault: boolean; doc: LayoutDoc }) {
+export function DemandSection({ sim, demand, isDefault, doc, event }: { sim: Simulation; demand: DemandPlan | null; isDefault: boolean; doc: LayoutDoc; event?: EventOut }) {
   const [panel, setPanel] = useState<"none" | "arrival" | "types" | "timeline" | "behavior">("none");
   if (!demand) return <p className="et-caption et-muted">불러오는 중입니다.</p>;
   const profile = demand.profiles[0];
@@ -374,7 +374,7 @@ export function DemandSection({ sim, demand, isDefault, doc }: { sim: Simulation
         </div>
       )}
       {panel === "types" && <ProfileEditor demand={demand} onSave={(next) => void sim.save(next)} />}
-      {panel === "timeline" && <TimelineEditor demand={demand} doc={doc} onSave={(next) => void sim.save(next)} />}
+      {panel === "timeline" && <TimelineEditor demand={demand} doc={doc} event={event} onSave={(next) => void sim.save(next)} />}
       {panel === "behavior" && (
         <>
           <div className="et-insp">

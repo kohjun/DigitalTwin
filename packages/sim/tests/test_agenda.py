@@ -23,7 +23,7 @@ def test_expo_template_has_three_types_that_add_up():
     assert sum(p.share for p in demand.profiles) == pytest.approx(1.0)
     assert all(p.stay_min is not None for p in demand.profiles)
     # 행사 종류가 다르면 기존 단일 유형을 씁니다.
-    assert [p.id for p in default_demand("10:00", "17:00", 300, "festival").profiles] == ["general"]
+    assert [p.id for p in default_demand("10:00", "17:00", 300, "party").profiles] == ["general"]
 
 
 def tagged(object_id: str, tags: list[str], center) -> LayoutObject:

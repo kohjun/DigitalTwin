@@ -13,32 +13,26 @@ import { NumberBox, Select, TextInput } from "@/components/ui/Form";
 import { Banner, EmptyState, PageSkeleton } from "@/components/ui/Notice";
 import { Card } from "@/components/ui/Surface";
 import { ApiError, api } from "@/lib/api";
-import type { EventOut, VenueOut } from "@/lib/api";
+import type { EventOut, EventTypeOut, VenueOut } from "@/lib/api";
 
-const TYPES = [
-  ["festival", "대학 축제"],
-  ["expo", "박람회"],
-  ["seminar", "세미나"],
-  ["networking", "네트워킹"],
-  ["party", "파티"],
-  ["game", "게임 행사"],
-] as const;
-const TYPE_LABEL: Record<string, string> = Object.fromEntries(TYPES);
 
 export default function EventList() {
   const router = useRouter();
   const toast = useToast();
   const [events, setEvents] = useState<EventOut[] | null>(null);
   const [venues, setVenues] = useState<VenueOut[]>([]);
+  // 행사 종류와 참가자 유형 템플릿은 서버(edt_domain.event_templates)가 정합니다.
+  const [types, setTypes] = useState<EventTypeOut[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ name: "", version: "", type: "festival", date: "", start: "14:00", end: "18:00", participants: "100", staff: "10" });
 
   useEffect(() => {
-    Promise.all([api.listEvents(), api.listVenues()])
-      .then(([loadedEvents, loadedVenues]) => {
+    Promise.all([api.listEvents(), api.listVenues(), api.listEventTypes()])
+      .then(([loadedEvents, loadedVenues, loadedTypes]) => {
         setEvents(loadedEvents);
         setVenues(loadedVenues);
+        setTypes(loadedTypes);
       })
       .catch(() => setLoadError("API 서버에 연결하지 못했습니다. 서버가 실행 중인지 확인하세요."));
   }, []);
@@ -48,6 +42,11 @@ export default function EventList() {
     [venues],
   );
   const version = form.version || options[0]?.id || "";
+  const typeLabel = useMemo(() => Object.fromEntries(types.map((t) => [t.id, t.label])), [types]);
+  const chosen = types.find((t) => t.id === form.type);
+  const typeHelp = chosen
+    ? `${chosen.summary}${chosen.profiles.length > 1 ? ` 참가자 유형: ${chosen.profiles.map((p) => `${p.label} ${Math.round(p.share * 100)}%`).join(", ")}.` : ""}`
+    : "유형마다 행동 모델 기본값이 다릅니다.";
   const timeError = form.start && form.end && form.end <= form.start ? "종료는 시작보다 늦어야 합니다" : null;
   const participantsError = form.participants && (!Number.isInteger(Number(form.participants)) || Number(form.participants) < 1) ? "1명 이상의 정수로 적으세요" : null;
 
@@ -127,7 +126,7 @@ export default function EventList() {
                             {item.venue_name} {item.venue_tier && <Badge size="sm" tone="info">{item.venue_tier === "standard" ? "Standard" : "Basic"}</Badge>}
                           </td>
                           <td className="n">{item.event_date}</td>
-                          <td>{TYPE_LABEL[item.event_type] ?? item.event_type}</td>
+                          <td>{typeLabel[item.event_type] ?? item.event_type}</td>
                           <td className="n">{item.expected_participants}명</td>
                           <td className="n">{item.layouts.length}개</td>
                           <td>
@@ -155,16 +154,16 @@ export default function EventList() {
                     </option>
                   ))}
                 </Select>
-                <Select label="행사 유형" help="유형마다 행동 모델 기본값이 다릅니다." value={form.type} onChange={set("type")}>
-                  {TYPES.map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
+                <Select label="행사 유형" help={typeHelp} value={form.type} onChange={set("type")}>
+                  {types.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label}
                     </option>
                   ))}
                 </Select>
                 <TextInput label="날짜" required type="date" value={form.date} onChange={set("date")} />
                 <div className="et-insp__pair">
-                  <TextInput label="시작" required type="time" value={form.start} onChange={set("start")} />
+                  <TextInput label={chosen?.start_means ?? "시작"} required type="time" value={form.start} onChange={set("start")} />
                   <TextInput label="종료" required type="time" value={form.end} onChange={set("end")} error={timeError} />
                 </div>
                 <div className="et-insp__pair">
