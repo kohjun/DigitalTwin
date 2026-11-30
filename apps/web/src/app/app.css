@@ -342,3 +342,9 @@ tr.bad td {
   min-height: 0;
   background: var(--canvas-bg);
 }
+
+.gp-walk-loading {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}

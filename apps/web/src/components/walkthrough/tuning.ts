@@ -43,23 +43,23 @@ export function defaultTuning(exposure: number): Tuning {
     exposure,
     agxLook: "mhc",
     lightmapScale: 1,
-    envFloor: 0.8,
+    envFloor: 1.0,
     envShell: 0.12,
-    envFixture: 0.5,
-    envProps: 0.6,
+    envFixture: 0.55,
+    envProps: 0.65,
     propLights: 1,
-    propFill: 0.5,
-    highlights: 0.7,
+    propFill: 0.46,
+    highlights: 0.9,
     emitterGain: 1,
-    propEmissive: 1,
-    emitterSpill: 1,
+    propEmissive: 0.78,
+    emitterSpill: 0.62,
     mouseSensitivity: 1,
     lightmaps: true,
     contactShadows: true,
   };
 }
 
-const KEY = "edt:walkthrough:tuning:v1";
+const KEY = "edt:walkthrough:tuning:v2";
 
 export function loadTuning(fallback: Tuning): Tuning {
   try {

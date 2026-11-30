@@ -19,7 +19,8 @@ import { createWorld } from "./collision";
 import { Dollhouse } from "./Dollhouse";
 import { isTextTarget } from "./input";
 import { EMPTY_STATUS, Player, type PlayerApi, type PlayerStatus } from "./Player";
-import { releaseLook } from "./pointerLock";
+import { LayoutObjects } from "./LayoutObjects";
+import { escapeMayClose, releaseLook } from "./pointerLock";
 import { PropContactShadows, PropEmitterGlows, PropLights, PubEnvironment } from "./profiles/BakedLighting";
 import { toneMappingFor, type AgxLook } from "./profiles/toneMapping";
 import { WHITEBOX_LIGHTS } from "./profiles/whitebox";
@@ -35,8 +36,10 @@ const NO_COLLIDERS: THREE.Mesh[] = [];
 export interface WalkthroughViewProps {
   source: WalkSource;
   initialMode?: Mode;
-  /** 주면 HUD에 닫기 버튼이 생기고, 포인터 락이 아닐 때 ESC로도 닫힙니다 */
+  /** 주면 HUD에 닫기 버튼이 생기고, 포인터 락이 아닐 때 ESC로도 닫힙니다(락을 푼 ESC로는 닫히지 않음) */
   onClose?: () => void;
+  /** 닫기 버튼 문구. 기본 "닫기" */
+  closeLabel?: string;
 }
 
 /** 실제로 쓰고 있는 GPU 이름(노트북에서 브라우저가 내장 그래픽으로 도는지 확인용) */
@@ -75,7 +78,7 @@ function DebugBridge({ extra }: { extra: Record<string, unknown> }) {
   return null;
 }
 
-export default function WalkthroughView({ source, initialMode = "fp", onClose }: WalkthroughViewProps) {
+export default function WalkthroughView({ source, initialMode = "fp", onClose, closeLabel = "닫기" }: WalkthroughViewProps) {
   const { walk, manifest, config, layout } = source;
   const world = useMemo(() => createWorld(walk), [walk]);
   const bounds = useMemo(() => boundsCenter(walk), [walk]);
@@ -88,6 +91,8 @@ export default function WalkthroughView({ source, initialMode = "fp", onClose }:
   const [gpu, setGpu] = useState<GpuInfo | null>(null);
   // "현재 배치 그대로" 진입이면 번들 기본 가구가 사용자의 배치와 겹치지 않게 숨긴 채 시작합니다
   const [showProps, setShowProps] = useState(!layout);
+  const [layoutMeshes, setLayoutMeshes] = useState<THREE.Mesh[]>(NO_COLLIDERS);
+  const colliders = useMemo(() => [...(parts?.colliders ?? NO_COLLIDERS), ...layoutMeshes], [parts, layoutMeshes]);
   const player = useRef<PlayerApi>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const status = useRef<PlayerStatus>(EMPTY_STATUS);
@@ -132,7 +137,7 @@ export default function WalkthroughView({ source, initialMode = "fp", onClose }:
       else if (digit === "Digit3") setMode("dollhouse");
       else if (e.code === "KeyT" && mode === "dollhouse") setDollView((v) => (v === "orbit" ? "top" : "orbit"));
       else if (e.code === "KeyR" && mode !== "dollhouse") player.current?.respawn();
-      else if (e.code === "Escape" && onClose && !document.pointerLockElement) onClose();
+      else if (e.code === "Escape" && onClose && escapeMayClose()) onClose();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -181,7 +186,8 @@ export default function WalkthroughView({ source, initialMode = "fp", onClose }:
               {showProps && baked.propsMerged && tuning.contactShadows && <PropContactShadows center={bounds.center} size={bounds.size} />}
             </>
           )}
-          <Player ref={player} mode={mode} world={world} walk={walk} colliders={parts?.colliders ?? NO_COLLIDERS} status={status} sensitivity={tuning.mouseSensitivity} />
+          {layout && <LayoutObjects doc={layout} onMeshes={setLayoutMeshes} />}
+          <Player ref={player} mode={mode} world={world} walk={walk} colliders={colliders} status={status} sensitivity={tuning.mouseSensitivity} />
         </Suspense>
         {mode === "dollhouse" && <Dollhouse walk={walk} view={dollView} />}
       </Canvas>
@@ -196,6 +202,7 @@ export default function WalkthroughView({ source, initialMode = "fp", onClose }:
         onViewpoint={onViewpoint}
         onRespawn={() => player.current?.respawn()}
         onClose={onClose}
+        closeLabel={closeLabel}
         props={layout && baked?.propsMerged ? { shown: showProps, toggle: setShowProps } : null}
         parts={parts}
         status={status}

@@ -3,8 +3,10 @@
  * 번들은 스파이크 `spikes/indoor_lookdev/output/web`과 같은 구성입니다:
  * room_static.glb, room_props.glb, lightmap_*.webp, lightmap_manifest.json, viewer_config.json, collision.json.
  *
- * 1단계(정적 번들)에서는 collision.json + viewer_config.json으로 WalkthroughDoc을 만듭니다. 4-5에서 bundle.json의
- * 지오메트리 해시를 API `walkthrough.geometry_sha256`과 비교해 맞을 때만 API 충돌 경계와 함께 씁니다.
+ * - `/walkthrough?bundle=<slug>`: 개발용 정적 번들 단독 열기(collision.json + viewer_config.json)
+ * - `resolveVenueBundle(versionId, geometrySha256)`: 본체 API 둘러보기(4-5)에서 `index.json`의
+ *   `venue_version_id → slug`를 찾고, `bundle.json`의 `geometry_digest`가 API `walkthrough.geometry_sha256`과
+ *   정확히 일치할 때만 고화질 번들을 얹습니다(다르면 경고 후 화이트박스 폴백).
  */
 
 import type { CollisionDoc } from "./collision";
@@ -21,6 +23,38 @@ interface BundleCollision extends CollisionDoc {
 interface BundleViewerConfig extends ViewerConfig {
   bounds?: { min: [number, number]; max: [number, number] };
   spawn?: { label: string; pos: [number, number]; heading_deg: number };
+}
+
+interface BundleIndexEntry {
+  slug: string;
+  venue_version_id?: string | null;
+  title?: string | null;
+  thumb?: string | null;
+  hero?: string | null;
+}
+
+export interface BundleSummary {
+  slug: string;
+  venueVersionId: string | null;
+  title: string | null;
+  thumbUrl: string | null;
+  heroUrl: string | null;
+}
+
+interface BundleMeta {
+  slug?: string;
+  venue_version_id?: string | null;
+  geometry_digest?: string;
+  title?: string | null;
+}
+
+export interface ResolvedVenueBundle {
+  slug: string;
+  title: string | null;
+  glb: { static: string; props: string | null };
+  assetBase: string;
+  manifest: LightmapManifest;
+  config: ViewerConfig | null;
 }
 
 export function isBundleSlug(value: string | null | undefined): value is string {
@@ -76,11 +110,95 @@ export async function loadBundleSource(slug: string, options: { whitebox?: boole
   };
 }
 
-/** public/walkthrough/index.json(있으면)의 번들 목록. 4-5에서 만듭니다. */
+/**
+ * 4-5 고화질 정적 번들 조회: `index.json`에서 `venue_version_id`에 연결된 번들을 찾고,
+ * `bundle.json`의 `geometry_digest`가 API `walkthrough.geometry_sha256`과 같을 때만 반환합니다.
+ * 번들이 없거나 해시가 다르면 null을 돌려주어 화이트박스로 안전하게 내려갑니다.
+ */
+export async function resolveVenueBundle(versionId: string | undefined, geometrySha256: string): Promise<ResolvedVenueBundle | null> {
+  if (!versionId || !geometrySha256) return null;
+  try {
+    const index = await getJson<{ bundles?: BundleIndexEntry[] }>(`${BUNDLE_ROOT}index.json`);
+    const entry = (index.bundles ?? []).find((b) => b.venue_version_id === versionId && isBundleSlug(b.slug));
+    if (!entry) return null;
+    const base = `${BUNDLE_ROOT}${entry.slug}/`;
+    const meta = await getJson<BundleMeta>(`${base}bundle.json`);
+    if (!meta.geometry_digest || meta.geometry_digest !== geometrySha256) {
+      console.warn(
+        `[walkthrough] 고화질 번들(${entry.slug})의 지오메트리 해시가 현재 공간 버전과 다릅니다` +
+          `(bundle=${meta.geometry_digest?.slice(0, 12) ?? "none"}, api=${geometrySha256.slice(0, 12)}). 화이트박스로 표시합니다.`,
+      );
+      return null;
+    }
+    const [manifest, config] = await Promise.all([
+      getJson<LightmapManifest>(`${base}lightmap_manifest.json`),
+      getJson<BundleViewerConfig>(`${base}viewer_config.json`).catch(() => null),
+    ]);
+    return {
+      slug: entry.slug,
+      title: meta.title ?? entry.title ?? null,
+      glb: {
+        static: `${base}${manifest.glb.static}`,
+        props: manifest.glb.props ? `${base}${manifest.glb.props}` : null,
+      },
+      assetBase: base,
+      manifest,
+      config,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** public/walkthrough/index.json(있으면)의 번들 목록. */
 export async function listBundles(): Promise<string[]> {
   try {
-    const index = await getJson<{ bundles?: { slug: string }[] }>(`${BUNDLE_ROOT}index.json`);
+    const index = await getJson<{ bundles?: BundleIndexEntry[] }>(`${BUNDLE_ROOT}index.json`);
     return (index.bundles ?? []).map((b) => b.slug).filter(isBundleSlug);
+  } catch {
+    return [];
+  }
+}
+
+/** 슬러그 이름만으로 고화질 베이크 번들(room_static + lightmaps + viewer_config)을 직접 불러옵니다. */
+export async function loadBundleBySlug(slug: string): Promise<ResolvedVenueBundle | null> {
+  if (!isBundleSlug(slug)) return null;
+  try {
+    const base = `${BUNDLE_ROOT}${slug}/`;
+    const [manifest, config, meta] = await Promise.all([
+      getJson<LightmapManifest>(`${base}lightmap_manifest.json`),
+      getJson<BundleViewerConfig>(`${base}viewer_config.json`).catch(() => null),
+      getJson<BundleMeta>(`${base}bundle.json`).catch(() => null),
+    ]);
+    return {
+      slug,
+      title: meta?.title ?? slug,
+      glb: {
+        static: `${base}${manifest.glb.static}`,
+        props: manifest.glb.props ? `${base}${manifest.glb.props}` : null,
+      },
+      assetBase: base,
+      manifest,
+      config,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** 공간 목록·행사 카드에서 고화질 3D 번들 여부와 썸네일 URL을 빠르게 조회합니다. */
+export async function listBundleSummaries(): Promise<BundleSummary[]> {
+  try {
+    const index = await getJson<{ bundles?: BundleIndexEntry[] }>(`${BUNDLE_ROOT}index.json`);
+    return (index.bundles ?? [])
+      .filter((b) => isBundleSlug(b.slug))
+      .map((b) => ({
+        slug: b.slug,
+        venueVersionId: b.venue_version_id ?? null,
+        title: b.title ?? null,
+        thumbUrl: b.thumb ? `${BUNDLE_ROOT}${b.slug}/${b.thumb}` : null,
+        heroUrl: b.hero ? `${BUNDLE_ROOT}${b.slug}/${b.hero}` : null,
+      }));
   } catch {
     return [];
   }

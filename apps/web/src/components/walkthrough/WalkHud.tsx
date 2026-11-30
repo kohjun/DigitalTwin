@@ -39,6 +39,7 @@ interface WalkHudProps {
   onViewpoint: (index: number) => void;
   onRespawn: () => void;
   onClose?: () => void;
+  closeLabel?: string;
   /** layout으로 들어왔고 기본 가구가 있을 때만 토글을 보입니다 */
   props?: { shown: boolean; toggle: (shown: boolean) => void } | null;
   parts: SceneParts | null;
@@ -49,7 +50,7 @@ interface WalkHudProps {
 }
 
 export function WalkHud(props: WalkHudProps) {
-  const { title, mode, setMode, dollView, setDollView, locked, viewpoints, onViewpoint, onRespawn, onClose, parts, gpu, debug } = props;
+  const { title, mode, setMode, dollView, setDollView, locked, viewpoints, onViewpoint, onRespawn, onClose, closeLabel = "닫기", parts, gpu, debug } = props;
   const walking = mode !== "dollhouse";
   const { active, progress } = useProgress();
   const [snap, setSnap] = useState<PlayerStatus>(props.status.current);
@@ -76,7 +77,7 @@ export function WalkHud(props: WalkHudProps) {
           {parts && <span className="et-caption et-muted">{parts.profile === "baked" ? "고화질(라이트맵)" : "기본 모델"}</span>}
           {onClose && (
             <button type="button" className="et-btn et-btn--secondary et-btn--sm" onClick={onClose}>
-              닫기
+              {closeLabel}
             </button>
           )}
         </div>

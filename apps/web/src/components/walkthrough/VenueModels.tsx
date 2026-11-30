@@ -6,7 +6,7 @@
  * - WhiteboxModel: 도메인 mesh.py GLB 같은 라이트맵 없는 모델.
  */
 
-import { useLoader } from "@react-three/fiber";
+import { useLoader, useThree } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -21,6 +21,8 @@ export interface SceneParts {
   colliders: THREE.Mesh[];
   dollhouseHidden: THREE.Object3D[];
   baked: BakedParts | null;
+  /** 격리 복제본과 그 원본(개발 모드 점검용, 원본은 읽기만) */
+  isolates: Isolated[];
 }
 
 interface Prepared {
@@ -47,7 +49,7 @@ export function WhiteboxModel({ url, dollhouse, onParts }: { url: string; dollho
   const prepared = useMemo((): Prepared => {
     const iso = isolate(gltf, "whitebox");
     const parts = prepareWhitebox(iso);
-    return { isolates: [iso], parts: { profile: "whitebox", colliders: parts.colliders, dollhouseHidden: parts.dollhouseHidden, baked: null } };
+    return { isolates: [iso], parts: { profile: "whitebox", colliders: parts.colliders, dollhouseHidden: parts.dollhouseHidden, baked: null, isolates: [iso] } };
   }, [gltf]);
   useIsolates(prepared, onParts, dollhouse);
   return <primitive object={prepared.isolates[0].root} />;
@@ -64,6 +66,8 @@ interface BakedModelsProps {
 }
 
 export function BakedModels({ urls, assetBase, manifest, tuning, dollhouse, showProps, onParts }: BakedModelsProps) {
+  const gl = useThree((s) => s.gl);
+  const anisotropy = Math.min(gl.capabilities.getMaxAnisotropy(), 16);
   const glbUrls = useMemo(() => [urls.static, ...(urls.props ? [urls.props] : [])], [urls.static, urls.props]);
   const gltfs = useLoader(GLTFLoader, glbUrls);
   const lightmapUrls = useMemo(
@@ -77,13 +81,14 @@ export function BakedModels({ urls, assetBase, manifest, tuning, dollhouse, show
   const prepared = useMemo((): Prepared => {
     const staticIso = isolate(gltfs[0], "room_static");
     const propsIso = gltfs[1] ? isolate(gltfs[1], "room_props") : null;
-    const baked = prepareBaked(staticIso, propsIso, manifest, textures);
+    const baked = prepareBaked(staticIso, propsIso, manifest, textures, anisotropy);
+    const isolates = [staticIso, ...(propsIso ? [propsIso] : [])];
     if (!baked) {
       const fallback = prepareWhitebox(staticIso);
-      return { isolates: [staticIso, ...(propsIso ? [propsIso] : [])], parts: { profile: "whitebox", colliders: fallback.colliders, dollhouseHidden: fallback.dollhouseHidden, baked: null } };
+      return { isolates, parts: { profile: "whitebox", colliders: fallback.colliders, dollhouseHidden: fallback.dollhouseHidden, baked: null, isolates } };
     }
-    return { isolates: [staticIso, ...(propsIso ? [propsIso] : [])], parts: { profile: "baked", colliders: baked.colliders, dollhouseHidden: baked.dollhouseHidden, baked } };
-  }, [gltfs, manifest, textures]);
+    return { isolates, parts: { profile: "baked", colliders: baked.colliders, dollhouseHidden: baked.dollhouseHidden, baked, isolates } };
+  }, [gltfs, manifest, textures, anisotropy]);
   useIsolates(prepared, onParts, dollhouse);
 
   const baked = prepared.parts.baked;

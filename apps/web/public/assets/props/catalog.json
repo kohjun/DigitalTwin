@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "_usage": "tools/normalize_prop_glb.py 로 정규화한 .glb 파일을 이 폴더(apps/web/public/assets/props/)에 넣고 아래 항목의 enabled를 true로 바꾸면 시뮬레이터와 둘러보기 뷰어가 자동으로 로드해 건축 수채화 셰이더 + 펜 윤곽선을 적용합니다. .glb 파일이 없거나 enabled가 false이면 내장 프로시저럴 메시로 안전하게 폴백합니다.",
+  "entries": [
+    {
+      "id": "cafe_chair_wood",
+      "label": "유럽 카페 우드 체어",
+      "category": "seating",
+      "presets": ["chair_wood"],
+      "glb": "cafe_chair_wood.glb",
+      "enabled": false,
+      "targetSizeM": [0.46, 0.48, 0.82],
+      "rotationDeg": 0,
+      "washTint": "#B88456",
+      "edgeThresholdDeg": 30,
+      "source": "Blender / TurboSquid Free"
+    },
+    {
+      "id": "cafe_party_table",
+      "label": "원목 파티 테이블",
+      "category": "tables",
+      "presets": ["table_party", "table"],
+      "glb": "cafe_party_table.glb",
+      "enabled": false,
+      "targetSizeM": [1.6, 0.8, 0.75],
+      "rotationDeg": 0,
+      "washTint": "#C49565",
+      "edgeThresholdDeg": 30,
+      "source": "Blender / TurboSquid Free"
+    },
+    {
+      "id": "lounge_sofa_linen",
+      "label": "라운지 패브릭 소파",
+      "category": "seating",
+      "presets": ["sofa_3seat"],
+      "glb": "lounge_sofa_linen.glb",
+      "enabled": false,
+      "targetSizeM": [1.8, 0.78, 0.78],
+      "rotationDeg": 0,
+      "washTint": "#879678",
+      "edgeThresholdDeg": 30,
+      "source": "Blender / TurboSquid Free"
+    },
+    {
+      "id": "bar_counter_oak",
+      "label": "카페 바 카운터",
+      "category": "bar",
+      "presets": ["food"],
+      "objectIds": ["food_bar"],
+      "glb": "bar_counter_oak.glb",
+      "enabled": false,
+      "targetSizeM": [0.8, 2.6, 1.05],
+      "rotationDeg": 0,
+      "washTint": "#9E704B",
+      "edgeThresholdDeg": 30,
+      "source": "Blender / TurboSquid Free"
+    },
+    {
+      "id": "dj_console_booth",
+      "label": "DJ 부스 콘솔",
+      "category": "stage",
+      "presets": ["dj_booth", "stage"],
+      "objectIds": ["stage_main"],
+      "glb": "dj_console_booth.glb",
+      "enabled": false,
+      "targetSizeM": [2.2, 0.8, 0.95],
+      "rotationDeg": 0,
+      "washTint": "#5E728A",
+      "edgeThresholdDeg": 30,
+      "source": "Blender / TurboSquid Free"
+    },
+    {
+      "id": "holdem_poker_table",
+      "label": "홀덤 게임 테이블",
+      "category": "game",
+      "presets": ["table_poker"],
+      "objectIds": ["booth_holdem"],
+      "glb": "holdem_poker_table.glb",
+      "enabled": false,
+      "targetSizeM": [2.0, 1.0, 0.8],
+      "rotationDeg": 0,
+      "washTint": "#648269",
+      "edgeThresholdDeg": 30,
+      "source": "Blender / TurboSquid Free"
+    }
+  ]
+}

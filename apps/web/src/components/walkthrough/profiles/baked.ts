@@ -148,7 +148,16 @@ function mergeByMaterial(root: THREE.Object3D, iso: Isolated): THREE.Group {
   return group;
 }
 
-export function prepareBaked(staticIso: Isolated, propsIso: Isolated | null, manifest: LightmapManifest, textures: THREE.Texture[]): BakedParts | null {
+function enhanceAnisotropy(mat: THREE.MeshStandardMaterial, anisotropy: number): void {
+  for (const tex of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.emissiveMap, mat.aoMap]) {
+    if (tex && tex.anisotropy < anisotropy) {
+      tex.anisotropy = anisotropy;
+      tex.needsUpdate = true;
+    }
+  }
+}
+
+export function prepareBaked(staticIso: Isolated, propsIso: Isolated | null, manifest: LightmapManifest, textures: THREE.Texture[], anisotropy = 8): BakedParts | null {
   const atlases = Object.keys(manifest.lightmaps).sort();
   const lightmaps: Record<string, THREE.Texture> = {};
   atlases.forEach((atlas, i) => {
@@ -157,7 +166,7 @@ export function prepareBaked(staticIso: Isolated, propsIso: Isolated | null, man
     tex.flipY = spec.flipY;
     tex.channel = spec.channel;
     tex.colorSpace = spec.colorSpace === "srgb" ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = anisotropy;
     tex.needsUpdate = true;
     lightmaps[atlas] = tex;
   });
@@ -196,6 +205,7 @@ export function prepareBaked(staticIso: Isolated, propsIso: Isolated | null, man
     const swap = (material: THREE.Material): THREE.Material => {
       const std = asStandard(material);
       if (!std) return material;
+      enhanceAnisotropy(std, anisotropy);
       if (std.emissiveIntensity > 0 && std.emissive.getHex() !== 0) emissive.add(std.name);
       if (!atlas) {
         live.add(std);
@@ -229,6 +239,7 @@ export function prepareBaked(staticIso: Isolated, propsIso: Isolated | null, man
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
         const std = asStandard(material);
         if (!std) continue;
+        enhanceAnisotropy(std, anisotropy);
         live.add(std);
         if (std.emissiveIntensity > 0 && std.emissive.getHex() !== 0) {
           emissive.add(std.name);

@@ -23,6 +23,8 @@ interface Snapshot {
 
 export interface Isolated {
   root: THREE.Group;
+  /** 복제 원본(useLoader 캐시의 gltf.scene). 읽기 전용, 개발 모드 점검용 */
+  source: THREE.Object3D;
   /** 새로 만든 재질·지오메트리를 등록합니다(dispose 대상). 같은 값을 돌려줍니다. */
   own: <T extends THREE.Material | THREE.BufferGeometry>(resource: T) => T;
   /** 개발 모드: 원본 GLTF가 격리 이후 바뀌었는지 확인하고 경고합니다. */
@@ -110,6 +112,7 @@ export function isolate(gltf: GLTF, label: string): Isolated {
 
   return {
     root,
+    source: gltf.scene,
     own: (resource) => {
       owned.add(resource);
       return resource;

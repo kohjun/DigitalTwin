@@ -22,3 +22,18 @@ export async function requestLook(el: HTMLElement): Promise<boolean> {
 export function releaseLook(): void {
   if (document.pointerLockElement) document.exitPointerLock();
 }
+
+let lastRelease = 0;
+if (typeof document !== "undefined") {
+  document.addEventListener("pointerlockchange", () => {
+    if (!document.pointerLockElement) lastRelease = performance.now();
+  });
+}
+
+/**
+ * ESC로 창을 닫아도 되는지: 포인터 락 중이거나 방금(0.4초 안) ESC로 락이 풀렸으면 false.
+ * 브라우저에 따라 락을 푼 ESC가 keydown으로도 전달되므로, 그 ESC로 모달·둘러보기가 닫히지 않게 합니다.
+ */
+export function escapeMayClose(withinMs = 400): boolean {
+  return !document.pointerLockElement && performance.now() - lastRelease > withinMs;
+}

@@ -20,12 +20,36 @@
 .ed-catalog { padding: var(--space-2) var(--space-2) var(--space-4); }
 .ed-search { position: relative; margin: var(--space-1) 0 var(--space-2); }
 .ed-search .et-ico { position: absolute; left: 9px; top: 7px; color: var(--gray-600); }
-.ed-search .et-input { padding-left: 30px; }
+.ed-search .et-input { padding-left: 30px; padding-right: 28px; }
+.ed-search__clear { position: absolute; right: 4px; top: 4px; width: 22px; height: 22px; border: 0; background: none; color: var(--gray-600); cursor: pointer; display: grid; place-items: center; border-radius: var(--radius-xs); }
+.ed-search__clear:hover { background: var(--gray-100); color: var(--gray-900); }
+.ed-cat-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: var(--space-2); }
+.ed-cat-pill { border: var(--border-hair) solid var(--gray-200); background: var(--gray-50); color: var(--gray-700); border-radius: var(--radius-full); padding: 2px 8px; font: 500 11px/18px var(--font-sans); cursor: pointer; transition: background var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast); }
+.ed-cat-pill:hover { background: var(--gray-100); color: var(--gray-900); }
+.ed-cat-pill.is-active { background: var(--brand-600); border-color: var(--brand-600); color: var(--gray-0); }
+.ed-placing-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 6px var(--space-2); margin-bottom: var(--space-2); border-radius: var(--radius-sm); background: var(--brand-50); border: var(--border-hair) solid var(--brand-600); font-size: 12px; color: var(--brand-700); }
+.ed-placing-bar__acts { display: inline-flex; gap: 8px; flex: none; }
 .ed-cat-h { font: 600 11px/14px var(--font-sans); color: var(--gray-600); padding: var(--space-3) var(--space-2) var(--space-1); }
+.ed-cat-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.et-catalog-item__sw { position: relative; }
+.ed-cat-dot { position: absolute; right: -2px; bottom: -2px; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--gray-0); }
+.ed-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ed-swatch { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid rgba(0, 0, 0, 0.16); cursor: pointer; padding: 0; transition: transform var(--motion-fast), box-shadow var(--motion-fast); }
+.ed-swatch:hover { transform: scale(1.1); }
+.ed-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--gray-0), 0 0 0 4px var(--brand-600); }
+.ed-swatch--pick { position: relative; overflow: hidden; display: grid; place-items: center; background: var(--gray-100); color: var(--gray-700); }
+.ed-swatch--pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .et-catalog-item[aria-pressed="true"] { background: var(--brand-50); border-color: var(--brand-600); }
 .ed-pad { padding: var(--space-2); margin: 0; }
 .ed-float-pad { padding: var(--space-1); }
-.ed-chips { display: flex; gap: var(--space-1); }
+.ed-canvas-bar { position: absolute; top: var(--space-3); left: var(--space-3); right: var(--space-3); z-index: var(--z-overlay); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; pointer-events: none; }
+.ed-canvas-bar__group { pointer-events: auto; padding: var(--space-1); background: var(--overlay-bg); backdrop-filter: blur(8px); border: var(--border-hair) solid var(--gray-200); border-radius: var(--radius-md); box-shadow: var(--shadow-2); }
+.ed-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+/* 시점 전환 옆 "현재 배치 그대로 둘러보기"와 시작 시점 목록 */
+.ed-view-tools { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.ed-walk-entry { display: inline-flex; align-items: center; gap: var(--space-1); }
+.ed-walk-entry .et-select { width: auto; }
+.ed-walk-loading { display: grid; place-items: center; height: 100%; }
 .ed-checks { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: grid; gap: 6px; font-size: 13px; line-height: 18px; }
 .ed-checks li { display: flex; align-items: center; gap: var(--space-2); }
 .ed-ok { color: var(--success-text); }

@@ -1,26 +1,33 @@
 "use client";
 
-import { Line, OrbitControls, OrthographicCamera, PerspectiveCamera } from "@react-three/drei";
+import { ContactShadows, Environment, Lightformer, Line, OrbitControls, OrthographicCamera, PerspectiveCamera } from "@react-three/drei";
 import { Canvas, useLoader, useThree } from "@react-three/fiber";
 import type { ThreeEvent } from "@react-three/fiber";
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { Prop3DObject } from "@/components/three/PropModels";
 import { Label, Slab } from "@/components/three/primitives";
 import type { FlatPolygon } from "@/components/three/primitives";
+import { BakedModels } from "@/components/walkthrough/VenueModels";
+import type { SceneParts } from "@/components/walkthrough/VenueModels";
+import { isolate } from "@/components/walkthrough/isolate";
+import { PropLights, PubEnvironment } from "@/components/walkthrough/profiles/BakedLighting";
+import type { ResolvedVenueBundle } from "@/components/walkthrough/source";
+import { defaultTuning } from "@/components/walkthrough/tuning";
+import { STATIC_LAYER } from "@/components/walkthrough/types";
 import type { Floor, LayoutDoc, LayoutObject, LayoutReport, Point, RectFootprint, Space, Zone } from "@/lib/api";
 import type { CatalogItem } from "@/lib/catalog";
 import { doorFrame, rectCorners } from "@/lib/plan-geometry";
 import { token } from "@/lib/tokens";
 
-export type ViewMode = "top" | "perspective";
+export type ViewMode = "top" | "perspective" | "render";
 export type ZoneRect = [number, number, number, number];
 export type ZoomCommand = { kind: "in" | "out" | "fit"; n: number };
 
 const ZOOM_STEP = 1.25;
-const HANDLE_M = 0.3;
-// 보이는 핸들보다 넓게 잡히도록 투명한 판을 겹쳐 둡니다.
-const HANDLE_HIT_M = 0.7;
+const HANDLE_M = 0.24;
+const HANDLE_HIT_M = 0.65;
 const MIN_SIZE_M = 0.2;
 
 type Override = { id: string; center: Point; size?: Point };
@@ -69,24 +76,116 @@ function boxOf(footprint: RectFootprint): Box {
 
 const overlaps = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
-function VenueModel({ url }: { url: string }) {
+/**
+ * 2D/3D 도면용 공간 GLB.
+ * useLoader 캐시를 절대 오염시키지 않도록 isolate() 복제본에만 1.4m 컷어웨이 클리핑을 적용합니다.
+ */
+function CutawayVenueModel({ url }: { url: string }) {
   const gltf = useLoader(GLTFLoader, url);
-  useLayoutEffect(() => {
-    // 천장은 숨기고 벽은 낮게 잘라 내부 배치가 보이게 합니다.
+  const iso = useMemo(() => {
+    const cloned = isolate(gltf, "layout_cutaway");
     const cut = [new THREE.Plane(new THREE.Vector3(0, -1, 0), CUTAWAY_M)];
-    gltf.scene.traverse((node) => {
+    cloned.root.traverse((node) => {
+      node.layers.set(STATIC_LAYER);
       if (node.name.toLowerCase().includes("ceiling")) node.visible = false;
       if (node instanceof THREE.Mesh) {
-        const material = node.material as THREE.MeshStandardMaterial;
-        material.clippingPlanes = cut;
-        material.side = THREE.DoubleSide;
+        const mats = Array.isArray(node.material) ? node.material : [node.material];
+        for (const m of mats) {
+          m.clippingPlanes = cut;
+          m.side = THREE.DoubleSide;
+        }
       }
     });
+    return cloned;
   }, [gltf]);
-  return <primitive object={gltf.scene} />;
+
+  useEffect(() => () => iso.dispose(), [iso]);
+  return <primitive object={iso.root} />;
 }
 
-function Doors({ floor, colors }: { floor: Floor; colors: SceneColors }) {
+/**
+ * 고화질 번들이 없는 일반 공간의 3D 렌더 모드.
+ * 도메인 mesh.py 화이트박스 GLB에 따뜻한 건축 인테리어 재질(우드 바닥·웜 스톤 벽·기둥)을 입혀 렌더링합니다.
+ */
+function StyledWhiteboxModel({ url, showCeiling }: { url: string; showCeiling: boolean }) {
+  const gltf = useLoader(GLTFLoader, url);
+  const prepared = useMemo(() => {
+    const cloned = isolate(gltf, "layout_styled");
+    const ceilings: THREE.Object3D[] = [];
+    cloned.root.traverse((node) => {
+      node.layers.set(STATIC_LAYER);
+      const lower = node.name.toLowerCase();
+      if (lower.includes("ceiling")) ceilings.push(node);
+      if (node instanceof THREE.Mesh) {
+        node.receiveShadow = true;
+        node.castShadow = !lower.includes("floor") && !lower.includes("ceiling");
+        const mats = Array.isArray(node.material) ? node.material : [node.material];
+        for (const m of mats) {
+          if (m instanceof THREE.MeshStandardMaterial) {
+            m.clippingPlanes = [];
+            m.side = THREE.DoubleSide;
+            if (lower.includes("floor")) {
+              m.color.set("#a68462");
+              m.roughness = 0.62;
+              m.metalness = 0.04;
+            } else if (lower.includes("column") || lower.includes("pillar")) {
+              m.color.set("#7d776f");
+              m.roughness = 0.72;
+              m.metalness = 0.05;
+            } else if (lower.includes("ceiling")) {
+              m.color.set("#dad5cc");
+              m.roughness = 0.9;
+            } else if (lower.includes("fixed")) {
+              m.color.set("#5e5a54");
+              m.roughness = 0.6;
+              m.metalness = 0.1;
+            } else {
+              m.color.set("#ebe5dc");
+              m.roughness = 0.84;
+              m.metalness = 0.02;
+            }
+            m.needsUpdate = true;
+          }
+        }
+      }
+    });
+    return { cloned, ceilings };
+  }, [gltf]);
+
+  useEffect(() => {
+    for (const c of prepared.ceilings) c.visible = showCeiling;
+  }, [prepared, showCeiling]);
+
+  useEffect(() => () => prepared.cloned.dispose(), [prepared]);
+  return <primitive object={prepared.cloned.root} />;
+}
+
+/**
+ * 렌더 모드에 맞춰 톤매핑·노출·레이캐스터 레이어를 동기화합니다.
+ * - raycaster는 레이어 0(인터랙티브 가구·바닥 평면·핸들)만 검사하므로 벽·천장에 가리지 않고 드래그할 수 있습니다.
+ */
+function RendererSync({ view, hasBaked, exposure }: { view: ViewMode; hasBaked: boolean; exposure: number }) {
+  const gl = useThree((s) => s.gl);
+  const raycaster = useThree((s) => s.raycaster);
+
+  useEffect(() => {
+    raycaster.layers.set(0);
+  }, [raycaster]);
+
+  useEffect(() => {
+    if (view === "render") {
+      gl.toneMapping = hasBaked ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
+      gl.toneMappingExposure = hasBaked ? exposure : 1.05;
+    } else {
+      gl.toneMapping = THREE.NoToneMapping;
+      gl.toneMappingExposure = 1.0;
+    }
+  }, [gl, view, hasBaked, exposure]);
+
+  return null;
+}
+
+function Doors({ floor, colors, dimmed }: { floor: Floor; colors: SceneColors; dimmed: boolean }) {
   const spaces = floor.spaces as Space[];
   const items = (floor.openings ?? []).flatMap((opening) => {
     if (opening.kind !== "door" || !opening.passable) return [];
@@ -110,19 +209,22 @@ function Doors({ floor, colors }: { floor: Floor; colors: SceneColors }) {
     <>
       {items.map((item) => (
         <group key={item.id}>
-          <Slab polygon={item.front} color={colors.door} opacity={0.9} lift={0.015} />
-          {item.label && <Label text={item.label} position={item.at} size={0.5} />}
+          <group raycast={() => null}>
+            <Slab polygon={item.front} color={colors.door} opacity={dimmed ? 0.28 : 0.85} lift={0.015} />
+          </group>
+          {item.label && !dimmed && <Label text={item.label} position={item.at} size={0.48} />}
         </group>
       ))}
     </>
   );
 }
 
-function ObjectBox({
+function ObjectItem({
   item,
   footprint,
   selected,
   invalid,
+  view,
   onDown,
   colors,
 }: {
@@ -130,38 +232,64 @@ function ObjectBox({
   footprint: RectFootprint;
   selected: boolean;
   invalid: boolean;
+  view: ViewMode;
   onDown: (event: ThreeEvent<PointerEvent>) => void;
   colors: SceneColors;
 }) {
   const [cx, cy] = footprint.center as Point;
   const [w, d] = footprint.size as Point;
-  const face = invalid ? colors.invalid : selected ? colors.selectedFace : colors.face;
+  const rotRad = ((footprint.rotation_deg ?? 0) * Math.PI) / 180;
   const edge = selected ? colors.selectedEdge : invalid ? colors.invalid : colors.edge;
-  const top = item.height_m + 0.01;
+  const ringY = view === "top" ? item.height_m + 0.02 : 0.025;
+  const pad = 0.04;
   const outline: [number, number, number][] = [
-    [-w / 2, top, -d / 2],
-    [w / 2, top, -d / 2],
-    [w / 2, top, d / 2],
-    [-w / 2, top, d / 2],
-    [-w / 2, top, -d / 2],
+    [-w / 2 - pad, ringY, -d / 2 - pad],
+    [w / 2 + pad, ringY, -d / 2 - pad],
+    [w / 2 + pad, ringY, d / 2 + pad],
+    [-w / 2 - pad, ringY, d / 2 + pad],
+    [-w / 2 - pad, ringY, -d / 2 - pad],
   ];
+
+  // 2D 평면에서는 깔끔한 도면 박스(색상 반영), 3D 도면·3D 렌더에서는 실제 3D 가구/소품 모델로 렌더합니다.
+  const topBoxGeom = useMemo(() => (view === "top" ? new THREE.BoxGeometry(w, item.height_m, d) : null), [view, w, item.height_m, d]);
+  useEffect(() => () => topBoxGeom?.dispose(), [topBoxGeom]);
+
+  if (view === "top" && topBoxGeom) {
+    const face = invalid ? colors.invalid : selected ? colors.selectedFace : item.color || colors.face;
+    return (
+      <group position={[cx, 0, -cy]} rotation={[0, rotRad, 0]}>
+        <mesh position={[0, item.height_m / 2, 0]} onPointerDown={onDown} onClick={(event) => event.stopPropagation()}>
+          <boxGeometry args={[w, item.height_m, d]} />
+          <meshStandardMaterial color={face} roughness={0.75} />
+        </mesh>
+        <lineSegments position={[0, item.height_m / 2, 0]} raycast={() => null}>
+          <edgesGeometry args={[topBoxGeom]} />
+          <lineBasicMaterial color={edge} />
+        </lineSegments>
+        {selected && <Line points={outline} color={edge} lineWidth={2.5} raycast={() => null} />}
+      </group>
+    );
+  }
+
   return (
-    <group position={[cx, 0, -cy]} rotation={[0, ((footprint.rotation_deg ?? 0) * Math.PI) / 180, 0]}>
-      <mesh position={[0, item.height_m / 2, 0]} onPointerDown={onDown} onClick={(event) => event.stopPropagation()}>
-        <boxGeometry args={[w, item.height_m, d]} />
-        <meshStandardMaterial color={face} />
-      </mesh>
-      <lineSegments position={[0, item.height_m / 2, 0]} raycast={() => null}>
-        <edgesGeometry args={[new THREE.BoxGeometry(w, item.height_m, d)]} />
-        <lineBasicMaterial color={edge} />
-      </lineSegments>
-      {selected && <Line points={outline} color={edge} lineWidth={2.5} raycast={() => null} />}
+    <group position={[cx, 0, -cy]} rotation={[0, rotRad, 0]}>
+      <Prop3DObject
+        item={item}
+        footprint={footprint}
+        selected={selected}
+        invalid={invalid}
+        onDown={onDown}
+        selectedColor={colors.selectedEdge}
+        invalidColor={colors.invalid}
+      />
+      {(selected || invalid) && (
+        <Line points={outline} color={invalid ? colors.invalid : colors.selectedEdge} lineWidth={2.6} raycast={() => null} />
+      )}
     </group>
   );
 }
 
 function ZoneLayer({ zones, selectedZoneId, colors }: { zones: Zone[]; selectedZoneId: string | null; colors: SceneColors }) {
-  // 구역 면은 클릭을 받지 않습니다. 시설물 선택과 빈 곳 클릭을 가리지 않게 하려는 것입니다.
   return (
     <>
       {zones.map((zone) => {
@@ -195,7 +323,12 @@ function Camera({ view, bounds, zoom: command }: { view: ViewMode; bounds: Box; 
   const span = Math.max(spanX, spanY);
   const zoom = useMemo(() => Math.min(size.width / spanX, size.height / spanY), [size.width, size.height, spanX, spanY]);
 
-  // 확대·축소·전체 맞춤 버튼은 같은 장면의 카메라만 움직입니다.
+  // 정적 공간 메시(STATIC_LAYER=1)와 인터랙티브 가구(레이어 0)를 모두 렌더링하도록 카메라 레이어를 엽니다.
+  useEffect(() => {
+    camera.layers.enable(0);
+    camera.layers.enable(STATIC_LAYER);
+  }, [camera, view]);
+
   useEffect(() => {
     if (!command) return;
     if (camera instanceof THREE.OrthographicCamera) {
@@ -208,7 +341,7 @@ function Camera({ view, bounds, zoom: command }: { view: ViewMode; bounds: Box; 
     } else if (controls) {
       if (command.kind === "fit") {
         controls.target.set(cx, 0, cz);
-        camera.position.set(cx, span * 0.72, cz + span * 0.9);
+        camera.position.set(cx, span * 0.65, cz + span * 0.82);
       } else {
         const offset = camera.position.clone().sub(controls.target);
         offset.multiplyScalar(command.kind === "in" ? 1 / ZOOM_STEP : ZOOM_STEP);
@@ -233,7 +366,7 @@ function Camera({ view, bounds, zoom: command }: { view: ViewMode; bounds: Box; 
     </>
   ) : (
     <>
-      <PerspectiveCamera makeDefault fov={42} position={[cx, span * 0.72, cz + span * 0.9]} near={0.1} far={800} />
+      <PerspectiveCamera makeDefault fov={42} position={[cx, span * 0.65, cz + span * 0.82]} near={0.1} far={800} />
       <OrbitControls key="3d" makeDefault target={[cx, 0, cz]} enableDamping dampingFactor={0.12} maxPolarAngle={Math.PI / 2.05} />
     </>
   );
@@ -244,8 +377,11 @@ function Editing({
   report,
   selectedId,
   placing,
+  placingRotation,
   drawingZone,
   showNarrow,
+  showLabels,
+  view,
   colors,
   onSelect,
   onMove,
@@ -257,8 +393,11 @@ function Editing({
   report: LayoutReport;
   selectedId: string | null;
   placing: CatalogItem | null;
+  placingRotation: number;
   drawingZone: boolean;
   showNarrow: boolean;
+  showLabels: boolean;
+  view: ViewMode;
   colors: SceneColors;
   onSelect: (id: string | null) => void;
   onMove: (id: string, center: Point) => void;
@@ -275,7 +414,6 @@ function Editing({
   const [override, setOverride] = useState<Override | null>(null);
   const [ghost, setGhost] = useState<Point | null>(null);
 
-  // 서버 응답으로 문서가 바뀌면 드래그 중 임시 위치를 지웁니다.
   useEffect(() => {
     if (!drag.current && !resize.current) setOverride(null);
   }, [doc]);
@@ -312,7 +450,6 @@ function Editing({
     if (!current) return;
     drag.current = null;
     if (controls) controls.enabled = true;
-    // 끌지 않고 클릭만 했으면 명령을 보내지 않습니다.
     if (latestOverride.current) onMove(current.id, latestOverride.current.center);
     latestOverride.current = null;
   };
@@ -333,7 +470,6 @@ function Editing({
     if (controls) controls.enabled = false;
   };
 
-  /** 모서리 핸들: 반대쪽 모서리를 고정하고 크기를 바꿉니다. corner는 (±1, ±1) 로컬 방향입니다. */
   const startResize = (item: LayoutObject, corner: Point) => (event: ThreeEvent<PointerEvent>) => {
     if (event.button !== 0) return;
     event.stopPropagation();
@@ -385,7 +521,8 @@ function Editing({
     else onSelect(null);
   };
 
-  const ghostFootprint: RectFootprint | null = placing && ghost ? { shape: "rect", center: ghost, size: placing.size, rotation_deg: 0 } : null;
+  const ghostFootprint: RectFootprint | null =
+    placing && ghost ? { shape: "rect", center: ghost, size: placing.size, rotation_deg: placingRotation } : null;
   const activeId = override?.id;
   const moving = objects.find((o) => o.id === activeId);
   const others = objects.filter((o) => o.id !== activeId);
@@ -399,19 +536,27 @@ function Editing({
         <planeGeometry args={[600, 600]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
-      {objects.map((item) => (
-        <group key={item.id}>
-          <ObjectBox
-            item={item}
-            footprint={rectOf(item)}
-            selected={item.id === selectedId}
-            invalid={item.id === activeId ? collides(movingBox) : errors.has(item.id)}
-            onDown={down(item)}
-            colors={colors}
-          />
-          <Label text={item.label} position={[(rectOf(item).center as Point)[0], item.height_m + 0.5, -(rectOf(item).center as Point)[1]]} size={0.5} />
-        </group>
-      ))}
+      {objects.map((item) => {
+        const fp = rectOf(item);
+        const [cx, cy] = fp.center as Point;
+        const isSelected = item.id === selectedId;
+        return (
+          <group key={item.id}>
+            <ObjectItem
+              item={item}
+              footprint={fp}
+              selected={isSelected}
+              invalid={item.id === activeId ? collides(movingBox) : errors.has(item.id)}
+              view={view}
+              onDown={down(item)}
+              colors={colors}
+            />
+            {(showLabels || isSelected) && (
+              <Label text={item.label} position={[cx, Math.max(item.height_m, 0.3) + 0.42, -cy]} size={0.44} />
+            )}
+          </group>
+        );
+      })}
       {(() => {
         const item = objects.find((o) => o.id === selectedId);
         if (!item || placing || drawingZone) return null;
@@ -426,13 +571,14 @@ function Editing({
           [1, -1],
         ];
         const [, y0] = boxOf(footprint);
+        const handleY = view === "top" ? item.height_m + 0.03 : 0.06;
         return (
           <>
             <group position={[cx, 0, -cy]} rotation={[0, (rotation * Math.PI) / 180, 0]}>
               {corners.map(([sx, sy]) => (
-                <group key={`${sx}${sy}`} position={[(sx * w) / 2, item.height_m + 0.03, (-sy * d) / 2]}>
+                <group key={`${sx}${sy}`} position={[(sx * w) / 2, handleY, (-sy * d) / 2]}>
                   <mesh raycast={() => null}>
-                    <boxGeometry args={[HANDLE_M, 0.06, HANDLE_M]} />
+                    <boxGeometry args={[HANDLE_M, 0.07, HANDLE_M]} />
                     <meshBasicMaterial color={colors.selectedEdge} />
                   </mesh>
                   <mesh
@@ -442,22 +588,37 @@ function Editing({
                     onPointerOut={() => !resize.current && (document.body.style.cursor = "")}
                     onClick={(event) => event.stopPropagation()}
                   >
-                    <boxGeometry args={[HANDLE_HIT_M, 0.02, HANDLE_HIT_M]} />
+                    <boxGeometry args={[HANDLE_HIT_M, 0.04, HANDLE_HIT_M]} />
                     <meshBasicMaterial transparent opacity={0} depthWrite={false} />
                   </mesh>
                 </group>
               ))}
             </group>
-            <Label text={`${w.toFixed(1)} × ${d.toFixed(1)}m`} position={[cx, 0.4, -(y0 - 0.55)]} size={0.42} tone="brand" />
+            <Label text={`${w.toFixed(1)} × ${d.toFixed(1)}m`} position={[cx, 0.38, -(y0 - 0.52)]} size={0.4} tone="brand" />
           </>
         );
       })()}
       {ghostFootprint && placing && (
-        <group position={[ghostFootprint.center[0] as number, 0, -(ghostFootprint.center[1] as number)]}>
-          <mesh position={[0, placing.height / 2, 0]}>
-            <boxGeometry args={[placing.size[0], placing.height, placing.size[1]]} />
-            <meshStandardMaterial color={collides(ghostBox) ? colors.invalid : colors.selectedFace} transparent opacity={0.75} />
-          </mesh>
+        <group
+          position={[ghostFootprint.center[0] as number, 0, -(ghostFootprint.center[1] as number)]}
+          rotation={[0, (placingRotation * Math.PI) / 180, 0]}
+          raycast={() => null}
+        >
+          <Prop3DObject
+            item={{
+              type: placing.type,
+              height_m: placing.height,
+              blocks_walking: placing.blocks,
+              model_preset: placing.modelAssetId ? null : placing.modelPreset,
+              color: placing.modelAssetId ? null : placing.color,
+              model_asset_id: placing.modelAssetId ?? null,
+            }}
+            footprint={ghostFootprint}
+            invalid={collides(ghostBox)}
+            ghost
+            selectedColor={colors.selectedEdge}
+            invalidColor={colors.invalid}
+          />
         </group>
       )}
       {objects.map((item) => {
@@ -476,7 +637,7 @@ function Editing({
       {showNarrow &&
         report.narrow_zones.map((zone, index) => (
           <group key={index}>
-            <Slab polygon={{ exterior: zone as [number, number][] }} color={colors.narrow} opacity={0.95} lift={0.02} />
+            <Slab polygon={{ exterior: zone as [number, number][] }} color={colors.narrow} opacity={view === "render" ? 0.55 : 0.95} lift={0.02} />
             <Line
               points={[...(zone as Point[]), (zone as Point[])[0]].map(([x, y]) => [x, 0.035, -y] as [number, number, number])}
               color={colors.narrowEdge}
@@ -494,15 +655,20 @@ function Editing({
 export default function LayoutScene({
   floor,
   glbUrl,
+  bundle = null,
   doc,
   report,
   selectedId,
   selectedZoneId,
   placing,
+  placingRotation = 0,
   drawingZone,
   view,
   showZones = true,
   showNarrow = true,
+  showLabels = true,
+  showCeiling = false,
+  showRoomProps = false,
   zoom = null,
   onSelect,
   onMove,
@@ -512,15 +678,20 @@ export default function LayoutScene({
 }: {
   floor: Floor;
   glbUrl: string | null;
+  bundle?: ResolvedVenueBundle | null;
   doc: LayoutDoc;
   report: LayoutReport;
   selectedId: string | null;
   selectedZoneId: string | null;
   placing: CatalogItem | null;
+  placingRotation?: number;
   drawingZone: boolean;
   view: ViewMode;
   showZones?: boolean;
   showNarrow?: boolean;
+  showLabels?: boolean;
+  showCeiling?: boolean;
+  showRoomProps?: boolean;
   zoom?: ZoomCommand | null;
   onSelect: (id: string | null) => void;
   onMove: (id: string, center: Point) => void;
@@ -536,30 +707,115 @@ export default function LayoutScene({
   }, [floor]);
 
   const colors = useMemo(sceneColors, []);
+  const [, setBakedParts] = useState<SceneParts | null>(null);
+  const onBakedParts = useCallback((parts: SceneParts) => setBakedParts(parts), []);
+
+  const isRender = view === "render";
+  const useBaked = isRender && Boolean(bundle);
+  const bakedTuning = useMemo(() => defaultTuning(bundle?.manifest.three.toneMappingExposure ?? 1.0), [bundle]);
+  const center: [number, number] = [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2];
+  const span = Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]) + 4;
+  const bg = useBaked ? "#0d0a08" : isRender ? "#1b1d22" : colors.background;
 
   return (
-    <Canvas onCreated={({ gl }) => (gl.localClippingEnabled = true)} dpr={[1, 2]}>
-      <color attach="background" args={[colors.background]} />
-      <ambientLight intensity={1.3} />
-      <directionalLight position={[12, 30, 18]} intensity={1.6} />
-      <Camera view={view} bounds={bounds} zoom={zoom} />
-      {glbUrl && (
-        <Suspense fallback={null}>
-          <VenueModel url={glbUrl} />
-        </Suspense>
+    <Canvas shadows={isRender && !useBaked} onCreated={({ gl }) => (gl.localClippingEnabled = true)} dpr={[1, 2]}>
+      <color attach="background" args={[bg]} />
+      <RendererSync view={view} hasBaked={useBaked} exposure={bakedTuning.exposure} />
+
+      {/* 조명 구성: 고화질 베이크 번들 / 일반 스튜디오 3D 렌더 / 2D·3D 도면 */}
+      {useBaked && bundle ? (
+        <>
+          <PubEnvironment emitters={bundle.config?.env_emitters ?? []} center={center} gain={bakedTuning.emitterGain} />
+          <PropLights lights={bundle.config?.prop_lights ?? []} gain={bakedTuning.propLights} fill={Math.max(bakedTuning.propFill, 0.5)} />
+          <directionalLight position={[center[0] + 8, 18, -center[1] + 10]} intensity={0.45} color="#fff2de" />
+          <ContactShadows
+            position={[center[0], 0.006, -center[1]]}
+            scale={span}
+            blur={1.8}
+            far={2.6}
+            opacity={0.48}
+            frames={1}
+            resolution={512}
+          />
+        </>
+      ) : isRender ? (
+        <>
+          <Environment frames={1} resolution={128}>
+            <color attach="background" args={["#262421"]} />
+            <Lightformer form="rect" intensity={1.8} color="#fff3e0" position={[0, 8, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[14, 14, 1]} />
+            <Lightformer form="rect" intensity={0.7} color="#cfe0f5" position={[10, 4, 10]} scale={[10, 6, 1]} />
+            <Lightformer form="rect" intensity={0.5} color="#ffd9b3" position={[-10, 4, -8]} scale={[10, 6, 1]} />
+          </Environment>
+          <hemisphereLight args={["#fff5e8", "#3a3530", 0.72]} />
+          <directionalLight
+            position={[center[0] + 10, 22, -center[1] + 12]}
+            intensity={1.35}
+            color="#fff8ee"
+            castShadow
+            shadow-mapSize={[1024, 1024]}
+            shadow-bias={-0.0005}
+          />
+          <directionalLight position={[center[0] - 12, 14, -center[1] - 10]} intensity={0.4} color="#d4e3f7" />
+          <ContactShadows
+            position={[center[0], 0.006, -center[1]]}
+            scale={span}
+            blur={2.0}
+            far={2.8}
+            opacity={0.42}
+            frames={1}
+            resolution={512}
+          />
+        </>
+      ) : (
+        <>
+          <ambientLight intensity={1.25} />
+          <directionalLight position={[12, 30, 18]} intensity={1.45} />
+        </>
       )}
-      {(floor.spaces as Space[]).map((space) => (
-        <Slab key={space.id} polygon={{ exterior: space.boundary as [number, number][] }} color={colors.floor} lift={0.004} />
-      ))}
-      <Doors floor={floor} colors={colors} />
+
+      <Camera view={view} bounds={bounds} zoom={zoom} />
+
+      {/* 공간 모델: 고화질 베이크 번들 vs 스타일드 화이트박스 vs 1.4m 컷어웨이 도면 */}
+      {useBaked && bundle ? (
+        <Suspense fallback={null}>
+          <BakedModels
+            urls={bundle.glb}
+            assetBase={bundle.assetBase}
+            manifest={bundle.manifest}
+            tuning={bakedTuning}
+            dollhouse={!showCeiling}
+            showProps={showRoomProps}
+            onParts={onBakedParts}
+          />
+        </Suspense>
+      ) : isRender && glbUrl ? (
+        <Suspense fallback={null}>
+          <StyledWhiteboxModel url={glbUrl} showCeiling={showCeiling} />
+        </Suspense>
+      ) : glbUrl ? (
+        <Suspense fallback={null}>
+          <CutawayVenueModel url={glbUrl} />
+        </Suspense>
+      ) : null}
+
+      {/* 평면/3D 도면에서는 흰 바닥 슬래브를 깔고, 3D 렌더에서는 실제 공간 바닥 재질이 보이도록 생략합니다 */}
+      {!isRender &&
+        (floor.spaces as Space[]).map((space) => (
+          <Slab key={space.id} polygon={{ exterior: space.boundary as [number, number][] }} color={colors.floor} lift={0.004} />
+        ))}
+
+      <Doors floor={floor} colors={colors} dimmed={isRender} />
       {showZones && <ZoneLayer zones={(doc.zones ?? []) as Zone[]} selectedZoneId={selectedZoneId} colors={colors} />}
       <Editing
         doc={doc}
         report={report}
         selectedId={selectedId}
         placing={placing}
+        placingRotation={placingRotation}
         drawingZone={drawingZone}
         showNarrow={showNarrow}
+        showLabels={showLabels}
+        view={view}
         colors={colors}
         onSelect={onSelect}
         onMove={onMove}

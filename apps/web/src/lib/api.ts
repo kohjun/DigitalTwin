@@ -28,6 +28,8 @@ export type LayoutBrief = Schemas["LayoutBrief"];
 export type LayoutContext = Schemas["LayoutContext"];
 export type LayoutOut = Schemas["LayoutOut"];
 export type LayoutDoc = Schemas["LayoutDoc"];
+export type StudioOut = Schemas["StudioOut"];
+export type WalkthroughOut = Schemas["WalkthroughOut"];
 export type LayoutObject = Schemas["LayoutObject"];
 export type Zone = Schemas["Zone"];
 export type LayoutReport = Schemas["LayoutReport"];
@@ -109,6 +111,7 @@ export const api = {
   listEvents: () => request<EventOut[]>("/events"),
   getEvent: (id: string) => request<EventOut>(`/events/${id}`),
   createEvent: (body: EventCreate) => request<EventOut>("/events", jsonBody(body, "POST")),
+  openStudio: (versionId: string) => request<StudioOut>(`/venue-versions/${versionId}/studio`, { method: "POST" }),
   createLayout: (eventId: string, name: string, copyFrom: string | null) =>
     request<LayoutBrief>(`/events/${eventId}/layouts`, jsonBody({ name, copy_from_layout_id: copyFrom }, "POST")),
   getLayout: (id: string) => request<LayoutContext>(`/layouts/${id}`),
@@ -147,4 +150,8 @@ export const api = {
   deleteBehaviorModel: (id: string) => request<void>(`/behavior-models/${id}`, { method: "DELETE" }),
   assetUrl: (assetId: string) => `${BASE}/assets/${assetId}/content`,
   artifactUrl: (artifactId: string) => `${BASE}/artifacts/${artifactId}/content`,
+  /** 실내 둘러보기: 공간 버전만(배치 없음) */
+  venueWalkthrough: (versionId: string) => request<WalkthroughOut>(`/venue-versions/${versionId}/walkthrough`),
+  /** 실내 둘러보기: 배치안 head 리비전 그대로. revision이 head와 다르면 409 */
+  layoutWalkthrough: (layoutId: string, revision?: number) => request<WalkthroughOut>(`/layouts/${layoutId}/walkthrough${revision === undefined ? "" : `?revision=${revision}`}`),
 };

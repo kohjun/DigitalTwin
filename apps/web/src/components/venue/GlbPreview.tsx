@@ -2,64 +2,94 @@
 
 import { OrbitControls } from "@react-three/drei";
 import { Canvas, useLoader, useThree } from "@react-three/fiber";
-import { Suspense, useEffect, useLayoutEffect, useRef } from "react";
+import dynamic from "next/dynamic";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentRef } from "react";
 import * as THREE from "three";
+import { isolate } from "@/components/walkthrough/isolate";
+import { escapeMayClose } from "@/components/walkthrough/pointerLock";
 import { token } from "@/lib/tokens";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+
+// 둘러보기(1·3인칭·전체 보기)는 고를 때만 불러옵니다. GLB는 isolate()로 복제해 쓰므로 아래 모델 확인과 서로 영향이 없습니다.
+const VenueWalkthrough = dynamic(() => import("@/components/walkthrough/ApiWalkthrough").then((m) => m.VenueWalkthrough), {
+  ssr: false,
+  loading: () => <div className="gp-walk-loading et-caption et-muted">둘러보기를 준비하는 중…</div>,
+});
+
+type View = "model" | "walk";
 
 function Model({ url }: { url: string }) {
   const gltf = useLoader(GLTFLoader, url);
   const camera = useThree((state) => state.camera);
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
 
-  useLayoutEffect(() => {
-    // 내부가 보이도록 천장은 숨깁니다.
-    gltf.scene.traverse((node) => {
+  const iso = useMemo(() => {
+    const cloned = isolate(gltf, "glb_preview");
+    cloned.root.traverse((node) => {
       if (node.name.toLowerCase().includes("ceiling")) node.visible = false;
     });
+    return cloned;
   }, [gltf]);
 
+  useEffect(() => () => iso.dispose(), [iso]);
+
   useEffect(() => {
-    const box = new THREE.Box3().setFromObject(gltf.scene);
+    const box = new THREE.Box3().setFromObject(iso.root);
     const center = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
     const span = Math.max(size.x, size.z);
     camera.position.set(center.x, span * 0.8, center.z + span * 0.95);
     controls.current?.target.set(center.x, 0, center.z);
     controls.current?.update();
-  }, [gltf, camera]);
+  }, [iso, camera]);
 
   return (
     <>
-      <primitive object={gltf.scene} />
+      <primitive object={iso.root} />
       <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={0.12} />
     </>
   );
 }
 
-export default function GlbPreview({ url, onClose }: { url: string; onClose: () => void }) {
+/** versionId를 주면 "모델 확인 / 둘러보기" 전환이 생깁니다(기본은 모델 확인). */
+export default function GlbPreview({ url, versionId, onClose }: { url: string; versionId?: string; onClose: () => void }) {
+  const [view, setView] = useState<View>("model");
   return (
     <div className="et-scrim" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div className="gp-modal" role="dialog" aria-modal="true" aria-label="3D 모델 확인" onKeyDown={(event) => event.key === "Escape" && onClose()}>
+      <div className="gp-modal" role="dialog" aria-modal="true" aria-label="3D 모델 확인" onKeyDown={(event) => event.key === "Escape" && escapeMayClose() && onClose()}>
       <header className="gp-modal__head">
         <strong className="t-heading">3D 모델 확인</strong>
+        {versionId && (
+          <div className="et-seg" role="group" aria-label="보기 방식">
+            <button type="button" className="et-seg__btn" aria-pressed={view === "model"} onClick={() => setView("model")}>
+              모델 확인
+            </button>
+            <button type="button" className="et-seg__btn" aria-pressed={view === "walk"} onClick={() => setView("walk")}>
+              둘러보기
+            </button>
+          </div>
+        )}
         <span className="et-caption et-muted" style={{ flex: 1 }}>
-          천장은 숨겨서 표시합니다. 실제 공간 사진과 비교해 보세요.
+          {view === "model" ? "천장은 숨겨서 표시합니다. 실제 공간 사진과 비교해 보세요." : "1인칭·3인칭으로 걸어 보거나 전체 보기로 돌려 보세요. 화면을 클릭하면 마우스로 시점을 돌립니다."}
         </span>
         <button type="button" className="et-btn et-btn--secondary et-btn--sm" onClick={onClose} autoFocus>
           닫기
         </button>
       </header>
       <div className="gp-modal__body">
-        <Canvas camera={{ fov: 42, near: 0.1, far: 800, position: [10, 20, 30] }} dpr={[1, 2]}>
-          <color attach="background" args={[token("canvas-bg")]} />
-          <ambientLight intensity={1.2} />
-          <directionalLight position={[12, 30, 18]} intensity={1.8} />
-          <Suspense fallback={null}>
-            <Model url={url} />
-          </Suspense>
-        </Canvas>
+        {view === "walk" && versionId ? (
+          <VenueWalkthrough versionId={versionId} glbUrl={url} />
+        ) : (
+          <Canvas camera={{ fov: 42, near: 0.1, far: 800, position: [10, 20, 30] }} dpr={[1, 2]}>
+            <color attach="background" args={[token("canvas-bg")]} />
+            <ambientLight intensity={1.2} />
+            <directionalLight position={[12, 30, 18]} intensity={1.8} />
+            <Suspense fallback={null}>
+              <Model url={url} />
+            </Suspense>
+          </Canvas>
+        )}
       </div>
       </div>
     </div>

@@ -32,9 +32,9 @@ type WalkSource = {
 
 manifest가 없거나 manifest의 노드에 UV1이 없으면 whitebox로 내려갑니다. 조명·톤은 기존 `GlbPreview`와 같고, 환경광·스폿·글로우·가구 합치기는 끕니다. 도메인 GLB 노드 이름(`walls`, `columns`, `ceiling`)이 스프링 암 대상 정규식 `^(wall|col|ceiling)`과 돌하우스 천장 숨김 규칙에 그대로 맞습니다. 스폰·경계는 API가 주고, API가 실패하면 가장 큰 공간 중심과 GLB 바운딩 박스로 시작하며 HUD에 안내합니다.
 
-## 3. LayoutScene 무수정과 캐시 격리
+## 3. LayoutScene과 캐시 격리
 
-- `LayoutScene.tsx`는 바꾸지 않습니다(1.4m 컷어웨이, Slab, 편집). 진입점은 `LayoutEditor`의 "평면 / 3D" 옆 "현재 배치 그대로 둘러보기" 버튼입니다.
+- 처음 계획은 `LayoutScene.tsx`를 바꾸지 않는 것이었지만, 4-4 이후 "3D 렌더" 보기(고화질 번들을 편집 화면에 얹음)와 공용 소품 모델(`components/three/PropModels.tsx`) 때문에 `LayoutScene`도 바뀌었습니다. 편집 기능(1.4m 컷어웨이, Slab, 끌어 옮기기)은 그대로입니다. 둘러보기 진입점은 `LayoutEditor` 시점 전환 옆 "현재 배치 그대로 둘러보기" 버튼입니다.
 - 둘러보기 중에는 `LayoutEditor`가 같은 자리에 `LayoutScene` 대신 `WalkthroughView`를 렌더합니다. WebGL 컨텍스트가 하나뿐이라 같은 객체를 두 캔버스가 다투지 않습니다.
 - `isolate(gltf)`: `gltf.scene`을 직접 올리지 않고 `scene.clone(true)` 후 재질을 중복 없이 `clone()`합니다. 복제 재질은 `clippingPlanes = null`, `side`는 `gltf.parser.associations`로 찾은 원본 glTF `doubleSided`, 모든 노드 `visible = true`로 되돌립니다. 지오메트리·텍스처는 읽기 전용으로만 공유하고, 언마운트 때 복제 재질과 합친 지오메트리만 해제합니다. 개발 모드에서 원본 재질이 바뀌면 경고합니다.
 - **배치안에서 들어갈 때(`layout`이 있을 때) 고화질 번들의 기본 가구(`room_props.glb`)는 숨긴 채 시작합니다.** 사용자가 배치한 `layout.objects`와 겹치지 않게 하려는 것입니다. HUD에는 "기존 가구 표시" 토글만 둡니다. 가구 접촉 그림자도 가구를 켤 때만 굽습니다.
@@ -47,8 +47,10 @@ LayoutEditor(doc, revision)
       compile_space(venue, head_doc)        # blocks_walking 시설물·door_states 반영
       → walkthrough_region(venue, compiled) # 외부 문 완충 구역을 벽 두께까지 자름
       → WalkthroughDoc
-  → collision.ts createWorld() + 시설물 박스(doc.objects, 클릭 불가)
+  → collision.ts createWorld() + LayoutObjects(doc.objects, 클릭 불가)
 ```
+
+- `LayoutObjects`는 편집기와 같은 소품 모델(`PropModels` 프리셋, 카탈로그 GLB, 사용자 업로드 GLB)로 그리고, 그 메시를 충돌체로 넘깁니다. 바닥 구역(`blocks_walking: false`이고 높이 5cm 이하)은 반투명으로만 그리고 충돌에서 뺍니다.
 
 - 도메인 `edt_domain/walkthrough.py`: `build_walkthrough(venue, layout=None) -> WalkthroughDoc`, `walkthrough_region`, `spawn_hint`, `geometry_digest`.
   - `polygons`: `[{outer, holes}]`, venue (x, y) 미터, 고리는 닫지 않음(스파이크 `collision.json`과 같은 형식).
@@ -71,8 +73,8 @@ LayoutEditor(doc, revision)
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
-| 4-1 | `edt_domain/walkthrough.py` + 읽기 전용 GET 2개 + 시험 + openapi 타입 | 완료, 검수 대기 |
-| 4-2 | `components/walkthrough/` 이식, `collision.ts` 시험, 개발용 `/walkthrough?bundle=` 페이지. `apps/web/tsconfig.json`에 `allowImportingTsExtensions`를 넣은 뒤 `pnpm --filter web build`(Next 프로덕션 빌드)까지 확인 | |
-| 4-3 | `GlbPreview` 둘러보기(화이트박스 폴백 검증) | |
-| 4-4 | `LayoutEditor` "현재 배치 그대로 둘러보기"(시설물 박스·충돌, 기본 가구 숨김 + "기존 가구 표시" 토글, `LayoutScene` 무수정 확인) | |
-| 4-5 | 고화질 번들 1단계(내보내기 스크립트, `index.json`, `bundle.json` 지오메트리 해시 비교) | |
+| 4-1 | `edt_domain/walkthrough.py` + 읽기 전용 GET 2개 + 시험 + openapi 타입 | 완료 (7346ed5) |
+| 4-2 | `components/walkthrough/` 이식, `collision.ts` 시험, 개발용 `/walkthrough?bundle=` 페이지. `apps/web/tsconfig.json`에 `allowImportingTsExtensions`를 넣은 뒤 `pnpm --filter web build`(Next 프로덕션 빌드)까지 확인 | 완료 (bd0b630) |
+| 4-3 | `GlbPreview` 둘러보기(화이트박스 폴백 검증) | 완료. 3D 소품 카탈로그·편집기 렌더 보기와 한 커밋 |
+| 4-4 | `LayoutEditor` "현재 배치 그대로 둘러보기"(배치 소품·충돌, 기본 가구 숨김 + "기존 가구 표시" 토글) | 완료. `LayoutScene`은 3절대로 바뀜 |
+| 4-5 | 고화질 번들 1단계(내보내기 스크립트, `index.json`, `bundle.json` 지오메트리 해시 비교) | 진행 중. 웹 조회(`resolveVenueBundle`)는 4-3·4-4와 함께 커밋, 실제 공간 번들 등록 스크립트는 실측값이 들어 있어 로컬에만 둠(gitignore) |
