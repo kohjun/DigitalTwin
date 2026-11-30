@@ -71,3 +71,9 @@ spikes/indoor_lookdev/pipeline/p4_register_*.py
 *.ksplat
 *.spz
 *.exr
+
+# ── spikes/outdoor_yeouido: 외부 3D 모델 원본(zip·SKP)·압축 해제물·변환 결과는 커밋하지 않습니다 ──
+# 파이프라인 코드를 추가할 때는 input/·output/만 무시하도록 좁힙니다(indoor_lookdev와 같은 방식).
+spikes/outdoor_yeouido/
+*.skp
+*.skb
