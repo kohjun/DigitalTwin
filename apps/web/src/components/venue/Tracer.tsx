@@ -12,6 +12,7 @@ import {
   DoorOpen,
   Grid2x2,
   Hexagon,
+  ImagePlus,
   Landmark,
   LayoutPanelLeft,
   MousePointer2,
@@ -20,6 +21,7 @@ import {
   Ruler,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Square,
   SquareDashed,
   TriangleAlert,
@@ -52,6 +54,8 @@ import PlanCanvas from "@/components/venue/PlanCanvas";
 import { TapeStart } from "@/components/venue/TapeStart";
 import type { TapeResult } from "@/components/venue/TapeStart";
 import { UploadGuide } from "@/components/venue/UploadGuide";
+import { resolveVenueBundle } from "@/components/walkthrough/source";
+import type { ResolvedVenueBundle } from "@/components/walkthrough/source";
 import { ApiError, api } from "@/lib/api";
 import type { DxfPreview, EditorState, Floor, Geometry, Measurement, Point, ReportOut, VenueOut, VersionOut } from "@/lib/api";
 import { calibrationScales, dist, ensureCcw, newId, rectPoints } from "@/lib/plan-geometry";
@@ -187,6 +191,8 @@ export default function Tracer({ versionId }: { versionId: string }) {
   const [pendingCal, setPendingCal] = useState<[Point, Point] | null>(null);
   const [pendingSpan, setPendingSpan] = useState<[Point, Point] | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [studioBusy, setStudioBusy] = useState(false);
+  const [bundle, setBundle] = useState<ResolvedVenueBundle | null>(null);
 
   const docRef = useRef<Doc | null>(null);
   const revision = useRef(0);
@@ -218,6 +224,11 @@ export default function Tracer({ versionId }: { versionId: string }) {
         const underlay = loaded.editor.underlay;
         const asset = underlay && loadedVenue.assets.find((a) => a.id === underlay.asset_id);
         if (asset && "dxf_key" in asset.meta) setDxf(await api.dxf(asset.id));
+        api
+          .venueWalkthrough(loaded.id)
+          .then((w) => resolveVenueBundle(loaded.id, w.walkthrough.geometry_sha256))
+          .then((resolved) => active && setBundle(resolved))
+          .catch(() => active && setBundle(null));
       } catch (caught) {
         if (active) setLoadError(message(caught, "공간을 불러오지 못했습니다. API 서버를 확인하세요."));
       }
@@ -358,42 +369,49 @@ export default function Tracer({ versionId }: { versionId: string }) {
   );
 
   async function upload(event: ChangeEvent<HTMLInputElement>, kind: string) {
-    const file = event.target.files?.[0];
+    const files = Array.from(event.target.files ?? []);
     event.target.value = "";
-    if (!file || !venue) return;
+    if (files.length === 0 || !venue) return;
     setBusy(true);
     try {
-      const asset = await api.uploadAsset(venue.id, kind, file);
-      if (kind === "floor_plan") {
-        const meta = asset.meta as PlanMeta;
-        const warned = (meta.warnings ?? []).some((w) => w.code === "LOW_RES");
-        if (meta.dxf_key) {
-          setDxf(await api.dxf(asset.id));
-          changeEditor({ underlay: { asset_id: asset.id, image_size: [0, 0], opacity: 0.6 }, calibrations: [] });
-          toast.success("DXF를 불러왔습니다", { sub: "닫힌 외곽선은 오른쪽 패널에서 공간으로 추가할 수 있습니다." });
-        } else if (meta.image_size && meta.pdf_kind === "vector" && meta.m_per_px) {
-          // 벡터 PDF + 축척 표기: 배율을 자동으로 맞추고 외곽선을 공간 후보로 보여 줍니다.
-          const [w, h] = meta.image_size;
-          setDxf(meta.outline_key ? await api.dxf(asset.id) : null);
-          changeEditor({
-            underlay: { asset_id: asset.id, image_size: meta.image_size, opacity: 0.6 },
-            calibrations: [
-              { p1: [0, 0], p2: [w, 0], real_m: w * meta.m_per_px },
-              { p1: [0, 0], p2: [0, h], real_m: h * meta.m_per_px },
-            ],
-          });
-          setTool("select");
-          toast.success(`벡터 PDF · 축척 1:${meta.scale_denominator}로 배율을 맞췄습니다`, { sub: "외곽선은 오른쪽 패널에서 공간으로 추가하고, 아는 치수 하나로 실측 대조해 확인하세요." });
-        } else if (meta.image_size) {
-          setDxf(null);
-          changeEditor({ underlay: { asset_id: asset.id, image_size: meta.image_size, opacity: 0.6 }, calibrations: [] });
-          setTool("calibrate");
-          const what = meta.pdf_kind === "vector" ? "벡터 PDF를 올렸습니다" : meta.pdf_kind === "raster" ? "스캔본 PDF를 이미지로 올렸습니다" : "도면을 올렸습니다";
-          if (warned) toast.error(`${what} · 해상도가 낮습니다`, { sub: "오른쪽 패널의 안내를 확인하세요. 고해상도 원본이 있으면 다시 올려 주세요." });
-          else toast.success(what, { sub: "치수를 아는 구간을 가로·세로로 하나씩 찍어 배율을 맞추세요." });
+      if (kind === "photo_ref") {
+        for (const file of files) {
+          await api.uploadAsset(venue.id, "photo_ref", file);
         }
+        toast.success(`공간 참고 사진 ${files.length}장을 저장했습니다`, { sub: "3D 공간 모델링·인테리어 스타일 참고 자료로 보관합니다." });
       } else {
-        toast.success("영상을 저장했습니다", { sub: "검수 자료로 보관합니다." });
+        const file = files[0];
+        const asset = await api.uploadAsset(venue.id, kind, file);
+        if (kind === "floor_plan") {
+          const meta = asset.meta as PlanMeta;
+          const warned = (meta.warnings ?? []).some((w) => w.code === "LOW_RES");
+          if (meta.dxf_key) {
+            setDxf(await api.dxf(asset.id));
+            changeEditor({ underlay: { asset_id: asset.id, image_size: [0, 0], opacity: 0.6 }, calibrations: [] });
+            toast.success("DXF를 불러왔습니다", { sub: "닫힌 외곽선은 오른쪽 패널에서 공간으로 추가할 수 있습니다." });
+          } else if (meta.image_size && meta.pdf_kind === "vector" && meta.m_per_px) {
+            const [w, h] = meta.image_size;
+            setDxf(meta.outline_key ? await api.dxf(asset.id) : null);
+            changeEditor({
+              underlay: { asset_id: asset.id, image_size: meta.image_size, opacity: 0.6 },
+              calibrations: [
+                { p1: [0, 0], p2: [w, 0], real_m: w * meta.m_per_px },
+                { p1: [0, 0], p2: [0, h], real_m: h * meta.m_per_px },
+              ],
+            });
+            setTool("select");
+            toast.success(`벡터 PDF · 축척 1:${meta.scale_denominator}로 배율을 맞췄습니다`, { sub: "외곽선은 오른쪽 패널에서 공간으로 추가하고, 아는 치수 하나로 실측 대조해 확인하세요." });
+          } else if (meta.image_size) {
+            setDxf(null);
+            changeEditor({ underlay: { asset_id: asset.id, image_size: meta.image_size, opacity: 0.6 }, calibrations: [] });
+            setTool("calibrate");
+            const what = meta.pdf_kind === "vector" ? "벡터 PDF를 올렸습니다" : meta.pdf_kind === "raster" ? "스캔본 PDF를 이미지로 올렸습니다" : "도면을 올렸습니다";
+            if (warned) toast.error(`${what} · 해상도가 낮습니다`, { sub: "오른쪽 패널의 안내를 확인하세요. 고해상도 원본이 있으면 다시 올려 주세요." });
+            else toast.success(what, { sub: "치수를 아는 구간을 가로·세로로 하나씩 찍어 배율을 맞추세요." });
+          }
+        } else {
+          toast.success("영상을 저장했습니다", { sub: "3D 공간 참고 및 검수 자료로 보관합니다." });
+        }
       }
       setVenue(await api.getVenue(venue.id));
     } catch (caught) {
@@ -540,6 +558,25 @@ export default function Tracer({ versionId }: { versionId: string }) {
     }
   }
 
+  async function open3DStudio() {
+    if (!version) return;
+    if (version.status !== "approved") {
+      setTab("review");
+      toast.info("먼저 공간을 승인하면 3D 공간 꾸미기·배치를 시작할 수 있습니다", {
+        sub: "오른쪽 검수 탭에서 3D 모델 생성·확인 후 승인하세요.",
+      });
+      return;
+    }
+    setStudioBusy(true);
+    try {
+      const studio = await api.openStudio(version.id);
+      router.push(`/layouts/${studio.layout_id}?view=render`);
+    } catch (caught) {
+      toast.error(message(caught, "3D 공간 꾸미기 화면을 열지 못했습니다."));
+      setStudioBusy(false);
+    }
+  }
+
   const measuredRefs = useMemo(() => new Set(measurements.map((m) => m.target_ref)), [measurements]);
   const spans = useMemo(
     () =>
@@ -588,15 +625,27 @@ export default function Tracer({ versionId }: { versionId: string }) {
           <span className="et-topbar__title">{venue.name} · 공간 등록</span>
         </div>
         <div className="et-vsep" />
-        <ol className="et-steps tr-steps" aria-label="등록 단계">
-          {["도면 올리기", "벽 그리기·실측 치수", "검수·승인"].map((name, i) => (
-            <li key={name} className={cx("et-step", (i + 1 < step || (version.status === "approved" && i === 2)) && "is-done", i + 1 === step && version.status !== "approved" && "is-current")}>
-              <span className="et-step__n">{i + 1 < step || (version.status === "approved" && i === 2) ? <Check className="et-ico et-ico--sm" aria-hidden="true" /> : i + 1}</span>
-              <button type="button" className="tr-step-btn" onClick={() => setTab(i === 2 ? "review" : "props")}>
-                {name}
-              </button>
-            </li>
-          ))}
+        <ol className="et-steps tr-steps" aria-label="등록 및 꾸미기 단계">
+          {["도면 올리기", "벽 그리기·실측 치수", "검수·승인", "3D 꾸미기·배치"].map((name, i) => {
+            const approved = version.status === "approved";
+            const isDone = approved ? i < 3 : i + 1 < step;
+            const isCurrent = approved ? i === 3 : i + 1 === step;
+            return (
+              <li key={name} className={cx("et-step", isDone && "is-done", isCurrent && "is-current")}>
+                <span className="et-step__n">{isDone ? <Check className="et-ico et-ico--sm" aria-hidden="true" /> : i + 1}</span>
+                <button
+                  type="button"
+                  className="tr-step-btn"
+                  onClick={() => {
+                    if (i === 3) void open3DStudio();
+                    else setTab(i === 2 ? "review" : "props");
+                  }}
+                >
+                  {name}
+                </button>
+              </li>
+            );
+          })}
         </ol>
         <span className="ed-spacer" />
         {!readOnly && (
@@ -618,9 +667,14 @@ export default function Tracer({ versionId }: { versionId: string }) {
           </>
         )}
         {readOnly && version.status === "approved" && (
-          <Button size="sm" variant="primary" icon={<CopyPlus className="et-ico" />} loading={busy} onClick={() => void newVersion()}>
-            수정용 새 버전 만들기
-          </Button>
+          <>
+            <Button size="sm" variant="primary" icon={<Sparkles className="et-ico" />} loading={studioBusy} onClick={() => void open3DStudio()}>
+              3D 공간 꾸미기 · 배치
+            </Button>
+            <Button size="sm" variant="secondary" icon={<CopyPlus className="et-ico" />} loading={busy} onClick={() => void newVersion()}>
+              새 버전
+            </Button>
+          </>
         )}
       </header>
 
@@ -908,26 +962,58 @@ export default function Tracer({ versionId }: { versionId: string }) {
               )}
 
               <section className="et-stack" style={{ gap: 8 }}>
-                <div className="et-label">검수 자료</div>
+                <div className="et-label">3D 공간 참고 자료 (영상 · 사진)</div>
                 <p className="et-caption et-muted" style={{ margin: 0 }}>
-                  출입구와 벽을 천천히 찍은 스마트폰 영상을 첨부합니다. 치수 계산에는 쓰지 않습니다. 첨부 영상 {venue.assets.filter((a) => a.kind.startsWith("video_")).length}개
+                  도면과 함께 내부를 찍은 영상·사진을 모아두면 3D 공간 제작과 인테리어·가구 배치에 참고할 수 있습니다. 영상{" "}
+                  {venue.assets.filter((a) => a.kind.startsWith("video_")).length}개 · 사진{" "}
+                  {venue.assets.filter((a) => a.kind === "photo_ref").length}장
                 </p>
-                {!readOnly && (
-                  <label className="et-btn et-btn--secondary et-btn--sm tr-file">
-                    <Video className="et-ico" aria-hidden="true" /> 영상 첨부
+                <div className="et-row">
+                  <label className={cx("et-btn et-btn--secondary et-btn--sm tr-file", busy && "is-busy")}>
+                    <Video className="et-ico et-ico--sm" aria-hidden="true" /> 영상 첨부
                     <input type="file" accept="video/mp4,video/quicktime" onChange={(e) => void upload(e, "video_overview")} disabled={busy} />
                   </label>
-                )}
+                  <label className={cx("et-btn et-btn--secondary et-btn--sm tr-file", busy && "is-busy")}>
+                    <ImagePlus className="et-ico et-ico--sm" aria-hidden="true" /> 공간 사진 첨부
+                    <input type="file" accept="image/png,image/jpeg" multiple onChange={(e) => void upload(e, "photo_ref")} disabled={busy} />
+                  </label>
+                </div>
+                {(() => {
+                  const photos = venue.assets.filter((a) => a.kind === "photo_ref");
+                  if (photos.length === 0) return null;
+                  return (
+                    <div className="tr-photo-grid">
+                      {photos.map((photo) => (
+                        <a key={photo.id} href={api.assetUrl(photo.id)} target="_blank" rel="noreferrer" className="tr-photo-thumb" title={String(photo.meta?.filename ?? "공간 사진")}>
+                          <img src={api.assetUrl(photo.id)} alt={String(photo.meta?.filename ?? "공간 참고 사진")} />
+                        </a>
+                      ))}
+                    </div>
+                  );
+                })()}
               </section>
 
-              <section className="et-stack" style={{ gap: 6 }}>
-                <div>
+              <section className="et-stack" style={{ gap: 8 }}>
+                <div className="et-label">3D 모델 및 공간 꾸미기</div>
+                {bundle && (
+                  <Banner tone="info" compact title="고화질 3D 공간 렌더 연결됨">
+                    베이크 조명·재질이 적용된 3D 공간({bundle.slug})이 준비되어 있습니다.
+                  </Banner>
+                )}
+                <div className="et-row">
                   <Button icon={<Box className="et-ico" />} loading={busy} onClick={() => void compile()}>
                     3D 모델 생성·확인
                   </Button>
+                  {version.status === "approved" && (
+                    <Button variant="primary" icon={<Sparkles className="et-ico" />} loading={studioBusy} onClick={() => void open3DStudio()}>
+                      3D 공간 꾸미기 · 배치
+                    </Button>
+                  )}
                 </div>
                 <p className="et-caption et-muted" style={{ margin: 0 }}>
-                  승인 전에 현재 내용의 3D 모델을 생성해 확인해야 합니다. 승인된 버전은 수정할 수 없습니다.
+                  {version.status === "approved"
+                    ? "3D 공간에 의자·테이블·소파·조명·커스텀 .glb를 검색·드래그해 배치하고 저장한 뒤 행사 시뮬레이션과 둘러보기에 바로 쓸 수 있습니다."
+                    : "승인 전에 3D 모델을 생성해 확인하세요. 승인 완료 후 3D 공간 꾸미기·가구 배치를 바로 시작할 수 있습니다."}
                 </p>
               </section>
             </div>
@@ -935,7 +1021,7 @@ export default function Tracer({ versionId }: { versionId: string }) {
         </SidePanel>
       </div>
 
-      {previewUrl && <GlbPreview url={previewUrl} onClose={() => setPreviewUrl(null)} />}
+      {previewUrl && <GlbPreview url={previewUrl} versionId={versionId} onClose={() => setPreviewUrl(null)} />}
       {guideOpen && <UploadGuide onClose={() => setGuideOpen(false)} />}
     </div>
   );
