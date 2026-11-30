@@ -247,6 +247,9 @@ export function SimulationSection({ sim, eventId }: { sim: Simulation; eventId: 
       )}
       {batch && (batch.status === "succeeded" || batch.status === "degraded") && (
         <div className="et-row">
+          {batch.representative_run_id && (
+            <LinkButton href={`/simulations/${batch.representative_run_id}`}>3D 라이브 시뮬레이터</LinkButton>
+          )}
           <LinkButton href={`/simulation-batches/${batch.id}`}>결과 보기</LinkButton>
           <LinkButton href={`/events/${eventId}/compare`}>배치안 비교</LinkButton>
           <LinkButton href={`/events/${eventId}/validation`}>현장 검증</LinkButton>
