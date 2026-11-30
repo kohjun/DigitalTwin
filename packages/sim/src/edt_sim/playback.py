@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 from edt_domain.geometry import footprint_polygon, queue_positions
-from edt_domain.schema import OpenService
+from edt_domain.schema import OpenService, RectFootprint
 from shapely.geometry import Polygon
 
 from .model import State
@@ -50,19 +50,40 @@ def build_scene(case: Case, result: RunResult) -> dict:
 
     objects, queues, areas = [], [], []
     for obj in case.layout.objects:
-        objects.append(
-            {
-                "id": obj.id,
-                "type": obj.type,
-                "label": obj.label,
-                "polygon": _polygon(footprint_polygon(obj.footprint)),
-                "height_m": obj.height_m,
-            }
-        )
+        entry: dict = {
+            "id": obj.id,
+            "type": obj.type,
+            "label": obj.label,
+            "polygon": _polygon(footprint_polygon(obj.footprint)),
+            "height_m": obj.height_m,
+            "blocks_walking": obj.blocks_walking,
+            "model_preset": obj.model_preset,
+            "color": obj.color,
+            "model_asset_id": obj.model_asset_id,
+        }
+        if isinstance(obj.footprint, RectFootprint):
+            entry["center"] = [round(obj.footprint.center[0], 3), round(obj.footprint.center[1], 3)]
+            entry["size"] = [round(obj.footprint.size[0], 3), round(obj.footprint.size[1], 3)]
+            entry["rotation_deg"] = round(obj.footprint.rotation_deg, 2)
+        objects.append(entry)
         if isinstance(obj.service, OpenService):
             areas.append({"id": obj.id, "polygon": _polygon(Polygon(obj.service.area))})
         elif obj.service is not None:
             queues.append({"id": obj.id, "points": [[round(x, 3), round(y, 3)] for x, y in queue_positions(obj.service.queue)]})
+
+    staff = [
+        {
+            "id": s.id,
+            "role": s.role,
+            "assigned_object": s.assigned_object,
+            "position": [round(s.position[0], 3), round(s.position[1], 3)],
+        }
+        for s in case.layout.staff
+    ]
+    zones = [
+        {"id": z.id, "label": z.label, "points": [[round(x, 3), round(y, 3)] for x, y in z.polygon]}
+        for z in case.layout.zones
+    ]
 
     return {
         "bounds": [round(v, 3) for v in space.walkable.bounds],
@@ -74,6 +95,8 @@ def build_scene(case: Case, result: RunResult) -> dict:
         "objects": objects,
         "queues": queues,
         "open_areas": areas,
+        "staff": staff,
+        "zones": zones,
         "portals": [
             {"id": p.opening_id, "is_entry": p.is_entry, "is_exit": p.is_exit, "apron": _polygon(p.apron)}
             for p in space.portals

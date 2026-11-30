@@ -12,8 +12,9 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import dto
 from .event_models import Event, Layout, LayoutRevision
-from .models import DerivedArtifact, Venue, VenueVersion
+from .models import DerivedArtifact, Venue, VenueAsset, VenueVersion
 
 
 class EventCreate(BaseModel):
@@ -37,6 +38,7 @@ class LayoutBrief(BaseModel):
 
 class EventOut(BaseModel):
     id: uuid.UUID
+    venue_id: uuid.UUID
     venue_version_id: uuid.UUID
     venue_name: str
     venue_tier: str | None
@@ -49,6 +51,12 @@ class EventOut(BaseModel):
     staff_count: int
     flow_mode: str
     layouts: list[LayoutBrief]
+
+
+class StudioOut(BaseModel):
+    event_id: uuid.UUID
+    layout_id: uuid.UUID
+    created: bool
 
 
 class LayoutCreate(BaseModel):
@@ -82,6 +90,7 @@ class LayoutContext(BaseModel):
     event: EventOut
     venue_geometry: VenueGeometry
     glb_artifact_id: uuid.UUID | None
+    prop_assets: list[dto.AssetOut] = []
 
 
 def _empty_doc() -> dict:
@@ -103,6 +112,7 @@ def register(app: FastAPI, db_dependency, get_or_404) -> None:
         ]
         return EventOut(
             id=event.id,
+            venue_id=version.venue_id,
             venue_version_id=event.venue_version_id,
             venue_name=db.get(Venue, version.venue_id).name,
             venue_tier=version.fidelity_tier,
@@ -158,6 +168,40 @@ def register(app: FastAPI, db_dependency, get_or_404) -> None:
         db.commit()
         return LayoutBrief(id=layout.id, name=layout.name, revision=0, object_count=len(doc.get("objects", [])))
 
+    @app.post("/v1/venue-versions/{version_id}/studio")
+    def open_or_create_studio(version_id: uuid.UUID, db: db_dependency) -> StudioOut:
+        """승인된 공간 버전의 3D 꾸미기·배치 화면으로 바로 진입합니다. 기존 행사·배치안이 있으면 열고 없으면 기본 배치안을 만듭니다."""
+        version = get_or_404(db, VenueVersion, version_id)
+        if version.status != "approved":
+            raise HTTPException(422, "승인된 공간 버전에서만 3D 공간 꾸미기·배치를 시작할 수 있습니다")
+        existing = db.scalars(select(Event).where(Event.venue_version_id == version.id).order_by(Event.created_at.desc())).first()
+        if existing is not None:
+            if not existing.layouts:
+                layout = Layout(event_id=existing.id, name="3D 공간 배치안")
+                layout.revisions.append(LayoutRevision(number=0, doc=_empty_doc(), commands=[], actor={"kind": "user"}))
+                db.add(layout)
+                db.commit()
+                return StudioOut(event_id=existing.id, layout_id=layout.id, created=True)
+            return StudioOut(event_id=existing.id, layout_id=existing.layouts[0].id, created=False)
+        venue = db.get(Venue, version.venue_id)
+        event = Event(
+            venue_version_id=version.id,
+            name=f"{venue.name} 3D 공간 배치",
+            event_type=venue.venue_type or "party",
+            event_date=date.today(),
+            starts_at=time(10, 0),
+            ends_at=time(22, 0),
+            expected_participants=venue.declared_capacity or 50,
+            staff_count=2,
+            flow_mode="free",
+        )
+        layout = Layout(name="3D 공간 배치안")
+        layout.revisions.append(LayoutRevision(number=0, doc=_empty_doc(), commands=[], actor={"kind": "user"}))
+        event.layouts.append(layout)
+        db.add(event)
+        db.commit()
+        return StudioOut(event_id=event.id, layout_id=layout.id, created=True)
+
     @app.get("/v1/layouts/{layout_id}")
     def get_layout(layout_id: uuid.UUID, db: db_dependency) -> LayoutContext:
         layout = get_or_404(db, Layout, layout_id)
@@ -168,11 +212,15 @@ def register(app: FastAPI, db_dependency, get_or_404) -> None:
             .where(DerivedArtifact.venue_version_id == event.venue_version_id, DerivedArtifact.kind == "visual_glb")
             .order_by(DerivedArtifact.created_at.desc())
         ).first()
+        prop_rows = list(
+            db.scalars(select(VenueAsset).where(VenueAsset.kind == "prop_glb").order_by(VenueAsset.created_at.desc()))
+        )
         return LayoutContext(
             layout=layout_out(layout, layout.head_number, LayoutDoc.model_validate(head(db, layout).doc), geometry),
             event=event_out(db, event),
             venue_geometry=geometry,
             glb_artifact_id=artifact.id if artifact else None,
+            prop_assets=[dto.AssetOut(id=a.id, kind=a.kind, mime=a.mime, meta=a.meta, created_at=a.created_at) for a in prop_rows],
         )
 
     @app.post("/v1/layouts/{layout_id}/commands")

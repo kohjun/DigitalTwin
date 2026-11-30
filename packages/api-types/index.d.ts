@@ -56,6 +56,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/venue-versions/{version_id}/studio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Or Create Studio
+         * @description 승인된 공간 버전의 3D 꾸미기·배치 화면으로 바로 진입합니다. 기존 행사·배치안이 있으면 열고 없으면 기본 배치안을 만듭니다.
+         */
+        post: operations["open_or_create_studio_v1_venue_versions__version_id__studio_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/layouts/{layout_id}": {
         parameters: {
             query?: never;
@@ -1699,6 +1719,11 @@ export interface components {
              */
             id: string;
             /**
+             * Venue Id
+             * Format: uuid
+             */
+            venue_id: string;
+            /**
              * Venue Version Id
              * Format: uuid
              */
@@ -1975,6 +2000,11 @@ export interface components {
             venue_geometry: components["schemas"]["VenueGeometry"];
             /** Glb Artifact Id */
             glb_artifact_id: string | null;
+            /**
+             * Prop Assets
+             * @default []
+             */
+            prop_assets: components["schemas"]["AssetOut"][];
         };
         /** LayoutCreate */
         LayoutCreate: {
@@ -2037,6 +2067,12 @@ export interface components {
              * @default []
              */
             tags: string[];
+            /** Model Preset */
+            model_preset?: string | null;
+            /** Color */
+            color?: string | null;
+            /** Model Asset Id */
+            model_asset_id?: string | null;
         };
         /** LayoutOut */
         LayoutOut: {
@@ -2940,6 +2976,21 @@ export interface components {
             ];
             shift: components["schemas"]["Shift"];
         };
+        /** StudioOut */
+        StudioOut: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+            /** Created */
+            created: boolean;
+        };
         /** Swing */
         Swing: {
             /**
@@ -3052,6 +3103,12 @@ export interface components {
             blocks_walking?: boolean | null;
             /** Tags */
             tags?: string[] | null;
+            /** Model Preset */
+            model_preset?: string | null;
+            /** Color */
+            color?: string | null;
+            /** Model Asset Id */
+            model_asset_id?: string | null;
         };
         /** UpdateService */
         UpdateService: {
@@ -3489,6 +3546,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LayoutBrief"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_or_create_studio_v1_venue_versions__version_id__studio_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioOut"];
                 };
             };
             /** @description Validation Error */

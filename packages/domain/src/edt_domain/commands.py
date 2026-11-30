@@ -68,6 +68,10 @@ class UpdateObject(Doc):
     blocks_walking: bool | None = None
     # 관심 태그. 빈 목록이면 모두 지웁니다.
     tags: list[str] | None = None
+    # 3D 모델 프리셋·색상·사용자 GLB 자산. 빈 문자열("")을 보내면 기본값(None)으로 되돌립니다.
+    model_preset: str | None = None
+    color: str | None = None
+    model_asset_id: str | None = None
 
 
 class DeleteObject(Doc):
@@ -319,7 +323,14 @@ def _apply(doc: LayoutDoc, command, load_revision: Callable[[int], LayoutDoc] | 
             return _replace(doc, item.model_copy(update={"footprint": _rect(item).model_copy(update={"size": size})}))
         case UpdateObject(id=object_id) as update:
             item = _find(doc, object_id)
-            changes = {k: v for k, v in update.model_dump(exclude={"op", "id"}).items() if v is not None}
+            changes: dict[str, Any] = {}
+            for k, v in update.model_dump(exclude={"op", "id"}).items():
+                if v is None:
+                    continue
+                if k in ("model_preset", "color", "model_asset_id") and v == "":
+                    changes[k] = None
+                else:
+                    changes[k] = v
             return _replace(doc, item.model_copy(update=changes))
         case DeleteObject(id=object_id):
             _find(doc, object_id)

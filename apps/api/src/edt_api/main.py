@@ -30,6 +30,7 @@ PLAN_LIMIT_BYTES = 50 * 1024 * 1024
 VIDEO_LIMIT_BYTES = 1024 * 1024 * 1024
 ALLOWED = {
     "floor_plan": {"pdf", "png", "jpg", "dxf"},
+    "photo_ref": {"png", "jpg"},
     "video_overview": {"mp4"},
     "video_wall": {"mp4"},
     "video_ceiling": {"mp4"},
@@ -37,6 +38,7 @@ ALLOWED = {
     "video_door": {"mp4"},
     "video_fixture": {"mp4"},
     "model_glb": {"glb"},
+    "prop_glb": {"glb"},
 }
 MIME = {
     "pdf": "application/pdf",

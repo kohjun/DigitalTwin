@@ -153,6 +153,47 @@
         }
       }
     },
+    "/v1/venue-versions/{version_id}/studio": {
+      "post": {
+        "summary": "Open Or Create Studio",
+        "description": "승인된 공간 버전의 3D 꾸미기·배치 화면으로 바로 진입합니다. 기존 행사·배치안이 있으면 열고 없으면 기본 배치안을 만듭니다.",
+        "operationId": "open_or_create_studio_v1_venue_versions__version_id__studio_post",
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/layouts/{layout_id}": {
       "get": {
         "summary": "Get Layout",
@@ -4175,6 +4216,11 @@
             "format": "uuid",
             "title": "Id"
           },
+          "venue_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Venue Id"
+          },
           "venue_version_id": {
             "type": "string",
             "format": "uuid",
@@ -4241,6 +4287,7 @@
         "type": "object",
         "required": [
           "id",
+          "venue_id",
           "venue_version_id",
           "venue_name",
           "venue_tier",
@@ -4906,6 +4953,14 @@
               }
             ],
             "title": "Glb Artifact Id"
+          },
+          "prop_assets": {
+            "items": {
+              "$ref": "#/components/schemas/AssetOut"
+            },
+            "type": "array",
+            "title": "Prop Assets",
+            "default": []
           }
         },
         "type": "object",
@@ -5077,6 +5132,39 @@
             "type": "array",
             "title": "Tags",
             "default": []
+          },
+          "model_preset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Preset"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "model_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Asset Id"
           }
         },
         "additionalProperties": false,
@@ -7602,6 +7690,31 @@
         ],
         "title": "StaffAssignment"
       },
+      "StudioOut": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "layout_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Layout Id"
+          },
+          "created": {
+            "type": "boolean",
+            "title": "Created"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "layout_id",
+          "created"
+        ],
+        "title": "StudioOut"
+      },
       "Swing": {
         "properties": {
           "hinge": {
@@ -7887,6 +8000,39 @@
               }
             ],
             "title": "Tags"
+          },
+          "model_preset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Preset"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "model_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Asset Id"
           }
         },
         "additionalProperties": false,

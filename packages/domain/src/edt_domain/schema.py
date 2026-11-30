@@ -253,6 +253,10 @@ class LayoutObject(Doc):
     service: Service | None = None
     # 관심 태그(예: 업계, 체험, 먹거리, 굿즈). 참가자 유형의 관심 배수와 맞춰 방문 확률을 조정합니다.
     tags: list[str] = []
+    # 3D 모델 시각화 설정: 내장 프리셋 키, 색상(#hex), 사용자 업로드 GLB 자산 ID
+    model_preset: str | None = None
+    color: str | None = None
+    model_asset_id: str | None = None
 
 
 class Shift(Doc):
