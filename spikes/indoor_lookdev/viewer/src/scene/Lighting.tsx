@@ -39,7 +39,7 @@ const KINDS: Record<EmitterKind, { form: 'circle' | 'rect'; intensity: number; b
   screen: { form: 'rect', intensity: 0.5, boost: 1, min: 0.1 },
 }
 
-export const PubEnvironment = memo(function PubEnvironment({ config, gain }: { config: ViewerConfig; gain: number }) {
+export const PubEnvironment = memo(function PubEnvironment({ config, gain, resolution = 512 }: { config: ViewerConfig; gain: number; resolution?: number }) {
   const [cx, cy] = config.dollhouse.center
   const items = useMemo(
     () =>
@@ -57,15 +57,16 @@ export const PubEnvironment = memo(function PubEnvironment({ config, gain }: { c
     [config, cx, cy],
   )
   return (
-    <Environment frames={1} resolution={256} near={0.05} far={100}>
+    <Environment frames={1} resolution={resolution} near={0.05} far={100}>
       <color attach="background" args={['#060403']} />
       {/* 월워시로 밝아진 짙은 벽: 수평선 근처의 낮고 따뜻한 띠 */}
       {[0, 1, 2, 3].map((i) => {
         const a = (i * Math.PI) / 2
-        return <Lightformer key={`wall_${i}`} form="rect" intensity={0.12 * gain} color="#5a3d2b" position={[Math.cos(a) * 7, 0.2, Math.sin(a) * 7]} scale={[14, 2.4, 1]} />
+        const wallColor = i === 0 ? '#394a85' : '#63412c'
+        return <Lightformer key={`wall_${i}`} form="rect" intensity={0.14 * gain} color={wallColor} position={[Math.cos(a) * 7, 0.25, Math.sin(a) * 7]} scale={[14, 2.4, 1]} />
       })}
       {/* 바닥 반사광(가구 아랫면이 완전히 까맣게 죽지 않게) */}
-      <Lightformer form="rect" intensity={0.06 * gain} color="#3a281c" position={[0, -3, 0]} scale={[24, 24, 1]} />
+      <Lightformer form="rect" intensity={0.07 * gain} color="#3d2a1d" position={[0, -3, 0]} scale={[24, 24, 1]} />
       {items.map((item) => (
         <Lightformer key={item.key} form={item.form} intensity={item.intensity * gain} color={item.color} position={item.position} scale={item.scale} />
       ))}
@@ -223,11 +224,15 @@ export const PropEmitterGlows = memo(function PropEmitterGlows({ emitters, colli
     material.color.setScalar(gain)
   }, [material, gain])
   if (!geometry) return null
-  return <mesh name="prop_emitter_glows" geometry={geometry} material={material} renderOrder={2} layers={STATIC_LAYER} />
+  return <mesh name="prop_emitter_glows" geometry={geometry} material={material} renderOrder={2} layers={STATIC_LAYER} userData={{ skipAO: true }} />
 })
 
 export const PropContactShadows = memo(function PropContactShadows({ config }: { config: ViewerConfig }) {
   const [cx, cy] = config.dollhouse.center
   const [w, h] = config.dollhouse.size
-  return <ContactShadows frames={1} position={toThree(cx, cy, 0.004)} scale={[w + 1, h + 1]} resolution={2048} far={1.1} blur={2.2} opacity={0.6} color="#000000" />
+  return (
+    <group userData={{ skipAO: true }}>
+      <ContactShadows frames={1} position={toThree(cx, cy, 0.004)} scale={[w + 1, h + 1]} resolution={2048} far={1.1} blur={2.2} opacity={0.62} color="#000000" />
+    </group>
+  )
 })

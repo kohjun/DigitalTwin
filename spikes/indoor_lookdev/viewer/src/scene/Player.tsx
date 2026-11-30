@@ -1,14 +1,7 @@
 /**
- * 1인칭·3인칭 이동과 카메라. 위치·방향은 venue 좌표(x, y, 방위 = +x에서 반시계 라디안)로 들고,
+ * 1인칭·3인칭 이동, 부드러운 시점 글라이드, 회의용 자동 시네마틱 투어, 카메라 제어.
+ * 위치·방향은 venue 좌표(x, y, 방위 = +x에서 반시계 라디안)로 들고,
  * 그릴 때만 Three.js (x, 높이, -y)로 바꿉니다. 충돌은 collision.ts(원 반경 0.35 m)로 처리합니다.
- *
- * 마우스(FPS/TPS 게임 방식): 캔버스를 클릭하면 포인터 락에 들어가 마우스 이동만으로 시점을 돌립니다. ESC로 해제.
- * 해제 상태에서도 드래그로 돌릴 수 있습니다(짧은 클릭 = 락 진입, 끌기 = 드래그 회전). 감도는 HUD 슬라이더 배율.
- *
- * - 1인칭: 눈높이 1.65 m. 마우스로 좌우(방위)·상하(피치 ±77°), WASD·방향키로 시선 기준 이동.
- * - 3인칭: 마우스로 아바타 주위 궤도(피치 -69°~+20°), WASD·방향키로 카메라 방위 기준 이동, 아바타는 이동 방향을 부드럽게 봅니다.
- *   카메라는 아바타 가슴(1.5 m)에서 2.5–3.0 m 뒤(휠로 조절). *wall*·*col*·*ceiling* 메시에 광선 5개를 쏘는
- *   스프링 암으로 벽·천장 뒤로 빠지지 않게 당기고, 많이 막히면 위로 올려 내려다봅니다.
  */
 
 import { useFrame, useThree } from '@react-three/fiber'
@@ -31,10 +24,8 @@ const ARM_MAX = 3.0
 const ARM_PADDING = 0.25
 const WALK = 1.5
 const RUN = 3.0
-/** 라디안/픽셀. 포인터 락은 FPS 게임 기본값 근처(약 0.13°/px), 드래그는 화면을 잡아 끄는 느낌이 나게 더 큼 */
 const LOCK_SENS = 0.0022
 const DRAG_SENS = 0.0042
-/** 포인터 락 진입 직후 브라우저가 가끔 보내는 비정상적으로 큰 이동값은 버립니다 */
 const MAX_MOUSE_STEP_PX = 300
 const CLICK_MAX_PX = 6
 const CLICK_MAX_MS = 400
@@ -49,7 +40,8 @@ const CRANE_STEPS = [0.35, 0.7, 1.0]
 
 export interface PlayerApi {
   teleport: (pos: Vec2, heading: number, pitch?: number) => boolean
-  respawn: () => void
+  glideTo: (pos: Vec2, heading: number, pitch?: number, duration?: number) => boolean
+  respawn: (smooth?: boolean) => void
 }
 
 export interface PlayerStatus {
@@ -60,7 +52,6 @@ export interface PlayerStatus {
   fps: number
   calls: number
   triangles: number
-  /** 실제 렌더 해상도(캔버스 픽셀)와 픽셀 비율 */
   dpr: number
   width: number
   height: number
@@ -72,25 +63,69 @@ interface PlayerProps {
   config: ViewerConfig
   colliders: THREE.Mesh[]
   status: { current: PlayerStatus }
-  /** 마우스 감도 배율(HUD 슬라이더) */
   sensitivity: number
+  tourActive: boolean
+  onStopTour?: () => void
+  onTourStopChange?: (index: number) => void
   ref?: Ref<PlayerApi>
+}
+
+interface GlideState {
+  fromX: number
+  fromY: number
+  fromHeading: number
+  fromPitch: number
+  toX: number
+  toY: number
+  toHeading: number
+  toPitch: number
+  elapsed: number
+  duration: number
+}
+
+interface TourStop {
+  /** -1 = 입구(스폰), 0..N-1 = config.viewpoints 인덱스 */
+  viewpointIndex: number
+  x: number
+  y: number
+  heading: number
+  pitch: number
 }
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 
-export function Player({ mode, world, config, colliders, status, sensitivity, ref }: PlayerProps) {
+export function Player({ mode, world, config, colliders, status, sensitivity, tourActive, onStopTour, onTourStopChange, ref }: PlayerProps) {
   const { camera, gl } = useThree()
   const sens = useRef(sensitivity)
   sens.current = sensitivity
+  const tourRef = useRef(tourActive)
+  tourRef.current = tourActive
+  const stopTourRef = useRef(onStopTour)
+  stopTourRef.current = onStopTour
+  const tourIndexCbRef = useRef(onTourStopChange)
+  tourIndexCbRef.current = onTourStopChange
+
   const spawnHeading = (config.spawn.heading_deg * Math.PI) / 180
   const spawn = useMemo(() => teleport(world, { x: config.spawn.pos[0], y: config.spawn.pos[1] }) ?? { x: config.spawn.pos[0], y: config.spawn.pos[1] }, [world, config])
+
+  const tourStops = useMemo<TourStop[]>(() => {
+    const stops: TourStop[] = [{ viewpointIndex: -1, x: spawn.x, y: spawn.y, heading: spawnHeading, pitch: -0.04 }]
+    config.viewpoints.forEach((vp, index) => {
+      const safe = teleport(world, { x: vp.pos[0], y: vp.pos[1] }, DEFAULT_RADIUS) ?? { x: vp.pos[0], y: vp.pos[1] }
+      const heading = Math.atan2(vp.target[1] - vp.pos[1], vp.target[0] - vp.pos[0])
+      const pitch = clamp(Math.atan2(vp.target[2] - EYE_HEIGHT_M, Math.hypot(vp.target[0] - vp.pos[0], vp.target[1] - vp.pos[1])), -0.8, 0.5)
+      stops.push({ viewpointIndex: index, x: safe.x, y: safe.y, heading, pitch })
+    })
+    return stops
+  }, [world, config, spawn, spawnHeading])
+
   const s = useRef({
     x: spawn.x,
     y: spawn.y,
     heading: spawnHeading,
-    pitch: -0.05,
+    pitch: -0.04,
     camHeading: spawnHeading,
     camPitch: -0.3,
     avatarHeading: spawnHeading,
@@ -101,6 +136,8 @@ export function Player({ mode, world, config, colliders, status, sensitivity, re
     crane: 0,
     fps: 60,
   })
+  const glide = useRef<GlideState | null>(null)
+  const tourState = useRef({ stopIdx: 0, phase: 'hold' as 'glide' | 'hold', timer: 0, baseHeading: spawnHeading, basePitch: -0.04 })
   const avatar = useRef<THREE.Group>(null)
   const raycaster = useMemo(() => {
     const r = new THREE.Raycaster()
@@ -109,25 +146,66 @@ export function Player({ mode, world, config, colliders, status, sensitivity, re
   }, [])
   const prevMode = useRef<Mode>(mode)
 
+  const startGlide = (pos: Vec2, heading: number, pitch = 0, duration = 1.05): boolean => {
+    const p = teleport(world, pos, DEFAULT_RADIUS)
+    if (!p) return false
+    const st = s.current
+    const curHeading = mode === 'tp' ? st.camHeading : st.heading
+    const curPitch = mode === 'tp' ? st.camPitch : st.pitch
+    glide.current = {
+      fromX: st.x,
+      fromY: st.y,
+      fromHeading: curHeading,
+      fromPitch: curPitch,
+      toX: p.x,
+      toY: p.y,
+      toHeading: heading,
+      toPitch: clamp(pitch, -1.2, 1.2),
+      elapsed: 0,
+      duration: Math.max(0.25, duration),
+    }
+    st.vx = 0
+    st.vy = 0
+    return true
+  }
+
   useImperativeHandle(
     ref,
     () => ({
       teleport: (pos, heading, pitch = 0) => {
         const p = teleport(world, pos, DEFAULT_RADIUS)
         if (!p) return false
+        glide.current = null
         Object.assign(s.current, { x: p.x, y: p.y, heading, pitch, camHeading: heading, avatarHeading: heading, vx: 0, vy: 0 })
         return true
       },
-      respawn: () => {
-        Object.assign(s.current, { x: spawn.x, y: spawn.y, heading: spawnHeading, pitch: -0.05, camHeading: spawnHeading, camPitch: -0.3, avatarHeading: spawnHeading, vx: 0, vy: 0 })
+      glideTo: (pos, heading, pitch = 0, duration = 1.05) => startGlide(pos, heading, pitch, duration),
+      respawn: (smooth = true) => {
+        if (smooth) {
+          startGlide(spawn, spawnHeading, -0.04, 0.95)
+          return
+        }
+        glide.current = null
+        Object.assign(s.current, { x: spawn.x, y: spawn.y, heading: spawnHeading, pitch: -0.04, camHeading: spawnHeading, camPitch: -0.3, avatarHeading: spawnHeading, vx: 0, vy: 0 })
       },
     }),
-    [world, spawn, spawnHeading],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [world, spawn, spawnHeading, mode],
   )
+
+  // 자동 투어 시작 시 첫 스톱(또는 다음 스톱)으로 부드럽게 전환
+  useEffect(() => {
+    if (!tourActive || mode === 'dollhouse') return
+    const nextIdx = tourStops.length > 1 ? 1 : 0
+    const target = tourStops[nextIdx]
+    tourState.current = { stopIdx: nextIdx, phase: 'glide', timer: 0, baseHeading: target.heading, basePitch: target.pitch }
+    startGlide({ x: target.x, y: target.y }, target.heading, target.pitch, 2.0)
+    tourIndexCbRef.current?.(target.viewpointIndex)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tourActive, mode, tourStops])
 
   useEffect(() => attachKeyboard(), [])
 
-  // 드로우콜 통계: 자동 초기화를 끄고 프레임 시작마다 직접 초기화해서 한 프레임의 모든 렌더 패스를 셉니다
   const frameStats = useRef({ calls: 0, triangles: 0 })
   useEffect(() => {
     gl.info.autoReset = false
@@ -140,7 +218,6 @@ export function Player({ mode, world, config, colliders, status, sensitivity, re
     gl.info.reset()
   }, -1)
 
-  // 시점 전환: 1인칭 ↔ 3인칭은 바라보던 방향을 이어받습니다
   useEffect(() => {
     const st = s.current
     if (mode === 'tp' && prevMode.current === 'fp') {
@@ -148,25 +225,30 @@ export function Player({ mode, world, config, colliders, status, sensitivity, re
       st.camPitch = -0.3
     } else if (mode === 'fp' && prevMode.current === 'tp') {
       st.heading = st.camHeading
-      st.pitch = -0.05
+      st.pitch = -0.04
     }
     prevMode.current = mode
     const cam = camera as THREE.PerspectiveCamera
     if (mode !== 'dollhouse' && cam.isPerspectiveCamera) {
-      cam.fov = mode === 'fp' ? 70 : 62
+      cam.fov = mode === 'fp' ? 68 : 60
       cam.near = 0.05
       cam.updateProjectionMatrix()
       cam.rotation.order = 'YXZ'
     }
   }, [mode, camera])
 
-  // 마우스: 클릭 → 포인터 락(마우스 이동으로 회전), 락 밖에서는 드래그 회전, 3인칭 휠로 거리 조절
+  // 마우스 제어: 클릭 → 포인터 락, 락 밖에서는 드래그 회전. 사용자 조작 시 글라이드·자동 투어 즉시 해제
   useEffect(() => {
     if (mode === 'dollhouse') return
     const el = gl.domElement
     let dragging = -1
     let press = { x: 0, y: 0, t: 0, moved: 0 }
+    const interruptAuto = () => {
+      glide.current = null
+      if (tourRef.current) stopTourRef.current?.()
+    }
     const rotate = (dx: number, dy: number) => {
+      interruptAuto()
       const st = s.current
       if (mode === 'fp') {
         st.heading = wrap(st.heading - dx)
@@ -184,7 +266,7 @@ export function Player({ mode, world, config, colliders, status, sensitivity, re
       try {
         el.setPointerCapture(e.pointerId)
       } catch {
-        // 합성 이벤트 등 캡처할 수 없는 포인터: 캡처 없이 드래그만 처리
+        // ignore synthetic events
       }
     }
     const drag = (e: PointerEvent) => {
@@ -198,9 +280,11 @@ export function Player({ mode, world, config, colliders, status, sensitivity, re
       dragging = -1
       if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId)
       const click = e.button === 0 && press.moved <= CLICK_MAX_PX && performance.now() - press.t <= CLICK_MAX_MS
-      if (click) void requestLook(el)
+      if (click) {
+        interruptAuto()
+        void requestLook(el)
+      }
     }
-    // 포인터 락 중 이동은 mousemove(movementX/Y)로 받습니다. 락 대상이 캔버스라 이벤트도 캔버스로 옵니다
     const look = (e: MouseEvent) => {
       if (!locked()) return
       if (Math.abs(e.movementX) > MAX_MOUSE_STEP_PX || Math.abs(e.movementY) > MAX_MOUSE_STEP_PX) return
@@ -232,8 +316,6 @@ export function Player({ mode, world, config, colliders, status, sensitivity, re
   }, [mode, gl])
 
   const tmp = useMemo(() => ({ pivot: new THREE.Vector3(), look: new THREE.Vector3(), right: new THREE.Vector3(), end: new THREE.Vector3(), dir: new THREE.Vector3() }), [])
-
-  // FPS: 0.5초 창에서 실제 프레임 수를 셉니다(지수 평균보다 끊김을 정직하게 보여 줌)
   const fpsWindow = useRef({ start: performance.now(), frames: 0 })
 
   useFrame((state, rawDt) => {
@@ -267,32 +349,83 @@ export function Player({ mode, world, config, colliders, status, sensitivity, re
     }
     if (mode === 'dollhouse') return
 
-    // 이동(1인칭은 시선, 3인칭은 카메라 방위 기준). 회전은 마우스로만 합니다
-    const basis = mode === 'fp' ? st.heading : st.camHeading
     const fwd = axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown'])
     const strafe = axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft'])
-    let wx = Math.cos(basis) * fwd + Math.sin(basis) * strafe
-    let wy = Math.sin(basis) * fwd - Math.cos(basis) * strafe
-    const wl = Math.hypot(wx, wy)
-    if (wl > 1) {
-      wx /= wl
-      wy /= wl
+    if (fwd !== 0 || strafe !== 0) {
+      glide.current = null
+      if (tourRef.current) stopTourRef.current?.()
     }
-    const speed = pressed.has('ShiftLeft') || pressed.has('ShiftRight') ? RUN : WALK
-    const k = 1 - Math.exp(-dt * 12)
-    st.vx += (wx * speed - st.vx) * k
-    st.vy += (wy * speed - st.vy) * k
-    if (Math.hypot(st.vx, st.vy) > 1e-3) {
-      const r = moveCircle(world, { x: st.x, y: st.y }, { x: st.vx * dt, y: st.vy * dt })
-      if (r.hit && dt > 0) {
-        st.vx = (r.x - st.x) / dt
-        st.vy = (r.y - st.y) / dt
+
+    // 부드러운 카메라 글라이드 처리
+    if (glide.current) {
+      const g = glide.current
+      g.elapsed += dt
+      const t = clamp(g.elapsed / g.duration, 0, 1)
+      const e = easeInOutCubic(t)
+      st.x = g.fromX + (g.toX - g.fromX) * e
+      st.y = g.fromY + (g.toY - g.fromY) * e
+      const h = wrap(g.fromHeading + wrap(g.toHeading - g.fromHeading) * e)
+      const p = g.fromPitch + (g.toPitch - g.fromPitch) * e
+      st.heading = h
+      st.pitch = p
+      st.camHeading = h
+      st.avatarHeading = h
+      if (t >= 1) {
+        glide.current = null
+        if (tourRef.current) {
+          tourState.current.phase = 'hold'
+          tourState.current.timer = 0
+          tourState.current.baseHeading = h
+          tourState.current.basePitch = p
+        }
       }
-      st.x = r.x
-      st.y = r.y
-      if (wl > 0.1) {
-        const target = Math.atan2(wy, wx)
-        st.avatarHeading = wrap(st.avatarHeading + wrap(target - st.avatarHeading) * (1 - Math.exp(-dt * 10)))
+    } else if (tourRef.current && tourStops.length > 0) {
+      // 자동 투어 정지 구간: 부드러운 좌우 시선 팬(약 ±11°) 후 다음 시점으로 이동
+      const ts = tourState.current
+      ts.timer += dt
+      const holdDuration = 4.6
+      const pan = Math.sin((ts.timer / holdDuration) * Math.PI * 2) * 0.19
+      const breathe = Math.sin((ts.timer / holdDuration) * Math.PI) * 0.02
+      st.heading = wrap(ts.baseHeading + pan)
+      st.pitch = clamp(ts.basePitch + breathe, -1.2, 1.2)
+      st.camHeading = st.heading
+      if (ts.timer >= holdDuration) {
+        const nextIdx = (ts.stopIdx + 1) % tourStops.length
+        const next = tourStops[nextIdx]
+        ts.stopIdx = nextIdx
+        ts.phase = 'glide'
+        ts.timer = 0
+        ts.baseHeading = next.heading
+        ts.basePitch = next.pitch
+        startGlide({ x: next.x, y: next.y }, next.heading, next.pitch, 2.2)
+        tourIndexCbRef.current?.(next.viewpointIndex)
+      }
+    } else {
+      // 일반 키보드 보행 이동
+      const basis = mode === 'fp' ? st.heading : st.camHeading
+      let wx = Math.cos(basis) * fwd + Math.sin(basis) * strafe
+      let wy = Math.sin(basis) * fwd - Math.cos(basis) * strafe
+      const wl = Math.hypot(wx, wy)
+      if (wl > 1) {
+        wx /= wl
+        wy /= wl
+      }
+      const speed = pressed.has('ShiftLeft') || pressed.has('ShiftRight') ? RUN : WALK
+      const k = 1 - Math.exp(-dt * 12)
+      st.vx += (wx * speed - st.vx) * k
+      st.vy += (wy * speed - st.vy) * k
+      if (Math.hypot(st.vx, st.vy) > 1e-3) {
+        const r = moveCircle(world, { x: st.x, y: st.y }, { x: st.vx * dt, y: st.vy * dt })
+        if (r.hit && dt > 0) {
+          st.vx = (r.x - st.x) / dt
+          st.vy = (r.y - st.y) / dt
+        }
+        st.x = r.x
+        st.y = r.y
+        if (wl > 0.1) {
+          const target = Math.atan2(wy, wx)
+          st.avatarHeading = wrap(st.avatarHeading + wrap(target - st.avatarHeading) * (1 - Math.exp(-dt * 10)))
+        }
       }
     }
 
@@ -303,8 +436,7 @@ export function Player({ mode, world, config, colliders, status, sensitivity, re
       return
     }
 
-    // 3인칭 스프링 암: 광선 5개(중심·좌우·상하)로 벽·기둥·천장까지 거리를 재서 암을 줄입니다.
-    // 좁은 복도처럼 뒤가 막혀 암이 많이 줄면 카메라를 더 내려다보는 각도로 올려(크레인) 가장 긴 암을 고릅니다.
+    // 3인칭 스프링 암
     const { pivot, look, right, end, dir } = tmp
     pivot.set(st.x, PIVOT_HEIGHT_M, -st.y)
     right.set(Math.sin(st.camHeading), 0, Math.cos(st.camHeading))
@@ -358,7 +490,8 @@ function blobTexture(): THREE.Texture {
   const g = c.getContext('2d')
   if (g) {
     const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32)
-    grad.addColorStop(0, 'rgba(0,0,0,0.75)')
+    grad.addColorStop(0, 'rgba(0,0,0,0.72)')
+    grad.addColorStop(0.65, 'rgba(0,0,0,0.22)')
     grad.addColorStop(1, 'rgba(0,0,0,0)')
     g.fillStyle = grad
     g.fillRect(0, 0, 64, 64)
@@ -366,27 +499,46 @@ function blobTexture(): THREE.Texture {
   return new THREE.CanvasTexture(c)
 }
 
-/** 1.75 m 마네킹(몸통 캡슐 + 머리 + 앞쪽 표시). 레이어 1에 둬서 가구 접촉 그림자에는 찍히지 않습니다. */
+/** 건축 프레젠테이션용 1.75 m 실루엣 아바타(샴페인 브론즈 매트 마감 + 은은한 바닥 링). */
 function Avatar({ ref }: { ref: Ref<THREE.Group> }) {
   const blob = useMemo(blobTexture, [])
   const setLayer = (o: THREE.Object3D | null) => o?.layers.set(STATIC_LAYER)
   return (
     <group ref={ref}>
-      <mesh ref={setLayer} position={[0, 0.72, 0]} userData={{ fade: true }}>
-        <capsuleGeometry args={[0.2, 0.98, 8, 16]} />
-        <meshStandardMaterial color="#d9d3c7" roughness={0.55} transparent />
+      {/* 하체(테이퍼 실루엣) */}
+      <mesh ref={setLayer} position={[0, 0.46, 0]} userData={{ fade: true }}>
+        <cylinderGeometry args={[0.145, 0.095, 0.88, 24]} />
+        <meshStandardMaterial color="#b8a58e" metalness={0.28} roughness={0.38} transparent />
       </mesh>
-      <mesh ref={setLayer} position={[0, AVATAR_HEIGHT_M - 0.125, 0]} userData={{ fade: true }}>
-        <sphereGeometry args={[0.125, 24, 16]} />
-        <meshStandardMaterial color="#e6dfd3" roughness={0.5} transparent />
+      {/* 상체(어깨선 있는 둥근 실루엣) */}
+      <mesh ref={setLayer} position={[0, 1.15, 0]} scale={[1.15, 1, 0.78]} userData={{ fade: true }}>
+        <capsuleGeometry args={[0.175, 0.34, 10, 24]} />
+        <meshStandardMaterial color="#d4c3ae" metalness={0.22} roughness={0.34} transparent />
       </mesh>
-      <mesh ref={setLayer} position={[0, AVATAR_HEIGHT_M - 0.12, -0.1]} userData={{ fade: true }}>
-        <boxGeometry args={[0.16, 0.05, 0.06]} />
-        <meshStandardMaterial color="#2a6df4" emissive="#2a6df4" emissiveIntensity={0.6} transparent />
+      {/* 목 */}
+      <mesh ref={setLayer} position={[0, 1.49, 0]} userData={{ fade: true }}>
+        <cylinderGeometry args={[0.048, 0.058, 0.1, 16]} />
+        <meshStandardMaterial color="#cbb79f" metalness={0.2} roughness={0.38} transparent />
       </mesh>
-      <mesh ref={setLayer} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]} renderOrder={1}>
+      {/* 머리 */}
+      <mesh ref={setLayer} position={[0, AVATAR_HEIGHT_M - 0.12, 0]} userData={{ fade: true }}>
+        <sphereGeometry args={[0.115, 28, 20]} />
+        <meshStandardMaterial color="#e8dccb" metalness={0.18} roughness={0.32} transparent />
+      </mesh>
+      {/* 앞 방향 표시(따뜻한 앰버 바이저 아크) */}
+      <mesh ref={setLayer} position={[0, AVATAR_HEIGHT_M - 0.115, -0.098]} rotation={[0, 0, Math.PI / 2]} userData={{ fade: true }}>
+        <capsuleGeometry args={[0.015, 0.08, 6, 12]} />
+        <meshStandardMaterial color="#f5b86e" emissive="#f5a74c" emissiveIntensity={1.2} roughness={0.25} transparent />
+      </mesh>
+      {/* 바닥 접지 그림자 */}
+      <mesh ref={setLayer} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]} renderOrder={1} userData={{ skipAO: true }}>
         <circleGeometry args={[0.42, 32]} />
         <meshBasicMaterial map={blob} transparent depthWrite={false} toneMapped={false} />
+      </mesh>
+      {/* 바닥 앰버 포지션 링 */}
+      <mesh ref={setLayer} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.009, 0]} renderOrder={2} userData={{ skipAO: true }}>
+        <ringGeometry args={[0.31, 0.345, 48]} />
+        <meshBasicMaterial color="#e7a860" transparent opacity={0.42} depthWrite={false} toneMapped={false} />
       </mesh>
     </group>
   )

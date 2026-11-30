@@ -12,14 +12,14 @@ import { toThree, type ViewerConfig } from '../data.ts'
 
 export type DollView = 'orbit' | 'top'
 
-export function Dollhouse({ config, view }: { config: ViewerConfig; view: DollView }) {
+export function Dollhouse({ config, view, autoRotate = false }: { config: ViewerConfig; view: DollView; autoRotate?: boolean }) {
   const [cx, cy] = config.dollhouse.center
   const [w, h] = config.dollhouse.size
   const target = useMemo(() => toThree(cx, cy, 0), [cx, cy])
-  return view === 'top' ? <TopView target={target} w={w} h={h} /> : <OrbitView target={target} w={w} h={h} />
+  return view === 'top' ? <TopView target={target} w={w} h={h} /> : <OrbitView target={target} w={w} h={h} autoRotate={autoRotate} />
 }
 
-function OrbitView({ target, w, h }: { target: [number, number, number]; w: number; h: number }) {
+function OrbitView({ target, w, h, autoRotate }: { target: [number, number, number]; w: number; h: number; autoRotate: boolean }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const radius = (Math.max(w, h) / 2 / Math.tan(THREE.MathUtils.degToRad(20))) * 1.3
   useLayoutEffect(() => {
@@ -32,7 +32,20 @@ function OrbitView({ target, w, h }: { target: [number, number, number]; w: numb
     camera.position.set(target[0] + radius * Math.sin(polar) * Math.sin(azimuth), radius * Math.cos(polar), target[2] + radius * Math.sin(polar) * Math.cos(azimuth))
     camera.lookAt(...target)
   }, [camera, radius, target])
-  return <OrbitControls makeDefault target={target} enableDamping dampingFactor={0.08} minDistance={5} maxDistance={radius * 2.2} minPolarAngle={0.12} maxPolarAngle={1.4} />
+  return (
+    <OrbitControls
+      makeDefault
+      target={target}
+      enableDamping
+      dampingFactor={0.07}
+      autoRotate={autoRotate}
+      autoRotateSpeed={0.55}
+      minDistance={5}
+      maxDistance={radius * 2.2}
+      minPolarAngle={0.12}
+      maxPolarAngle={1.4}
+    />
+  )
 }
 
 function TopView({ target, w, h }: { target: [number, number, number]; w: number; h: number }) {

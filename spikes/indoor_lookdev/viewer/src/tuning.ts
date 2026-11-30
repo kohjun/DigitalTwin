@@ -1,8 +1,12 @@
-/** 브라우저에서 톤을 눈으로 맞추기 위한 조절값. localStorage에 저장하고, 복사 버튼으로 JSON을 넘길 수 있습니다. */
+/** 브라우저에서 톤·렌더링 품질을 눈으로 맞추기 위한 조절값. localStorage에 저장하고, 복사 버튼으로 JSON을 넘길 수 있습니다. */
 
 import type { AgxLook } from './toneMapping.ts'
 
+export type QualityPreset = 'high' | 'standard'
+
 export interface Tuning {
+  /** 'high' = HDR Bloom + GTAO + 비네팅 + 볼류메트릭 분위기 + 고해상도 IBL, 'standard' = 경량 60fps 모드 */
+  quality: QualityPreset
   /** renderer.toneMappingExposure (AgX). 기본값은 manifest.three.toneMappingExposure */
   exposure: number
   /** 'mhc' = AgX + Blender Medium High Contrast 대비(LookDev와 같은 룩), 'base' = THREE.AgXToneMapping 그대로 */
@@ -11,6 +15,8 @@ export interface Tuning {
   lightmapScale: number
   /** 정적 바닥(floor_*) 반사 세기. 구운 메시는 환경광 난반사를 끄고 반사(스페큘러)만 받습니다 */
   envFloor: number
+  /** 바닥 광택 보정(0 = 원본 거칠기, 1 = 고급 라운지 반사 강조) */
+  floorGloss: number
   /** 벽·천장(wall_*, ceiling_*) 반사 세기: 구운 명암을 지키려고 낮게 둡니다 */
   envShell: number
   /** 기둥·고정 시설(col_*, fix_*) 반사 세기 */
@@ -29,6 +35,16 @@ export interface Tuning {
   propEmissive: number
   /** 가구 발광면이 바닥·주변 벽에 남기는 가산 글로우 세기. 베이크에 없는 빛이라 이중 조명이 아닙니다 */
   emitterSpill: number
+  /** HDR 발광 빛 번짐(UnrealBloom) 세기 */
+  bloomStrength: number
+  /** HDR 발광 빛 번짐 임계값(낮을수록 더 많은 하이라이트가 번짐) */
+  bloomThreshold: number
+  /** 실시간 앰비언트 오클루전(GTAO) 강도 */
+  aoIntensity: number
+  /** 시네마틱 가장자리 비네팅 강도 */
+  vignette: number
+  /** 실내 공기감(조명 빛기둥 · 거리 안개 · 미세 먼지) */
+  atmosphere: boolean
   /** 마우스 시점 회전 감도 배율(포인터 락·드래그 공통) */
   mouseSensitivity: number
   lightmaps: boolean
@@ -37,26 +53,33 @@ export interface Tuning {
 
 export function defaultTuning(exposure: number): Tuning {
   return {
+    quality: 'high',
     exposure,
     agxLook: 'mhc',
     lightmapScale: 1,
-    envFloor: 0.8,
+    envFloor: 1.25,
+    floorGloss: 0.42,
     envShell: 0.12,
-    envFixture: 0.5,
-    envProps: 0.6,
-    propLights: 1,
-    propFill: 0.5,
-    highlights: 0.7,
-    emitterGain: 1,
-    propEmissive: 1,
-    emitterSpill: 1,
+    envFixture: 0.65,
+    envProps: 0.68,
+    propLights: 1.0,
+    propFill: 0.44,
+    highlights: 1.15,
+    emitterGain: 1.0,
+    propEmissive: 0.72,
+    emitterSpill: 0.55,
+    bloomStrength: 0.06,
+    bloomThreshold: 1.35,
+    aoIntensity: 0,
+    vignette: 0.22,
+    atmosphere: true,
     mouseSensitivity: 1,
     lightmaps: true,
     contactShadows: true,
   }
 }
 
-const KEY = 'indoor-lookdev-viewer:tuning:v2'
+const KEY = 'indoor-lookdev-viewer:tuning:v6'
 
 export function loadTuning(fallback: Tuning): Tuning {
   try {

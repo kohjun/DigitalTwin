@@ -11,7 +11,7 @@
  * - 정적 메시는 레이어 1에 둡니다(접촉 그림자는 레이어 0인 가구만 찍음). 카메라는 레이어 0·1을 모두 봅니다.
  */
 
-import { useLoader } from '@react-three/fiber'
+import { useLoader, useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -28,6 +28,7 @@ interface BakedMaterial {
   material: THREE.MeshStandardMaterial
   atlas: string
   category: Category
+  baseRoughness: number
 }
 
 /** 가구 발광면(네온·화면·다트) 하나의 위치·크기·색. 베이크 때 가구를 숨겨 이 빛은 라이트맵에 없어 글로우 평면으로 채웁니다 */
@@ -156,7 +157,17 @@ function asStandard(material: THREE.Material): THREE.MeshStandardMaterial | null
   return (material as THREE.MeshStandardMaterial).isMeshStandardMaterial ? (material as THREE.MeshStandardMaterial) : null
 }
 
-function prepare(staticScene: THREE.Group, propsScene: THREE.Group, data: SiteData, textures: THREE.Texture[]): VenueParts {
+function enhanceAnisotropy(mat: THREE.MeshStandardMaterial, anisotropy: number): void {
+  const maps = [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.emissiveMap, mat.aoMap]
+  for (const tex of maps) {
+    if (tex && tex.anisotropy < anisotropy) {
+      tex.anisotropy = anisotropy
+      tex.needsUpdate = true
+    }
+  }
+}
+
+function prepare(staticScene: THREE.Group, propsScene: THREE.Group, data: SiteData, textures: THREE.Texture[], anisotropy: number): VenueParts {
   const cached = staticScene.userData.venueParts as VenueParts | undefined
   if (cached) return cached
   const { manifest } = data
@@ -168,7 +179,7 @@ function prepare(staticScene: THREE.Group, propsScene: THREE.Group, data: SiteDa
     tex.flipY = spec.flipY
     tex.channel = spec.channel
     tex.colorSpace = spec.colorSpace === 'srgb' ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace
-    tex.anisotropy = 4
+    tex.anisotropy = anisotropy
     tex.needsUpdate = true
     lightmaps[atlas] = tex
   })
@@ -190,6 +201,7 @@ function prepare(staticScene: THREE.Group, propsScene: THREE.Group, data: SiteDa
     const swap = (material: THREE.Material): THREE.Material => {
       const std = asStandard(material)
       if (!std) return material
+      enhanceAnisotropy(std, anisotropy)
       if (std.emissiveIntensity > 0 && std.emissive.getHex() !== 0) emissive.add(std.name)
       if (!atlas) {
         live.add(std)
@@ -203,7 +215,7 @@ function prepare(staticScene: THREE.Group, propsScene: THREE.Group, data: SiteDa
         clone.lightMap = lightmaps[atlas]
         patchBaked(clone, category === 'shell' ? 'none' : 'specular')
         clones.set(key, clone)
-        baked.push({ material: clone, atlas, category })
+        baked.push({ material: clone, atlas, category, baseRoughness: clone.roughness })
       }
       return clone
     }
@@ -221,6 +233,7 @@ function prepare(staticScene: THREE.Group, propsScene: THREE.Group, data: SiteDa
     for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
       const std = asStandard(material)
       if (!std) continue
+      enhanceAnisotropy(std, anisotropy)
       live.add(std)
       if (std.emissiveIntensity > 0 && std.emissive.getHex() !== 0) {
         emissive.add(std.name)
@@ -254,6 +267,8 @@ interface VenueProps {
 }
 
 export function Venue({ data, tuning, dollhouse, onParts }: VenueProps) {
+  const gl = useThree((s) => s.gl)
+  const anisotropy = Math.min(gl.capabilities.getMaxAnisotropy(), 16)
   const { base, manifest } = data
   const staticGltf = useLoader(GLTFLoader, `${base}${manifest.glb.static}`)
   const propsGltf = useLoader(GLTFLoader, `${base}${manifest.glb.props}`)
@@ -265,13 +280,14 @@ export function Venue({ data, tuning, dollhouse, onParts }: VenueProps) {
     [base, manifest],
   )
   const textures = useLoader(THREE.TextureLoader, urls)
-  const parts = useMemo(() => prepare(staticGltf.scene, propsGltf.scene, data, textures), [staticGltf, propsGltf, data, textures])
+  const parts = useMemo(() => prepare(staticGltf.scene, propsGltf.scene, data, textures, anisotropy), [staticGltf, propsGltf, data, textures, anisotropy])
 
   useEffect(() => onParts(parts), [parts, onParts])
 
   useEffect(() => {
     const env = { floor: tuning.envFloor, shell: tuning.envShell, fixture: tuning.envFixture, lamp: tuning.envProps }
-    for (const { material, atlas, category } of parts.baked) {
+    const gloss = tuning.quality === 'high' ? tuning.floorGloss : 0
+    for (const { material, atlas, category, baseRoughness } of parts.baked) {
       const map = tuning.lightmaps ? parts.lightmaps[atlas] : null
       if (material.lightMap !== map) {
         material.lightMap = map
@@ -279,11 +295,14 @@ export function Venue({ data, tuning, dollhouse, onParts }: VenueProps) {
       }
       material.lightMapIntensity = manifest.lightmaps[atlas].three.lightMapIntensity * tuning.lightmapScale
       material.envMapIntensity = env[category]
+      if (category === 'floor') {
+        material.roughness = THREE.MathUtils.clamp(baseRoughness * (1 - gloss * 0.42), 0.16, 1.0)
+      }
     }
     for (const material of parts.live) material.envMapIntensity = tuning.envProps
     for (const { material, base } of parts.propEmissive) material.emissiveIntensity = base * tuning.propEmissive
     highlightGain.value = tuning.highlights
-  }, [parts, manifest, tuning.lightmaps, tuning.lightmapScale, tuning.envFloor, tuning.envShell, tuning.envFixture, tuning.envProps, tuning.highlights, tuning.propEmissive])
+  }, [parts, manifest, tuning.quality, tuning.lightmaps, tuning.lightmapScale, tuning.envFloor, tuning.floorGloss, tuning.envShell, tuning.envFixture, tuning.envProps, tuning.highlights, tuning.propEmissive])
 
   useEffect(() => {
     for (const obj of parts.dollhouseHidden) obj.visible = !dollhouse
