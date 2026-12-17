@@ -23,11 +23,11 @@ import { SpaceThumbnail } from "@/components/venue/SpaceThumbnail";
 import { listBundleSummaries } from "@/components/walkthrough/source";
 import type { BundleSummary } from "@/components/walkthrough/source";
 import { ApiError, api } from "@/lib/api";
-import type { ApprovedBookingBrief, ApprovedBookingSource, EventOut, EventCreate, LayoutBrief, VenueOut } from "@/lib/api";
+import type { ApprovedBookingBrief, ApprovedBookingSource, EventOut, EventCreate, EventTypeOut, LayoutBrief, VenueOut } from "@/lib/api";
 import { ApprovedBookingDetails, BookingSourcePicker } from "./ApprovedBooking";
 import { bookingCopyKey, readBookingCopy, storeBookingCopy, type BookingCopyAttempt } from "@/lib/bookingCopyAttempt";
 
-const TYPES = [
+const EXISTING_TYPES = [
   ["party", "파티 · 모임"],
   ["networking", "네트워킹"],
   ["expo", "박람회 · 팝업"],
@@ -36,7 +36,6 @@ const TYPES = [
   ["festival", "대학 축제"],
   ["game", "게임 행사"],
 ] as const;
-const TYPE_LABEL: Record<string, string> = Object.fromEntries(TYPES);
 const EMPTY_FORM = { name: "", version: "", type: "party", date: "", start: "18:00", end: "22:00", participants: "60", staff: "5" };
 
 function repeatDefaults(source: EventOut) {
@@ -51,6 +50,7 @@ export default function EventList({ initialApproval }: { initialApproval?: strin
   const [events, setEvents] = useState<EventOut[] | null>(null);
   const [venues, setVenues] = useState<VenueOut[]>([]);
   const [bundles, setBundles] = useState<BundleSummary[]>([]);
+  const [templates, setTemplates] = useState<EventTypeOut[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(Boolean(initialApproval));
   const dialog = useRef<HTMLDialogElement>(null);
@@ -108,12 +108,14 @@ export default function EventList({ initialApproval }: { initialApproval?: strin
       api.listVenues(),
       listBundleSummaries().catch(() => [] as BundleSummary[]),
       api.account(),
+      api.listEventTypes().catch(() => []),
     ])
-      .then(([loadedEvents, loadedVenues, loadedBundles, identity]) => {
+      .then(([loadedEvents, loadedVenues, loadedBundles, identity, loadedTemplates]) => {
         setEvents(loadedEvents);
         setVenues(loadedVenues);
         setBundles(loadedBundles);
         setTeam(identity.active ?? null);
+        setTemplates(loadedTemplates);
       })
       .catch(() => setLoadError("API 서버에 연결하지 못했습니다. 서버가 실행 중인지 확인하세요."));
   }, []);
@@ -135,6 +137,16 @@ export default function EventList({ initialApproval }: { initialApproval?: strin
     [venues],
   );
   const version = form.version || options[0]?.id || "";
+  const typeLabels = useMemo(() => {
+    // Keep existing booking types such as hotel banquets even without a template.
+    const labels = new Map<string, string>(EXISTING_TYPES);
+    for (const template of templates) labels.set(template.id, template.label);
+    return labels;
+  }, [templates]);
+  const chosen = templates.find((template) => template.id === form.type);
+  const typeHelp = chosen && (chosen.profiles.length > 1
+    ? `${chosen.summary} ${chosen.profiles.map(p => `${p.label} ${Math.round(p.share * 100)}%`).join(", ")}`
+    : chosen.summary);
   const approvedId = approvalChoice && approvalChoice !== "manual" ? approvalChoice : undefined;
   const approved = approval?.share_id === approvedId ? approval : null;
   const approvedVersion = approved && venues.flatMap(v => v.versions).find(v => v.id === approved.venue_version_id);
@@ -317,7 +329,7 @@ export default function EventList({ initialApproval }: { initialApproval?: strin
                   </Link>}
                   <div className="event-title">
                     <h2>{firstLayout ? <Link href={`/layouts/${firstLayout.id}?view=top&panel=event`}>{item.name}</Link> : item.name}</h2>
-                    <p>{item.name !== item.venue_name && item.venue_name+" · "}{TYPE_LABEL[item.event_type] ?? item.event_type}{item.venue_tier && (item.venue_tier==="standard"?" · Standard":" · Basic")}</p>
+                    <p>{item.name !== item.venue_name && item.venue_name+" · "}{typeLabels.get(item.event_type) ?? item.event_type}{item.venue_tier && (item.venue_tier==="standard"?" · Standard":" · Basic")}</p>
                   </div>
                   <div className="event-when">
                     <time dateTime={item.event_date}>{item.event_date}　{String(item.starts_at).slice(0,5)}–{String(item.ends_at).slice(0,5)}</time>
@@ -405,9 +417,9 @@ export default function EventList({ initialApproval }: { initialApproval?: strin
                 ))}
               </Select>}
               <div className="et-insp__pair">
-                <Select label="행사 유형" value={form.type} onChange={set("type")}>
-                  {!TYPE_LABEL[form.type] && <option value={form.type}>{form.type}</option>}
-                  {TYPES.map(([value, label]) => (
+                <Select label="행사 유형" help={typeHelp} value={form.type} onChange={set("type")}>
+                  {!typeLabels.has(form.type) && <option value={form.type}>{form.type}</option>}
+                  {Array.from(typeLabels, ([value, label]) => (
                     <option key={value} value={value}>
                       {label}
                     </option>
@@ -441,7 +453,7 @@ export default function EventList({ initialApproval }: { initialApproval?: strin
                   <figcaption>{sourcePlan.name} · r{revision}</figcaption></figure>}
               </div>}
               <div className="et-insp__pair">
-                <TextInput label="시작 시각" required type="time" value={form.start} onChange={set("start")} />
+                <TextInput label={chosen?.start_means ?? "시작 시각"} required type="time" value={form.start} onChange={set("start")} />
                 <TextInput label="종료 시각" required type="time" value={form.end} onChange={set("end")} error={timeError} />
               </div>
               <div className="et-insp__pair">

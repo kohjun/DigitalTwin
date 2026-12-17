@@ -6,8 +6,9 @@ from datetime import date, time
 from typing import Literal
 
 from edt_domain.commands import Command, CommandError, apply_commands
+from edt_domain.event_templates import TEMPLATES, event_template, starter_timeline
 from edt_domain.layout_report import LayoutReport, validate_layout
-from edt_domain.schema import LayoutDoc, VenueGeometry
+from edt_domain.schema import BreakWindow, LayoutDoc, Program, VenueGeometry
 from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import select
@@ -50,6 +51,28 @@ class EventCreate(BaseModel):
         if (self.design_layout_id is None) != (self.design_revision is None):
             raise ValueError("가져올 공간 배치안과 리비전을 함께 지정하세요")
         return self
+
+
+class ProfileBrief(BaseModel):
+    id: str
+    label: str
+    share: float
+
+
+class EventTypeOut(BaseModel):
+    """행사를 만들 때 고르는 종류와 그 참가자 유형 템플릿 요약."""
+
+    id: str
+    label: str
+    summary: str
+    start_means: str
+    profiles: list[ProfileBrief]
+    has_starter: bool
+
+
+class StarterTimelineOut(BaseModel):
+    programs: list[Program]
+    breaks: list[BreakWindow]
 
 
 class LayoutBrief(BaseModel):
@@ -290,6 +313,29 @@ def register(app: FastAPI, db_dependency, get_or_404, input_hash) -> None:
     @app.get("/v1/events")
     def list_events(db: db_dependency) -> list[EventOut]:
         return [event_out(db, e) for e in db.scalars(select(Event).order_by(Event.created_at.desc()))]
+
+    @app.get("/v1/event-types")
+    def list_event_types() -> list[EventTypeOut]:
+        return [
+            EventTypeOut(
+                id=t.id,
+                label=t.label,
+                summary=t.summary,
+                start_means=t.start_means,
+                profiles=[ProfileBrief(id=p.id, label=p.label or p.id, share=p.share) for p in t.profiles()],
+                has_starter=t.starter is not None,
+            )
+            for t in TEMPLATES.values()
+        ]
+
+    @app.get("/v1/events/{event_id}/starter-timeline")
+    def get_starter_timeline(event_id: uuid.UUID, stage_id: str, db: db_dependency) -> StarterTimelineOut:
+        """행사 종류별 기본 일정(세션·점심/휴식). 저장하지 않고 돌려주기만 하며, 화면에서 확인 후 저장합니다."""
+        event = get_or_404(db, Event, event_id)
+        if event_template(event.event_type).starter is None:
+            raise HTTPException(404, "이 행사 종류에는 기본 일정이 없습니다")
+        programs, breaks = starter_timeline(event.event_type, event.starts_at.strftime("%H:%M"), event.ends_at.strftime("%H:%M"), stage_id)
+        return StarterTimelineOut(programs=programs, breaks=breaks)
 
     @app.get("/v1/events/{event_id}")
     def get_event(event_id: uuid.UUID, db: db_dependency) -> EventOut:

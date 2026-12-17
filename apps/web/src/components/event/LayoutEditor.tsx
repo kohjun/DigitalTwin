@@ -1301,7 +1301,7 @@ export default function LayoutEditor({ layoutId }: { layoutId: string }) {
               }} />
           </Collapsible>
           <Collapsible id="demand" defaultOpen={false} title="운영 설정" summary={demand ? `${demand.total_participants}명 · ${demand.arrival.gate_open}부터` : undefined}>
-            <DemandSection sim={sim} demand={demand} isDefault={demandIsDefault} doc={layout.doc} />
+            <DemandSection sim={sim} demand={demand} isDefault={demandIsDefault} doc={layout.doc} event={context.event} />
           </Collapsible>
           <Collapsible id="precheck" defaultOpen={false} title="사전 처리량" summary={precheckSummary(sim.precheck)}>
             <PrecheckSection precheck={sim.precheck} />

@@ -469,3 +469,25 @@ def test_short_external_ramp_has_clearance_on_both_landings():
     for floor in tour.floors:
         body = Point(6.85, -1).buffer(.35)
         assert any(Polygon(p.outer, p.holes).covers(body) for p in floor.walk.polygons)
+
+
+def test_event_types_list_templates_with_their_participant_types(client):
+    types = {t["id"]: t for t in client.get("/v1/event-types").json()}
+    assert {"festival", "expo", "seminar", "concert", "networking", "party", "game"} <= set(types)
+    assert [p["id"] for p in types["concert"]["profiles"]] == ["audience", "fan", "companion"]
+    assert types["seminar"]["label"] == "컨퍼런스·세미나"
+    assert all(t["has_starter"] for t in types.values())
+
+
+def test_starter_timeline_uses_the_event_hours_and_the_given_stage(client):
+    version_id = approved_version(client)
+    concert = {**EVENT, "event_type": "concert", "starts_at": "19:00", "ends_at": "21:00", "venue_version_id": version_id}
+    event = client.post("/v1/events", json=concert).json()
+    starter = client.get(f"/v1/events/{event['id']}/starter-timeline", params={"stage_id": "stage_1"}).json()
+    (show,) = starter["programs"]
+    assert (show["object_id"], show["start"], show["end"], show["kind"]) == ("stage_1", "19:00", "21:00", "performance")
+    # 아직 저장하지 않았으므로 수요 계획은 그대로 기본값입니다(공연 템플릿: 게이트 90분 전).
+    demand = client.get(f"/v1/events/{event['id']}/demand").json()
+    assert demand["is_default"] and demand["doc"]["programs"] == [] and demand["doc"]["arrival"]["gate_open"] == "17:30"
+    other = client.post("/v1/events", json={**EVENT, "event_type": "custom", "venue_version_id": version_id}).json()
+    assert client.get(f"/v1/events/{other['id']}/starter-timeline", params={"stage_id": "s"}).status_code == 404

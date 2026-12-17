@@ -608,10 +608,16 @@ class Profile(Doc):
     interests: dict[str, float] = {}
     # 세션 유형별 참석 배수(세션 참석 비율에 곱함)
     session_interest: dict[str, float] = {}
+    # 들을 세션 수 상한. 넘게 고르면 그중 이만큼만 무작위로 남깁니다(부분 참석처럼 한두 세션만 듣는 유형). 없으면 제한 없음
+    max_sessions: int | None = Field(default=None, ge=1, exclude_if=lambda v: v is None)
     # 갈 세션이 있으면 그 세션 집결 시각에 맞춰 도착하는 비율
     arrive_for_sessions: float = Field(default=0.0, ge=0, le=1)
+    # 게이트가 열린 뒤 30분 안에 오는 비율(굿즈 줄, 자리 잡기). 세션에 맞춰 오는 것보다 먼저 정합니다.
+    arrive_at_gate: float = Field(default=0.0, ge=0, le=1, exclude_if=lambda v: v == 0)
     # 일행 크기 분포. 없으면 입장 계획의 group_size를 씁니다.
     group_size: dict[str, float] | None = None
+    # 갈 세션이 끝난 뒤 더 머무는 시간(분). 없으면 5–20분 균등. 공연처럼 끝나자마자 나가는 행사는 짧게 둡니다.
+    after_session_min: Distribution | None = Field(default=None, exclude_if=lambda v: v is None)
     # 둘러볼 때 걷는 속도(평소 속도 대비). 목적지로 갈 때는 평소 속도로 걷습니다.
     browse_speed_factor: float = Field(default=0.65, gt=0, le=1)
 

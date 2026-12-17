@@ -14,7 +14,9 @@ from .model import Agent, sample
 
 # 세션에 맞춰 오는 사람은 집결 시각 이 범위 전에 도착합니다.
 SESSION_ARRIVAL_LEAD_S = (0.0, 600.0)
-# 세션이 끝난 뒤 이 범위만큼 더 머물다 나갑니다(머무는 시간보다 세션이 늦게 끝날 때).
+# 게이트가 열리자마자 오는 사람(arrive_at_gate)은 열린 뒤 이 시간 안에 도착합니다.
+GATE_RUSH_S = 1800.0
+# 세션이 끝난 뒤 이 범위만큼 더 머물다 나갑니다(머무는 시간보다 세션이 늦게 끝날 때). 유형에 after_session_min이 있으면 그 값을 씁니다.
 AFTER_SESSION_STAY_S = (300.0, 1200.0)
 MIN_STAY_S = 600.0
 
@@ -68,8 +70,13 @@ def build_agents(demand: DemandPlan, rng: np.random.Generator, t0: int, discover
             arrival = float(rng.uniform(start, end))
             # 일행은 같은 세션 계획을 공유합니다.
             planned = {s["key"] for s in sessions if rng.random() < min(1.0, s["attendance"] * profile.session_interest.get(s["kind"], 1.0))}
+            if profile.max_sessions is not None and len(planned) > profile.max_sessions:
+                planned = {str(k) for k in rng.choice(sorted(planned), size=profile.max_sessions, replace=False)}
             chosen = [s for s in sessions if s["key"] in planned and s["end"] > gate]
-            if chosen and rng.random() < profile.arrive_for_sessions:
+            # 비율이 0인 유형은 난수를 뽑지 않아 기존 유형의 결과가 그대로입니다.
+            if profile.arrive_at_gate > 0 and rng.random() < profile.arrive_at_gate:
+                arrival = gate + float(rng.uniform(0.0, GATE_RUSH_S))
+            elif chosen and rng.random() < profile.arrive_for_sessions:
                 first = min(s["gather"] for s in chosen)
                 arrival = max(gate, first - float(rng.uniform(*SESSION_ARRIVAL_LEAD_S)))
             stay = sample(profile.stay_min, rng) * 60 if profile.stay_min is not None else None
@@ -79,7 +86,8 @@ def build_agents(demand: DemandPlan, rng: np.random.Generator, t0: int, discover
                 departure = arrival + stay if stay is not None else departures.pop() if departures else close
                 later = [s["end"] for s in chosen if s["end"] > arrival]
                 if later:
-                    departure = max(departure, max(later) + float(rng.uniform(*AFTER_SESSION_STAY_S)))
+                    linger = sample(profile.after_session_min, rng) * 60 if profile.after_session_min is not None else float(rng.uniform(*AFTER_SESSION_STAY_S))
+                    departure = max(departure, max(later) + linger)
                 member = _agent(demand, profile, rng, arrival, min(max(departure, arrival + MIN_STAY_S), close + 600.0), discoverable, sessions, planned, stay is not None)
                 member.group_id = group_id
                 if leader is None:

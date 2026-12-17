@@ -1,10 +1,12 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { CalendarPlus, Plus, Trash2 } from "lucide-react";
 import { useEffect, useId, useState } from "react";
+import { useToast } from "@/components/feedback/Toast";
 import { Button, IconButton } from "@/components/ui/Button";
 import { NumberField, SelectField, TextField } from "@/components/venue/Fields";
-import type { DemandPlan, LayoutDoc } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
+import type { DemandPlan, EventOut, LayoutDoc } from "@/lib/api";
 import { DESTINATION_TYPES } from "@/lib/catalog";
 
 type Session = DemandPlan["programs"][number];
@@ -54,7 +56,9 @@ const percent = (value: number) => Math.round(value * 100);
  * 행사 타임라인(세션·점심/휴식) 편집기. 세션은 사전 집결부터 끝날 때까지 참석자를 붙잡고,
  * 정원을 넘으면 넘침 규칙을 따르며, 끝나면 일부가 먹거리·휴게로 갑니다(docs/05 B1).
  */
-export function TimelineEditor({ demand, doc, onSave }: { demand: DemandPlan; doc: LayoutDoc; onSave: (next: DemandPlan) => void }) {
+export function TimelineEditor({ demand, doc, event, onSave }: { demand: DemandPlan; doc: LayoutDoc; event?: EventOut; onSave: (next: DemandPlan) => void }) {
+  const toast = useToast();
+  const [loadingStarter, setLoadingStarter] = useState(false);
   // 세션은 참석자가 끝날 때까지 머무는 개방형 시설(무대, 휴게·체험 공간 등)에서만 엽니다. 줄 서는 부스는 제외합니다.
   const venues = (doc.objects ?? []).filter(
     (o) => DESTINATION_TYPES.has(o.type) && o.type !== "reception" && (o.service ? o.service.mode === "open" : OPEN_BY_DEFAULT.has(o.type)),
@@ -66,11 +70,47 @@ export function TimelineEditor({ demand, doc, onSave }: { demand: DemandPlan; do
   const setBreak = (index: number, patch: Partial<BreakWindow>) => onSave({ ...demand, breaks: breaks.map((b, i) => (i === index ? { ...b, ...patch } : b)) });
   const stage = venues.find((o) => o.type === "stage") ?? venues[0];
   const start = demand.arrival.official_start;
+  const empty = sessions.length === 0 && breaks.length === 0;
+  const [starterFor, setStarterFor] = useState<string>();
+  const eventType = event?.event_type;
+  useEffect(() => {
+    if (!eventType || !empty) return;
+    let current = true;
+    api.listEventTypes().then(types => {
+      if (current) setStarterFor(types.find(t => t.id === eventType && t.has_starter)?.id);
+    }).catch(() => { if (current) setStarterFor(undefined); });
+    return () => { current = false; };
+  }, [eventType, empty]);
+
+  /** 행사 종류별 기본 일정(서버 템플릿)을 받아 첫 무대에 넣습니다. 비어 있을 때만 보여 덮어쓰지 않습니다. */
+  async function addStarter() {
+    if (!event || !stage || !empty || starterFor !== event.event_type) return;
+    setLoadingStarter(true);
+    try {
+      const starter = await api.getStarterTimeline(event.id, stage.id);
+      onSave({ ...demand, programs: starter.programs, breaks: starter.breaks });
+      toast.success(`기본 일정 ${starter.programs.length}개 세션을 넣었습니다`, { sub: "시각·참석 비율을 행사에 맞게 고치세요." });
+    } catch (caught) {
+      toast.error(caught instanceof ApiError ? caught.message : "기본 일정을 불러오지 못했습니다.");
+    } finally {
+      setLoadingStarter(false);
+    }
+  }
 
   return (
     <div className="et-stack ev-timeline">
       <div className="et-label">세션</div>
       {sessions.length === 0 && <p className="et-caption et-muted">세션이 없습니다. 무대 공연, 발표, 추첨처럼 시각이 정해진 순서를 넣으면 그 전후의 몰림을 계산합니다.</p>}
+      {empty && event && starterFor === event.event_type && stage && (
+        <div>
+          <Button size="sm" icon={<CalendarPlus className="et-ico" />} loading={loadingStarter} disabled={loadingStarter} onClick={() => void addStarter()}>
+            행사 유형 기본 일정 넣기
+          </Button>
+          <p className="et-caption et-muted" style={{ margin: "4px 0 0" }}>
+            {stage.label}에 행사 종류에 맞는 세션(개막·발표·공연 등)과 점심·휴식을 넣습니다. 넣은 뒤 고칠 수 있습니다.
+          </p>
+        </div>
+      )}
       {sessions.map((session, index) => (
         <section key={`${session.object_id}-${index}`} className="ev-timeline__item">
           <div className="ev-timeline__head">

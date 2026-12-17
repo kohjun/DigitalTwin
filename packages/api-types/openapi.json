@@ -2610,6 +2610,78 @@
         }
       }
     },
+    "/v1/event-types": {
+      "get": {
+        "summary": "List Event Types",
+        "operationId": "list_event_types_v1_event_types_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EventTypeOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Event Types V1 Event Types Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/{event_id}/starter-timeline": {
+      "get": {
+        "summary": "Get Starter Timeline",
+        "description": "행사 종류별 기본 일정(세션·점심/휴식). 저장하지 않고 돌려주기만 하며, 화면에서 확인 후 저장합니다.",
+        "operationId": "get_starter_timeline_v1_events__event_id__starter_timeline_get",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "stage_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Stage Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarterTimelineOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/events/{event_id}": {
       "get": {
         "summary": "Get Event",
@@ -18305,6 +18377,48 @@
         "title": "EventScenario",
         "description": "User inputs only. Derived measurements must be recomputed against current layout heads."
       },
+      "EventTypeOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "start_means": {
+            "type": "string",
+            "title": "Start Means"
+          },
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileBrief"
+            },
+            "type": "array",
+            "title": "Profiles"
+          },
+          "has_starter": {
+            "type": "boolean",
+            "title": "Has Starter"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "summary",
+          "start_means",
+          "profiles",
+          "has_starter"
+        ],
+        "title": "EventTypeOut",
+        "description": "행사를 만들 때 고르는 종류와 그 참가자 유형 템플릿 요약."
+      },
       "Evidence": {
         "properties": {
           "stair_candidates": {
@@ -24487,11 +24601,30 @@
             "title": "Session Interest",
             "default": {}
           },
+          "max_sessions": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Sessions"
+          },
           "arrive_for_sessions": {
             "type": "number",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Arrive For Sessions",
+            "default": 0.0
+          },
+          "arrive_at_gate": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Arrive At Gate",
             "default": 0.0
           },
           "group_size": {
@@ -24507,6 +24640,39 @@
               }
             ],
             "title": "Group Size"
+          },
+          "after_session_min": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/FixedDist"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TriangularDist"
+                  },
+                  {
+                    "$ref": "#/components/schemas/NormalDist"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ExponentialDist"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "dist",
+                  "mapping": {
+                    "exponential": "#/components/schemas/ExponentialDist",
+                    "fixed": "#/components/schemas/FixedDist",
+                    "normal": "#/components/schemas/NormalDist",
+                    "triangular": "#/components/schemas/TriangularDist"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Session Min"
           },
           "browse_speed_factor": {
             "type": "number",
@@ -24528,6 +24694,29 @@
         ],
         "title": "Profile",
         "description": "참가자 유형(docs/05 B2). 박람회 바이어·일반 관람객·가족처럼 목적과 머무는 시간이 다른 집단입니다."
+      },
+      "ProfileBrief": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "share": {
+            "type": "number",
+            "title": "Share"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "share"
+        ],
+        "title": "ProfileBrief"
       },
       "ProfileCalibration": {
         "properties": {
@@ -30860,6 +31049,30 @@
           "layout_id"
         ],
         "title": "StartedProject"
+      },
+      "StarterTimelineOut": {
+        "properties": {
+          "programs": {
+            "items": {
+              "$ref": "#/components/schemas/Program"
+            },
+            "type": "array",
+            "title": "Programs"
+          },
+          "breaks": {
+            "items": {
+              "$ref": "#/components/schemas/BreakWindow"
+            },
+            "type": "array",
+            "title": "Breaks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "programs",
+          "breaks"
+        ],
+        "title": "StarterTimelineOut"
       },
       "StockLine": {
         "properties": {

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import Field
 
+from .event_templates import EventTemplate, event_template
 from .geometry import footprint_polygon
 from .schema import (
     Arrival,
@@ -18,7 +19,6 @@ from .schema import (
     Itinerary,
     LayoutDoc,
     LayoutObject,
-    NormalDist,
     OpenService,
     Profile,
     TimeWindow,
@@ -35,9 +35,7 @@ ENGINE_VERSION = "1.4.2"
 # 0.6부터 필수 접수와 시간대별 프로그램 집결 순서를 반영한다.
 # 0.7은 일행, 대기 이탈, 안내와 성향별 체류를 반영한다.
 WALKABLE_COMPILER_VERSION = "0.7.0"
-GATE_LEAD_MIN = 30
 ARRIVAL_BIN_MIN = 10
-ARRIVAL_WEIGHTS = (0.15, 0.25, 0.25, 0.2, 0.1, 0.05)
 DEPARTURE_WEIGHTS = (0.3, 0.7)
 LAST_MINUTE = 24 * 60 - 1
 
@@ -108,72 +106,41 @@ def _bins(start: int, end: int, total: int, weights: tuple[float, ...]) -> list[
     return bins
 
 
-def expo_profiles() -> list[Profile]:
-    """박람회 참가자 유형 템플릿(docs/05 B2). 모두 현장 관찰 전 가정값이며 보정 대상입니다.
+def _fit_stay(profile: Profile, limit_min: float) -> Profile:
+    """머무는 시간이 행사 길이(게이트부터 종료까지)를 넘지 않게 줄입니다. 짧은 행사에 긴 템플릿을 쓸 때를 위한 것입니다."""
+    stay = profile.stay_min
+    if not isinstance(stay, TriangularDist) or stay.max <= limit_min:
+        return profile
+    scale = max(limit_min, 1.0) / stay.max
+    fitted = TriangularDist(dist="triangular", min=round(stay.min * scale, 1), mode=round(stay.mode * scale, 1), max=round(stay.max * scale, 1))
+    return profile.model_copy(update={"stay_min": fitted})
 
-    - 바이어: 목적 부스 위주로 짧게 머물고, 업계 태그 부스에 더 끌리며 발표 세션을 챙깁니다.
-    - 일반 관람객: 넓게 둘러보며 오래 머뭅니다.
-    - 가족: 체험·먹거리에 끌리고 공연·추첨을 좋아하며, 걸음이 느리고 일행이 큽니다.
-    """
-    patience = TriangularDist(dist="triangular", min=300, mode=900, max=1800)
-    return [
-        Profile(
-            id="buyer",
-            label="바이어",
-            share=0.2,
-            speed_mps=NormalDist(dist="normal", mean=1.3, sd=0.15, min=0.8, max=1.8),
-            visit_probability={},
-            revisit_probability=0.05,
-            rest_probability=0.1,
-            patience_s=TriangularDist(dist="triangular", min=180, mode=600, max=1200),
-            source="default",
-            stay_min=TriangularDist(dist="triangular", min=45, mode=75, max=120),
-            interests={"업계": 1.6, "체험": 0.6, "먹거리": 0.5, "굿즈": 0.5},
-            session_interest={"keynote": 1.4, "workshop": 1.2, "performance": 0.3, "draw": 0.4, "ceremony": 0.8},
-            arrive_for_sessions=0.6,
-            group_size={"1": 0.6, "2": 0.4},
-        ),
-        Profile(
-            id="general",
-            label="일반 관람객",
-            share=0.65,
-            speed_mps=NormalDist(dist="normal", mean=1.2, sd=0.2, min=0.6, max=1.8),
-            visit_probability={},
-            revisit_probability=0.1,
-            rest_probability=0.3,
-            patience_s=patience,
-            source="default",
-            stay_min=TriangularDist(dist="triangular", min=60, mode=110, max=180),
-            interests={},
-            session_interest={},
-            arrive_for_sessions=0.3,
-            group_size={"1": 0.35, "2": 0.45, "3": 0.2},
-        ),
-        Profile(
-            id="family",
-            label="가족",
-            share=0.15,
-            speed_mps=NormalDist(dist="normal", mean=1.0, sd=0.15, min=0.6, max=1.4),
-            visit_probability={},
-            revisit_probability=0.15,
-            rest_probability=0.5,
-            patience_s=TriangularDist(dist="triangular", min=240, mode=600, max=1200),
-            source="default",
-            stay_min=TriangularDist(dist="triangular", min=60, mode=100, max=150),
-            interests={"체험": 1.6, "먹거리": 1.4, "업계": 0.5},
-            session_interest={"performance": 1.5, "draw": 1.5, "keynote": 0.3, "workshop": 1.2},
-            arrive_for_sessions=0.3,
-            group_size={"3": 0.4, "4": 0.45, "5": 0.15},
-        ),
-    ]
+
+def _departure_bins(template: EventTemplate, participants: int, end: int, leave_from: int) -> list[Bin]:
+    if template.departure_spans is None:
+        return _bins(leave_from, end, participants, DEPARTURE_WEIGHTS)
+    weights = tuple(w for _, _, w in template.departure_spans)
+    counts = _split(participants, weights)
+    bins = []
+    for (begin, finish, _), count in zip(template.departure_spans, counts, strict=True):
+        start = max(leave_from, end + begin)
+        stop = min(LAST_MINUTE, end + finish)
+        if stop <= start:
+            # 23:59 종료처럼 공연 후 퇴장 구간이 없으면 당일 가능한 시간에 합칩니다.
+            first = max(leave_from, end + template.departure_spans[0][0])
+            return _bins(first, end, participants, weights)
+        bins.append(Bin(start=_clock(start), end=_clock(stop), count=count))
+    return bins
 
 
 def default_demand(starts_at: str, ends_at: str, participants: int, event_type: str | None = None) -> DemandPlan:
-    """행사 시간과 인원으로 첫 수요 계획을 만듭니다. 모든 값은 사용자가 고칠 수 있는 추정치입니다."""
+    """행사 시간·인원·종류로 첫 수요 계획을 만듭니다. 모든 값은 사용자가 고칠 수 있는 추정치입니다."""
+    template = event_template(event_type)
     start = clock_to_s(starts_at) // 60
     end = clock_to_s(ends_at) // 60
-    gate = max(0, start - GATE_LEAD_MIN)
-    last_arrival = gate + len(ARRIVAL_WEIGHTS) * ARRIVAL_BIN_MIN
+    gate = max(0, start - template.gate_lead_min)
+    weights = template.arrival_weights
+    last_arrival = gate + len(weights) * ARRIVAL_BIN_MIN
     leave_from = max(last_arrival, end - 60)
     if end - leave_from < len(DEPARTURE_WEIGHTS):
         # 짧은 행사에서는 공식 행사 시간의 첫 1/3까지 입장하고 마지막 1/3에 퇴장합니다.
@@ -181,7 +148,7 @@ def default_demand(starts_at: str, ends_at: str, participants: int, event_type: 
         third = (end - start) // 3
         last_arrival = max(gate + 1, min(start + third, end - 1))
         leave_from = end - max(1, third)
-    arrival_bins = _bins(gate, last_arrival, participants, ARRIVAL_WEIGHTS)
+    arrival_bins = _bins(gate, last_arrival, participants, weights)
     return DemandPlan(
         schema_version="1.0",
         total_participants=participants,
@@ -189,28 +156,11 @@ def default_demand(starts_at: str, ends_at: str, participants: int, event_type: 
             gate_open=_clock(gate),
             official_start=_clock(start),
             bins=arrival_bins,
-            group_size={"1": 0.4, "2": 0.4, "3": 0.1, "4": 0.1},
+            group_size=dict(template.group_size),
             source="default",
         ),
-        departure=Departure(
-            mode="bins",
-            bins=_bins(leave_from, end, participants, DEPARTURE_WEIGHTS),
-            source="default",
-        ),
-        profiles=expo_profiles()
-        if event_type == "expo"
-        else [
-            Profile(
-                id="general",
-                share=1.0,
-                speed_mps=NormalDist(dist="normal", mean=1.2, sd=0.2, min=0.6, max=1.8),
-                visit_probability={},
-                revisit_probability=0.1,
-                rest_probability=0.3,
-                patience_s=TriangularDist(dist="triangular", min=300, mode=900, max=1800),
-                source="default",
-            )
-        ],
+        departure=Departure(mode="bins", bins=_departure_bins(template, participants, end, leave_from), source="default"),
+        profiles=[_fit_stay(p, end - gate) for p in template.profiles()],
         itinerary=Itinerary(),
         # 새 행사는 시야 기반 발견을 켭니다(부스는 보였을 때 들를지 정함). 기존에 저장된 계획은 그대로 둡니다.
         discovery=Discovery(),
