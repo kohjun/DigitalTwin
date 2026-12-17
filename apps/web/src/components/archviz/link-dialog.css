@@ -1,0 +1,94 @@
+.sa dialog.lc{--line:#ebdfd0;position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(890px,94vw);max-width:100%;max-height:93dvh;padding:0;border:1px solid var(--line);border-radius:22px;background:white;color:#382e23;box-shadow:0 14px 55px #3e2a1017;overflow:hidden;letter-spacing:-.02em;font-size:14px;line-height:1.5}
+.lc[open]{display:flex;flex-direction:column}
+.lc::backdrop{background:#3423134f}
+body:has(.lc[open]){overflow:hidden}
+.sa .lc :is(header,footer,nav),.sa .lc .lc-row{display:flex;align-items:center;gap:12px;justify-content:space-between;margin:0;padding:0;flex:none}
+.sa .lc header,.sa .lc footer{padding:16px 26px}
+.sa .lc footer{border-top:1px solid var(--line);color:#735b41;flex-wrap:nowrap}
+.sa .lc nav{padding:0 25px 12px;overflow-x:auto;justify-content:flex-start;gap:6px;border-bottom:1px solid var(--line)}
+.sa .lc h2,.sa .lc h3{font-size:21px;font-weight:680;line-height:1.4;margin:0}
+.sa .lc h3{font-size:18px}
+.sa .lc :is(p,small){font-size:13px;color:#806649;word-break:keep-all}
+.sa .lc h3+p,.sa .lc .lc-row+p{margin:6px 0 12px}
+.sa .lc p[role]{padding:8px 10px;background:#fff4df;color:#80401e;border-radius:10px}
+.sa .lc .lc-pane p[role]{margin-bottom:10px}
+.sa .lc button{flex:none;border-radius:10px;min-height:38px;white-space:nowrap;padding:0 13px;border:1px solid var(--line);font-size:13px;gap:6px}
+.sa .lc nav button[aria-pressed=true]{background:#f3e5d1;color:#50371f;border-color:transparent;font-weight:650}
+.sa .lc .lc-primary{min-height:43px;background:#503821;color:white;border:none;padding:0 19px;font-size:14px}
+.sa .lc .lc-primary:enabled:hover{background:#725435;color:white}
+.sa .lc .lc-pane{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:20px 26px 16px}
+.lc-fields,.lc-row,.lc-chips{flex-wrap:wrap}
+.lc-pair,.lc-files,.lc-outside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:15px 0}
+.lc-outside{grid-template-columns:1.45fr 1fr;align-items:center}
+.lc-plan,.lc-files label{background:#fffdf9;border:1px solid var(--line);border-radius:15px;padding:12px;min-width:0}
+.lc-plan>b{display:block;padding:0 4px;font-size:13px;font-weight:600}
+.lc-plan>svg{display:block;width:100%;height:auto}
+.lc-plan .lc-stair-mark{stroke:#865c2e;stroke-width:1.5;stroke-dasharray:4 2;fill:#efdbb9;fill-opacity:.55}
+.lc-plan .lc-stair-key{display:flex;align-items:center;gap:7px;margin:5px 4px 0}
+.lc-plan .lc-stair-key::before{content:"";flex:none;width:17px;height:9px;border:1.5px dashed #865c2e;background:#efdbb98c}
+.lc-files label{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:30px 8px;color:#654828;font-weight:620;text-align:center;border-style:dashed;border-color:#c9ac83;cursor:pointer}
+.sa .lc .lc-files small{font-size:12px;font-weight:400}
+.lc-files label:hover,.lc-files label:focus-within{background:#fbf3e6;border-color:#88643e}
+.lc-files input{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;opacity:0}
+.lc-check{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:630}
+.lc-check input{width:18px;height:18px;accent-color:#72502c}
+.lc-chips,.lc-fields{display:flex;gap:10px;margin:12px 0}
+.lc-chips button{max-width:100%}
+.lc-chips span{overflow:hidden;text-overflow:ellipsis}
+.lc-fields label{display:grid;gap:6px;color:#776045;font-size:13px;flex:1;min-width:96px}
+.lc-fields label.lc-full{flex-basis:100%}
+.lc-fields :is(input,select){font:inherit;font-size:14px;color:#3b2b1e;min-width:0;width:100%;padding:7px 10px;border:1px solid #dac7ae;background:white;border-radius:9px;height:41px}
+.lc summary{cursor:pointer;color:#6d5236}
+.lc details{margin:14px 0 4px;font-size:13px}
+.sa .lc details+.lc-row{justify-content:flex-end;margin-top:5px}
+.sa .lc .lc-actions,.sa .lc .lc-modes>div{display:flex;align-items:center;gap:7px}
+.sa .lc .lc-actions{margin-left:auto}
+.sa .lc .lc-actions button{min-height:43px}
+.sa .lc .lc-modes{gap:8px;margin-bottom:12px}
+.sa .lc .lc-modes>div{padding:3px;border:1px solid var(--line);border-radius:11px;gap:2px}
+.sa .lc .lc-modes button{min-height:32px;padding:0 12px;border-radius:8px;border:none}
+.sa .lc .lc-modes button[aria-pressed=true]{background:#f3e5d1;color:#50371f;font-weight:650}
+.sa .lc .lc-kind{align-items:center;justify-content:space-between;margin:0 0 8px}
+.sa .lc .lc-kind label,.sa .lc .lc-alignment label{display:flex;align-items:center;gap:10px;color:#50371f;flex:0 1 auto;white-space:nowrap}
+.sa .lc .lc-kind select{width:148px;height:38px}
+.sa .lc .lc-alignment{justify-content:flex-start}
+.sa .lc .lc-alignment .lc-fields{margin:0 0 0 auto;align-items:center}
+.sa .lc .lc-alignment input{width:90px}
+.sa .lc .lc-alignment+p{margin-top:10px}
+.sa .lc .lc-plan svg:focus-visible{outline:2px solid #705331;outline-offset:2px}
+@media(max-width:700px){
+  .sa dialog.lc{width:100%;height:100dvh;max-height:100dvh;border-radius:0;border:none}
+  .sa .lc .lc-pane{flex:1;padding:15px}
+  .sa .lc header,.sa .lc footer{padding:12px 15px}
+  .sa .lc footer{padding-bottom:max(12px,env(safe-area-inset-bottom));font-size:12px;flex-wrap:wrap;gap:7px}
+  .sa .lc nav{padding:0 15px 10px}
+  .sa .lc h2{font-size:19px}
+  .sa .lc h3{font-size:16px}
+  .sa .lc button{padding-inline:10px}
+  .lc-pair,.lc-outside{grid-template-columns:1fr;gap:10px}
+  .lc-fields label{min-width:90px}
+  .lc-fields :is(input,select){font-size:16px}
+  .lc-files{gap:9px}
+  .lc-plan{padding:8px}
+  .lc-plan>svg{max-height:195px}
+  .sa .lc .lc-actions{flex:1;justify-content:flex-end}
+  .sa .lc .lc-actions button{padding-inline:10px}
+  .sa .lc .lc-modes{gap:7px}
+  .sa .lc .lc-modes>div{width:100%}
+  .sa .lc .lc-modes button{flex:1;min-height:36px;padding-inline:4px}
+  .sa .lc .lc-kind{gap:6px}
+  .sa .lc .lc-kind label{gap:6px}
+  .sa .lc .lc-kind select{width:124px;padding-inline:6px}
+  .sa .lc .lc-alignment .lc-fields{margin:0}
+  .sa .lc footer [role=alert]{width:100%;max-height:18dvh;overflow-y:auto}
+}
+@media(max-width:430px){
+  .sa .lc footer>span{flex-basis:100%}
+  .sa .lc .lc-actions button{flex:1}
+}
+@media(max-height:520px){
+  .sa .lc header{padding-block:5px}
+  .sa .lc header p,.sa .lc footer>span{display:none}
+  .sa .lc nav,.sa .lc footer{padding-block:5px}
+  .sa .lc footer [role=alert]{max-height:16dvh;overflow-y:auto}
+}

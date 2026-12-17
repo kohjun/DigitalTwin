@@ -1,0 +1,30 @@
+/* White reading surfaces and a beige action fill. Ink and focus colors stay dark. */
+:root[data-seed-color-mode="light-only"] {
+  color-scheme: only light;
+  --ui-font: "Wanted Sans Variable", "Pretendard Variable", -apple-system, "Malgun Gothic", sans-serif;
+  --ui-paper: var(--gray-0);
+  --ui-soft: var(--gray-0);
+  --ui-ink: var(--gray-900);
+  --ui-muted: var(--gray-600);
+  --ui-line: var(--gray-200);
+  --ui-accent: var(--brand-600);
+  --ui-action: var(--brand-100);
+  --ui-on-action: var(--gray-900);
+  --ui-pressed: #dbc19d;
+  --font-sans: var(--ui-font);
+  --seed-font-family: var(--ui-font);
+  accent-color: var(--ui-accent);
+}
+body.et-root {background:var(--ui-paper);font-family:var(--ui-font);color:var(--ui-ink);font-variant-numeric:tabular-nums}
+.et-root :is(button,input,select,textarea){font-family:inherit}
+.et-root .et-btn {border-radius:var(--seed-radius-r1_5);box-shadow:none;font-weight:600}
+.et-root .et-btn--primary {color:var(--ui-on-action);background:var(--ui-action);border-color:var(--ui-action)}
+.et-root .et-btn--primary:enabled:hover:not([aria-disabled="true"]),.et-root a.et-btn--primary:hover:not([aria-disabled="true"]) {background:var(--ui-pressed);color:var(--ui-on-action);box-shadow:none}
+.et-root .et-btn--secondary {background:var(--ui-paper);color:var(--ui-ink);border-color:var(--ui-line)}
+.et-root .et-btn--secondary:hover {background:var(--brand-50);color:var(--ui-ink);box-shadow:none}
+.et-root .et-btn:is(:disabled,[aria-disabled="true"]) {background:var(--gray-100);color:var(--ui-muted);border-color:var(--ui-line);box-shadow:none;cursor:not-allowed}
+.et-root .et-modal {border:1px solid var(--ui-line);border-radius:var(--seed-radius-r2)}
+.et-root .et-modal p {font-size:var(--ui-body);line-height:var(--ui-leading)}
+.et-root :is(.et-input,.et-select,.et-num-input):focus-within{border-color:var(--focus-ring);box-shadow:none}
+.et-root :is(.et-btn,.et-input,.et-select):focus-visible {outline:2px solid var(--focus-ring);outline-offset:2px}
+.et-root ::selection {background:var(--ui-action);color:var(--ui-ink)}

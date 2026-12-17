@@ -3,14 +3,14 @@
 /**
  * 건축 수채화(Ink & Wash) 관절형 3D 참가자 피규어 & 현장 운영 스태프 시스템.
  *
- * - 11개 InstancedMesh(머리·헤어·상체·양팔·양허벅지·양정강이·손 음료 컵·바닥 수채화 그림자)로 60fps 렌더.
+ * - 기본 리그는 양손을 묶어 전체 군중에 최대 12개 InstancedMesh를 사용합니다.
  * - 원색 장난감 톤 대신 유럽 건축 투시도에 들어가는 절제된 파스텔·뮤트 워시 팔레트(테라코타·세이지 올리브·슬레이트 데님·
  *   오커·더스티 로즈·리넨 크림) + 셰이더 내 Fresnel 펜 윤곽(`inkRim`)으로 드로우콜 추가 없이 손그림 인물 실루엣을 표현합니다.
  * - `/avatars/manifest.json`에 Blender 커스텀 .glb가 등록되면 수채화 셰이더를 입혀 자동 교체합니다.
  */
 
 import { Line } from "@react-three/drei";
-import { useFrame, useLoader } from "@react-three/fiber";
+import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import type { ThreeEvent } from "@react-three/fiber";
 import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
@@ -18,8 +18,13 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { mergeParts } from "@/components/three/PropModels";
+import { guestKind, heightScale, peopleGeometry } from "./peopleGeometry";
+import { armBend, chatPose, conversationPose, eventIntervals, seatedPose, seatHeight } from "./eventPose";
+import { humanProfiles } from "./humanProfiles";
+import { createHumanFabric } from "./humanFabric";
 import { isolate } from "@/components/walkthrough/isolate";
-import type { AgentJourney, Coord, Manifest, SceneObject, SceneStaff } from "@/lib/playback";
+import { floorLevelAt } from "@/components/walkthrough/collision";
+import type { AgentJourney, Coord, EventChat, Manifest, Scene } from "@/lib/playback";
 import type { AgentLiveState, StationLiveActivity } from "@/lib/simEvents";
 import { WC_PALETTE, createWatercolorStandardMaterial } from "@/lib/watercolorMaterial";
 
@@ -132,7 +137,51 @@ const TINT_PHOTO = new THREE.Color("#C77D8A");
 const TINT_CHECKIN = new THREE.Color("#5D9488");
 const TINT_SELECT = new THREE.Color("#3A6B9C");
 
-/** 관절형 건축 수채화 참가자 군중(InstancedMesh 11개 — 60 FPS 유지) */
+export type EventVisitor = {
+  visitor: number;
+  x: number;
+  y: number;
+  yaw: number; // studio uses the rig convention, +Z forward
+  state: string;
+  speed?: number;
+  start_s?: number;
+  end_s?: number;
+  partner?: number | null;
+  seatHeight?: number;
+  chat?: EventChat;
+};
+type CrowdAgent = Pick<AgentLiveState, "x" | "y" | "visible" | "rawState" | "action" | "seatPose" |
+  "heading" | "speedMps" | "stationId" | "holdingItem" | "progress" | "chat"> & { visitorPose?: EventVisitor };
+type CrowdFrame = { seconds: number; agents: CrowdAgent[] };
+type CrowdManifest = Pick<Manifest, "n_agents" | "event"> & { scene: Pick<Scene, "objects" | "floor_levels"> };
+
+/** Use the same rig, hands and simulation clock for a local studio rehearsal. */
+export function EventVisitors({ people, seconds, capacity }: {
+  people: EventVisitor[]; seconds: number; capacity: number;
+}) {
+  const invalidate = useThree(s => s.invalidate);
+  const manifest = useMemo<CrowdManifest>(() => ({ n_agents: capacity, scene: { objects: [] } }), [capacity]);
+  const frame = useRef<CrowdFrame | null>(null);
+  const position = useRef<THREE.Vector3 | null>(null);
+  useLayoutEffect(() => {
+    const agents: CrowdAgent[] = [];
+    for (const p of people) {
+      agents[p.visitor] = {
+        x: p.x, y: p.y, visible: true, heading: p.yaw, visitorPose: p, chat: p.chat,
+        rawState: p.state, speedMps: p.speed ?? 1, action: p.state === "in_service" ? "checkin_scan"
+          : p.state === "queued" ? "order_wait" : p.state === "exiting" ? "exiting" : "walking",
+        holdingItem: "none", progress: 0, seatPose: null, stationId: null,
+      };
+    }
+    frame.current = { seconds, agents };
+    invalidate();
+  }, [people, seconds, invalidate]);
+  return <ArticulatedCrowdInner manifest={manifest} liveFrameRef={frame} studio
+    selectedAgent={null} hoveredAgent={null} selectedPosRef={position}
+    onSelectAgent={() => {}} onHoverAgent={() => {}} onHoverEnd={() => {}} />;
+}
+
+/** 부위별 인스턴스를 공유하는 수채화 스타일의 참가자 군중. */
 function ArticulatedCrowdInner({
   manifest,
   liveFrameRef,
@@ -143,9 +192,10 @@ function ArticulatedCrowdInner({
   onHoverAgent,
   onHoverEnd,
   customGeometry,
+  studio = false,
 }: {
-  manifest: Manifest;
-  liveFrameRef: RefObject<LiveFrameData | null>;
+  manifest: CrowdManifest;
+  liveFrameRef: RefObject<CrowdFrame | null>;
   selectedAgent: number | null;
   hoveredAgent: number | null;
   selectedPosRef: RefObject<THREE.Vector3 | null>;
@@ -153,8 +203,16 @@ function ArticulatedCrowdInner({
   onHoverAgent: (index: number, clientX: number, clientY: number) => void;
   onHoverEnd: () => void;
   customGeometry?: THREE.BufferGeometry | null;
+  studio?: boolean;
 }) {
   const count = manifest.n_agents;
+  const dense = count > 120;
+  const eventMode = studio || !!manifest.event;
+  const intervalAt = useMemo(() => manifest.event && eventIntervals(manifest.event.intervals, count), [manifest.event, count]);
+  const seats = useMemo(() => new Map(manifest.scene.objects.map(o => [o.id, seatHeight(o)])), [manifest.scene]);
+  const instanceAgents = useMemo(() => new Int32Array(count).fill(-1), [count]);
+  const levels = useMemo(() => manifest.scene.floor_levels?.filter(z => z.walkable), [manifest.scene]);
+  const raisedStations = useMemo(() => new Map(manifest.scene.objects.filter(o => o.base_m).map(o => [o.id, o.base_m!])), [manifest.scene]);
 
   const torsoRef = useRef<THREE.InstancedMesh>(null);
   const headRef = useRef<THREE.InstancedMesh>(null);
@@ -166,36 +224,48 @@ function ArticulatedCrowdInner({
   const leftShinRef = useRef<THREE.InstancedMesh>(null);
   const rightShinRef = useRef<THREE.InstancedMesh>(null);
   const drinkRef = useRef<THREE.InstancedMesh>(null);
+  const handsRef = useRef<THREE.InstancedMesh>(null);
   const shadowRef = useRef<THREE.InstancedMesh>(null);
 
   const guestTraits = useMemo(
     () =>
-      Array.from({ length: count }, (_, i) => ({
-        outfit: new THREE.Color(WATERCOLOR_OUTFITS[i % WATERCOLOR_OUTFITS.length]),
-        skin: new THREE.Color(SKIN_TONES[(i * 3) % SKIN_TONES.length]),
-        hair: new THREE.Color(HAIR_TONES[(i * 7) % HAIR_TONES.length]),
-        heightScale: 0.94 + ((i * 19) % 13) * 0.01,
-        phase: (i * 1.73) % (Math.PI * 2),
-      })),
-    [count],
+      Array.from({ length: count }, (_, i) => {
+        const kind = guestKind(i), profile = humanProfiles[kind];
+        const silver = kind==="olderWoman" || kind==="olderMan";
+        const size = customGeometry ? 1 : heightScale(kind);
+        return {
+          kind,
+          outfit: new THREE.Color(profile.top).lerp(new THREE.Color(WATERCOLOR_OUTFITS[i % WATERCOLOR_OUTFITS.length]), .42),
+          skin: new THREE.Color(profile.skin).lerp(new THREE.Color(SKIN_TONES[(i * 3) % SKIN_TONES.length]), .45),
+          hair: new THREE.Color(profile.hair).lerp(new THREE.Color(HAIR_TONES[(i * 7) % HAIR_TONES.length]), silver ? .12 : .45),
+          trousers: new THREE.Color(profile.trousers).lerp(new THREE.Color(TROUSER_TONES[i % TROUSER_TONES.length]), .4),
+          heightScale: size * (.97 + ((i * 19) % 13) * .005),
+          widthScale: 0.96 + ((i * 17) % 11) * .009,
+          phase: (i * 1.73) % (Math.PI * 2),
+        };
+      }),
+    [count, customGeometry],
   );
 
   // 건축 수채화 전용 머티리얼 (얇은 펜 실루엣 윤곽 + 물감 고임 + 무광)
+  const fabric = useMemo(() => !customGeometry && !dense ? createHumanFabric() : null, [customGeometry, dense]);
+  useEffect(() => () => fabric?.dispose(), [fabric]);
   const mats = useMemo(() => {
+    const cloth = fabric ? { map: fabric.map, normalMap: fabric.normalMap, roughnessMap: fabric.roughnessMap } : {};
     const outfitMat = createWatercolorStandardMaterial(
-      { color: "#ffffff", roughness: 0.92, metalness: 0.02 },
+      { ...cloth, color: "#ffffff", vertexColors: !customGeometry, roughness: 0.92, metalness: 0.02 },
       { poolStrength: 0.24, inkRim: 0.44, washNoise: 0.13, shadowTintMix: 0.45 },
     );
     const skinMat = createWatercolorStandardMaterial(
-      { color: "#ffffff", roughness: 0.92, metalness: 0.0 },
+      { color: "#ffffff", vertexColors: true, roughness: 0.92, metalness: 0.0 },
       { poolStrength: 0.18, inkRim: 0.36, washNoise: 0.08, shadowTintMix: 0.38 },
     );
     const hairMat = createWatercolorStandardMaterial(
-      { color: "#ffffff", roughness: 0.94, metalness: 0.02 },
+      { color: "#ffffff", vertexColors: true, roughness: 0.94, metalness: 0.02 },
       { poolStrength: 0.26, inkRim: 0.38, washNoise: 0.1, shadowTintMix: 0.35 },
     );
     const legMat = createWatercolorStandardMaterial(
-      { color: "#ffffff", roughness: 0.94, metalness: 0.02 },
+      { ...cloth, color: "#ffffff", vertexColors: true, roughness: 0.94, metalness: 0.02 },
       { poolStrength: 0.2, inkRim: 0.36, washNoise: 0.1, shadowTintMix: 0.48 },
     );
     const drinkMat = createWatercolorStandardMaterial(
@@ -203,7 +273,7 @@ function ArticulatedCrowdInner({
       { poolStrength: 0.2, inkRim: 0.48, washNoise: 0.08 },
     );
     return { outfitMat, skinMat, hairMat, legMat, drinkMat };
-  }, []);
+  }, [customGeometry, fabric]);
 
   useEffect(() => {
     return () => {
@@ -211,49 +281,7 @@ function ArticulatedCrowdInner({
     };
   }, [mats]);
 
-  const geoms = useMemo(() => {
-    const chest = new THREE.CylinderGeometry(0.16, 0.132, 0.44, 12);
-    chest.scale(1.1, 1, 0.72);
-    chest.translate(0, 0.28, 0);
-    const shoulders = new THREE.SphereGeometry(0.16, 12, 8);
-    shoulders.scale(1.2, 0.46, 0.74);
-    shoulders.translate(0, 0.47, 0);
-    const hip = new THREE.CylinderGeometry(0.132, 0.142, 0.12, 10);
-    hip.scale(1.05, 1, 0.74);
-    hip.translate(0, 0.04, 0);
-    const torso = mergeParts([chest, shoulders, hip]);
-
-    const neck = new THREE.CylinderGeometry(0.052, 0.058, 0.09, 8);
-    neck.translate(0, 0.03, 0);
-    const cranium = new THREE.SphereGeometry(0.132, 14, 10);
-    cranium.scale(0.95, 1.05, 0.98);
-    cranium.translate(0, 0.165, 0.008);
-    const head = mergeParts([neck, cranium]);
-
-    const cap = new THREE.SphereGeometry(0.142, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62);
-    cap.scale(0.98, 1.05, 1.03);
-    cap.rotateX(-0.32);
-    cap.translate(0, 0.18, -0.012);
-    const backHair = new THREE.SphereGeometry(0.122, 10, 8);
-    backHair.scale(0.96, 0.95, 0.7);
-    backHair.translate(0, 0.14, -0.066);
-    const hair = mergeParts([cap, backHair]);
-
-    const armUpper = new THREE.CapsuleGeometry(0.046, 0.34, 4, 8);
-    armUpper.translate(0, -0.21, 0);
-    const hand = new THREE.SphereGeometry(0.044, 8, 6);
-    hand.translate(0, -0.43, 0.01);
-    const arm = mergeParts([armUpper, hand]);
-
-    const thigh = new THREE.CapsuleGeometry(0.064, 0.28, 4, 8);
-    thigh.translate(0, -0.19, 0);
-
-    const calf = new THREE.CapsuleGeometry(0.052, 0.28, 4, 8);
-    calf.translate(0, -0.19, 0);
-    const shoe = new THREE.BoxGeometry(0.092, 0.065, 0.185);
-    shoe.translate(0, -0.37, 0.042);
-    const shin = mergeParts([calf, shoe]);
-
+  const { geoms, apply } = useMemo(() => {
     const glass = new THREE.CylinderGeometry(0.042, 0.03, 0.13, 10);
     glass.translate(0, 0.05, 0);
     const rim = new THREE.TorusGeometry(0.042, 0.006, 6, 10);
@@ -266,8 +294,9 @@ function ArticulatedCrowdInner({
     shadow.rotateX(-Math.PI / 2);
     shadow.scale(1.12, 1, 0.88);
 
-    return { torso, head, hair, arm, thigh, shin, drink, shadow };
-  }, []);
+    const people = peopleGeometry(dense ? "distance" : "full");
+    return { geoms:{...people.base, drink, shadow}, apply:people.apply };
+  }, [dense]);
 
   useEffect(() => {
     return () => {
@@ -276,24 +305,19 @@ function ArticulatedCrowdInner({
   }, [geoms]);
 
   useLayoutEffect(() => {
-    const tmp = new THREE.Color();
-    for (let i = 0; i < count; i++) {
-      const tr = guestTraits[i];
-      torsoRef.current?.setColorAt(i, tr.outfit);
-      leftArmRef.current?.setColorAt(i, tr.outfit);
-      rightArmRef.current?.setColorAt(i, tr.outfit);
-      headRef.current?.setColorAt(i, tr.skin);
-      hairRef.current?.setColorAt(i, tr.hair);
-      tmp.setHex(TROUSER_TONES[i % TROUSER_TONES.length]);
-      leftThighRef.current?.setColorAt(i, tmp);
-      rightThighRef.current?.setColorAt(i, tmp);
-      leftShinRef.current?.setColorAt(i, tmp);
-      rightShinRef.current?.setColorAt(i, tmp);
+    instanceAgents.fill(-1);
+    if (!customGeometry && count) {
+      for (const mesh of [torsoRef.current, headRef.current, hairRef.current]) {
+        if (!mesh) continue;
+        mesh.count = count;
+        apply(mesh, 0, guestTraits[0].kind);
+      }
     }
-    [torsoRef, headRef, hairRef, leftArmRef, rightArmRef, leftThighRef, rightThighRef, leftShinRef, rightShinRef].forEach((r) => {
-      if (r.current?.instanceColor) r.current.instanceColor.needsUpdate = true;
-    });
-  }, [count, guestTraits]);
+    for (const ref of [torsoRef, headRef, hairRef, leftArmRef, rightArmRef, leftThighRef, rightThighRef,
+      leftShinRef, rightShinRef, handsRef, drinkRef, shadowRef]) {
+      if (ref.current) ref.current.count = 0;
+    }
+  }, [instanceAgents, customGeometry, apply, count, guestTraits]);
 
   const rootM = useMemo(() => new THREE.Matrix4(), []);
   const localM = useMemo(() => new THREE.Matrix4(), []);
@@ -305,7 +329,6 @@ function ArticulatedCrowdInner({
   const quat = useMemo(() => new THREE.Quaternion(), []);
   const euler = useMemo(() => new THREE.Euler(), []);
   const tmpColor = useMemo(() => new THREE.Color(), []);
-  const zeroM = useMemo(() => new THREE.Matrix4().makeScale(0, 0, 0), []);
   const animTimeRef = useRef(0);
 
   useFrame((_, delta) => {
@@ -314,11 +337,15 @@ function ArticulatedCrowdInner({
     if (!frame || !torso) return;
 
     animTimeRef.current += Math.min(delta, 0.05);
-    const tReal = animTimeRef.current;
     const tSim = frame.seconds;
+    const tReal = eventMode ? tSim : animTimeRef.current;
     const agents = frame.agents;
     const djBeat = tReal * 12.9;
     let foundSelected = false;
+    let visibleCount = 0;
+    let armCount = 0;
+    let drinkCount = 0;
+    let identityChanged = false;
 
     const setPart = (
       mesh: THREE.InstancedMesh | null,
@@ -346,66 +373,110 @@ function ArticulatedCrowdInner({
       if (outMatrix) outMatrix.copy(partM);
     };
 
-    for (let i = 0; i < count; i++) {
-      const a = agents[i];
-      const hidden = !a || !a.visible || Number.isNaN(a.x);
-      if (hidden) {
-        torso.setMatrixAt(i, zeroM);
-        headRef.current?.setMatrixAt(i, zeroM);
-        hairRef.current?.setMatrixAt(i, zeroM);
-        leftArmRef.current?.setMatrixAt(i, zeroM);
-        rightArmRef.current?.setMatrixAt(i, zeroM);
-        leftThighRef.current?.setMatrixAt(i, zeroM);
-        rightThighRef.current?.setMatrixAt(i, zeroM);
-        leftShinRef.current?.setMatrixAt(i, zeroM);
-        rightShinRef.current?.setMatrixAt(i, zeroM);
-        drinkRef.current?.setMatrixAt(i, zeroM);
-        shadowRef.current?.setMatrixAt(i, zeroM);
-        continue;
+    const scaleAt = (idx: number) => guestTraits[idx].heightScale *
+      (selectedAgent === idx ? 1.07 : hoveredAgent === idx ? 1.04 : 1);
+    const eyeHeight = (idx: number) => {
+      const agent = agents[idx];
+      const surface = levels?.length ? floorLevelAt(levels, agent) : 0;
+      const scale = scaleAt(idx);
+      if (agent.rawState !== "seated") return surface + 1.45 * scale;
+      const seatId = intervalAt?.(idx, tSim)?.seat_id;
+      const base = seatId ? raisedStations.get(seatId) ?? surface : surface;
+      return base + (agent.visitorPose?.seatHeight ?? seats.get(seatId ?? "") ?? .45) + .738 * scale;
+    };
+    for (let agentIndex = 0; agentIndex < count; agentIndex++) {
+      const a = agents[agentIndex];
+      if (!a?.visible || Number.isNaN(a.x)) continue;
+      const i = visibleCount++;
+      const sleeve = armCount;
+      const tr = guestTraits[agentIndex];
+      if (instanceAgents[i] !== agentIndex) {
+        instanceAgents[i] = agentIndex;
+        identityChanged = true;
+        if (!customGeometry && headRef.current && hairRef.current) {
+          apply(torso, i, tr.kind);
+          apply(headRef.current, i, tr.kind);
+          apply(hairRef.current, i, tr.kind);
+        }
+        headRef.current?.setColorAt(i, tr.skin);
+        handsRef.current?.setColorAt(i*2, tr.skin);
+        handsRef.current?.setColorAt(i*2+1, tr.skin);
+        hairRef.current?.setColorAt(i, tr.hair);
+        leftThighRef.current?.setColorAt(i, tr.trousers);
+        rightThighRef.current?.setColorAt(i, tr.trousers);
+        leftShinRef.current?.setColorAt(i, tr.trousers);
+        rightShinRef.current?.setColorAt(i, tr.trousers);
       }
-
-      const tr = guestTraits[i];
-      const isSel = selectedAgent === i;
-      const isHov = hoveredAgent === i;
-      const hs = tr.heightScale * (isSel ? 1.07 : isHov ? 1.04 : 1.0);
-
-      const seated = a.action === "seated_talk" && a.seatPose !== null;
-      const px = seated && a.seatPose ? a.seatPose.x : a.x;
-      const pz = -(seated && a.seatPose ? a.seatPose.y : a.y);
-      const yaw = seated && a.seatPose ? a.seatPose.yaw : a.heading;
+      const isSel = selectedAgent === agentIndex;
+      const hs = scaleAt(agentIndex);
+      const interval = intervalAt?.(agentIndex, tSim);
+      const phase = a.visitorPose ?? interval;
+      const state = phase?.state ?? a.rawState;
+      const elapsed = tSim - (phase?.start_s ?? 0);
+      const remaining = (phase?.end_s ?? Infinity) - tSim;
+      const peer = phase?.partner != null ? agents[phase.partner] : undefined;
+      const paired = state === "talking" && peer?.visible;
+      const seat = eventMode && state === "seated";
+      const legacySeat = !eventMode && a.action === "seated_talk" ? a.seatPose : null;
+      let px = legacySeat?.x ?? a.x;
+      let pz = -(legacySeat?.y ?? a.y);
+      const ground = levels?.length ? floorLevelAt(levels, { x: px, y: -pz }) : 0;
+      const baseId = seat ? interval?.seat_id : legacySeat ? a.stationId : null;
+      const bodyBase = baseId ? raisedStations.get(baseId) ?? ground : ground;
+      // Replay yaw starts at plan +Y. Rig yaw starts at scene +Z (plan -Y).
+      const heading = paired ? Math.atan2(peer.x - px, -pz - peer.y)
+        : interval?.yaw != null ? Math.PI - interval.yaw : legacySeat?.yaw ?? a.heading;
+      const sit = seat ? seatedPose(elapsed, remaining, hs,
+        a.visitorPose?.seatHeight ?? seats.get(interval?.seat_id ?? "") ?? .45, tr.phase) : undefined;
+      const chat = a.chat && !paired ? chatPose(a.chat, tSim, agentIndex, agents, eyeHeight, heading, sit) : undefined;
+      const yaw = chat?.yaw ?? heading;
+      if (sit) {
+        px += Math.sin(yaw) * sit.forward;
+        pz += Math.cos(yaw) * sit.forward;
+      }
+      const gesture = chat?.gesture ?? (paired && phase?.partner != null ? conversationPose(
+        elapsed, remaining, agentIndex < phase.partner,
+        Math.hypot(px - peer.x, -pz - peer.y), hs, scaleAt(phase.partner),
+        levels?.length ? floorLevelAt(levels, peer) - ground : 0,
+      ) : sit?.gesture);
+      const seated = !!(sit || legacySeat);
       const spd = Math.min(a.speedMps, 1.8);
-      const walking = !seated && (a.action === "walking" || a.action === "carrying_drink" || a.action === "exiting") && spd > 0.08;
+      const walking = !seated && !chat && !paired && state !== "standing" && (a.action === "walking" ||
+        a.action === "carrying_drink" || a.action === "exiting" || state === "circulating" || state === "to_seat") && spd > 0.08;
 
-      const stridePhase = tSim * 3.8 + tReal * 5.6 + tr.phase;
+      const stridePhase = (tSim * 3.8 + tReal * 5.6) / tr.heightScale + tr.phase;
       const strideAmp = walking ? Math.min(1, spd * 0.95) : 0;
       const walkBob = walking ? Math.abs(Math.sin(stridePhase)) * 0.045 * strideAmp : 0;
       const djBounce = a.action === "watch_dj" ? Math.abs(Math.sin(djBeat * 0.5 + tr.phase)) * 0.075 : 0;
-      const idleBreath = Math.sin(tReal * 2.1 + tr.phase) * 0.012;
-
-      const pelvisY = (seated ? 0.49 : 0.78 + walkBob + djBounce + idleBreath) * hs;
-      const torsoPitch = seated ? 0.08 : a.action === "watch_dj" ? -0.06 : walking ? 0.05 : 0;
+      // Lower the hips on the long stride. Idle breathing should not lift the shoes.
+      const pelvisY = sit ? sit.pelvis : legacySeat ? 0.49 : (0.785 - walkBob + djBounce) * hs;
+      const torsoPitch = gesture ? gesture.lean : legacySeat ? 0.08 : a.action === "watch_dj" ? -0.06 : walking ? 0.05 :
+        Math.sin(tReal * 2.1 + tr.phase) * .009;
 
       if (customGeometry) {
         euler.set(0, yaw, 0);
         quat.setFromEuler(euler);
-        posV.set(px, walkBob + djBounce, pz);
+        posV.set(px, bodyBase + walkBob + djBounce, pz);
         sclV.setScalar(hs);
         rootM.compose(posV, quat, sclV);
         torso.setMatrixAt(i, rootM);
       } else {
-        euler.set(torsoPitch, yaw, 0, "YXZ");
+        euler.set(torsoPitch, yaw + (chat?.twist ?? 0), 0, "YXZ");
         quat.setFromEuler(euler);
-        posV.set(px, pelvisY, pz);
-        sclV.setScalar(hs);
+        posV.set(px, bodyBase + pelvisY, pz);
+        sclV.set(hs * tr.widthScale, hs, hs);
         rootM.compose(posV, quat, sclV);
         torso.setMatrixAt(i, rootM);
 
         let headYaw = Math.sin(tReal * 1.4 + tr.phase) * 0.14;
         let headPitch = 0;
-        if (a.action === "watch_dj") {
+        if (gesture) {
+          headPitch = gesture.headPitch;
+          headYaw = gesture.headYaw;
+        } else if (a.action === "watch_dj") {
           headPitch = Math.sin(djBeat + tr.phase) * 0.16;
           headYaw = Math.sin(djBeat * 0.25 + tr.phase) * 0.22;
-        } else if (a.action === "seated_talk") {
+        } else if (a.action === "seated_talk" || a.action === "group_talk") {
           headYaw = Math.sin(tReal * 1.9 + tr.phase) * 0.32;
           headPitch = Math.sin(tReal * 3.1 + tr.phase) * 0.08;
         } else if (a.action === "checkin_scan" || a.action === "pickup_drink") {
@@ -450,7 +521,7 @@ function ArticulatedCrowdInner({
           rArmZ = -0.45;
           lArmX = -0.4;
           lArmZ = 0.3;
-        } else if (a.action === "seated_talk") {
+        } else if (a.action === "seated_talk" || a.action === "group_talk") {
           if (seated) {
             lArmX = -0.44 + Math.sin(tReal * 2.1 + tr.phase) * 0.14;
             lArmZ = 0.12;
@@ -472,36 +543,63 @@ function ArticulatedCrowdInner({
           rArmZ = -0.08;
         }
 
-        setPart(leftArmRef.current, i, rootM, 0.22, 0.45, 0, lArmX, 0, lArmZ);
-        setPart(rightArmRef.current, i, rootM, -0.22, 0.45, 0, rArmX, 0, rArmZ, 1, 1, 1, handM);
-
-        if (drinkRef.current) {
-          if (a.holdingItem === "drink") {
-            setPart(drinkRef.current, i, handM, 0, -0.42, 0.05, -rArmX * 0.88, 0, 0);
-          } else {
-            drinkRef.current.setMatrixAt(i, zeroM);
+        if (gesture) {
+          // Two sleeve instances per bent arm, batched in the existing draw.
+          for (const side of [1, -1] as const) {
+            const mesh = side === 1 ? leftArmRef.current : rightArmRef.current;
+            const arm = armBend(side, side === 1 ? gesture.left : gesture.right);
+            setPart(mesh, sleeve, rootM, side * .19, .47, 0,
+              arm.upperX, arm.upperY, 0, 1, arm.upperScale, 1);
+            setPart(mesh, sleeve + 1, rootM, side * .19 + arm.ex, .47 + arm.ey, arm.ez,
+              arm.lowerX, arm.lowerY, 0, .86, arm.lowerScale, .86, handM);
+            setPart(handsRef.current, i * 2 + (side === 1 ? 0 : 1), handM, 0, -.425, 0,
+              0, 0, 0, 1 / .86, 1 / arm.lowerScale, 1 / .86);
+          }
+          armCount += 2;
+        } else {
+          setPart(leftArmRef.current, sleeve, rootM, .19, .47, 0, lArmX, 0, lArmZ, 1, 1, 1, handM);
+          setPart(handsRef.current, i*2, handM, 0, -.425, 0, -.07, 0, 0);
+          setPart(rightArmRef.current, sleeve, rootM, -.19, .47, 0, rArmX, 0, rArmZ, 1, 1, 1, handM);
+          setPart(handsRef.current, i*2+1, handM, 0, -.425, 0, -.07, 0, 0);
+          armCount++;
+          if (drinkRef.current && a.holdingItem === "drink") {
+            setPart(drinkRef.current, drinkCount++, handM, 0, -.486, .045, -rArmX * .94, 0, 0);
           }
         }
 
-        if (seated) {
+        if (chat) {
+          // Rotate the chest around the pelvis without swivelling the chair or feet.
+          euler.set(sit?.gesture.lean ?? 0, yaw, 0, "YXZ");
+          quat.setFromEuler(euler);
+          posV.set(px, bodyBase + pelvisY, pz);
+          sclV.set(hs * tr.widthScale, hs, hs);
+          rootM.compose(posV, quat, sclV);
+        }
+        if (sit) {
+          const tilt = sit.thigh + sit.gesture.lean;
+          setPart(leftThighRef.current, i, rootM, .078, 0, 0, -tilt, .055, 0, 1, 1, 1, thighM);
+          setPart(leftShinRef.current, i, thighM, 0, -.36, 0, tilt, 0, 0);
+          setPart(rightThighRef.current, i, rootM, -.078, 0, 0, -tilt, -.055, 0, 1, 1, 1, thighM);
+          setPart(rightShinRef.current, i, thighM, 0, -.36, 0, tilt, 0, 0);
+        } else if (seated) {
           setPart(leftThighRef.current, i, rootM, 0.092, 0.02, 0.04, -1.46, 0.06, 0, 1, 0.96, 1, thighM);
           setPart(leftShinRef.current, i, thighM, 0, -0.35, 0, 1.44, 0, 0);
           setPart(rightThighRef.current, i, rootM, -0.092, 0.02, 0.04, -1.46, -0.06, 0, 1, 0.96, 1, thighM);
           setPart(rightShinRef.current, i, thighM, 0, -0.35, 0, 1.44, 0, 0);
         } else if (walking) {
-          const lLeg = -Math.sin(stridePhase) * 0.56 * strideAmp;
-          const rLeg = Math.sin(stridePhase) * 0.56 * strideAmp;
+          const lLeg = -Math.sin(stridePhase) * 0.41 * strideAmp;
+          const rLeg = Math.sin(stridePhase) * 0.41 * strideAmp;
           const lKnee = Math.max(0, Math.cos(stridePhase)) * 0.48 * strideAmp;
           const rKnee = Math.max(0, -Math.cos(stridePhase)) * 0.48 * strideAmp;
-          setPart(leftThighRef.current, i, rootM, 0.086, 0.01, 0, lLeg, 0, 0, 1, 1, 1, thighM);
+          setPart(leftThighRef.current, i, rootM, .078, 0, 0, lLeg, 0, 0, 1, 1, 1, thighM);
           setPart(leftShinRef.current, i, thighM, 0, -0.36, 0, lKnee, 0, 0);
-          setPart(rightThighRef.current, i, rootM, -0.086, 0.01, 0, rLeg, 0, 0, 1, 1, 1, thighM);
+          setPart(rightThighRef.current, i, rootM, -.078, 0, 0, rLeg, 0, 0, 1, 1, 1, thighM);
           setPart(rightShinRef.current, i, thighM, 0, -0.36, 0, rKnee, 0, 0);
         } else {
           const kneeFlex = a.action === "watch_dj" ? Math.abs(Math.sin(djBeat * 0.5 + tr.phase)) * 0.14 : 0.02;
-          setPart(leftThighRef.current, i, rootM, 0.088, 0.01, 0, -kneeFlex, 0.04, 0, 1, 1, 1, thighM);
+          setPart(leftThighRef.current, i, rootM, .078, 0, 0, -kneeFlex, 0.04, 0, 1, 1, 1, thighM);
           setPart(leftShinRef.current, i, thighM, 0, -0.36, 0, kneeFlex * 1.4, 0, 0);
-          setPart(rightThighRef.current, i, rootM, -0.088, 0.01, 0, -kneeFlex, -0.04, 0, 1, 1, 1, thighM);
+          setPart(rightThighRef.current, i, rootM, -.078, 0, 0, -kneeFlex, -0.04, 0, 1, 1, 1, thighM);
           setPart(rightShinRef.current, i, thighM, 0, -0.36, 0, kneeFlex * 1.4, 0, 0);
         }
       }
@@ -514,21 +612,23 @@ function ArticulatedCrowdInner({
       else if (a.action === "photo_pose") tmpColor.lerp(TINT_PHOTO, 0.25);
 
       torso.setColorAt(i, tmpColor);
-      leftArmRef.current?.setColorAt(i, tmpColor);
-      rightArmRef.current?.setColorAt(i, tmpColor);
+      for (let s = sleeve; s < armCount; s++) {
+        leftArmRef.current?.setColorAt(s, tmpColor);
+        rightArmRef.current?.setColorAt(s, tmpColor);
+      }
 
       // 수채화 바닥 그림자(방향광에 맞춰 살짝 오프셋)
       if (shadowRef.current) {
-        posV.set(px - 0.08, 0.015, pz - 0.06);
+        posV.set(px - 0.08, ground + 0.015, pz - 0.06);
         quat.identity();
-        sclV.setScalar(isSel ? 1.25 : 1.0);
+        sclV.setScalar(hs * (isSel ? 1.15 : 1.0));
         localM.compose(posV, quat, sclV);
         shadowRef.current.setMatrixAt(i, localM);
       }
 
       if (isSel) {
         if (!selectedPosRef.current) selectedPosRef.current = new THREE.Vector3();
-        selectedPosRef.current.set(px, 0, pz);
+        selectedPosRef.current.set(px, bodyBase, pz);
         foundSelected = true;
       }
     }
@@ -545,27 +645,35 @@ function ArticulatedCrowdInner({
       rightThighRef.current,
       leftShinRef.current,
       rightShinRef.current,
+      handsRef.current,
       drinkRef.current,
       shadowRef.current,
     ];
     for (const m of meshes) {
       if (!m) continue;
+      m.count = m === drinkRef.current ? drinkCount : m === handsRef.current ? 2*visibleCount :
+        m === leftArmRef.current || m === rightArmRef.current ? armCount : visibleCount;
       m.instanceMatrix.needsUpdate = true;
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      if (identityChanged && m.morphTexture) m.morphTexture.needsUpdate = true;
+      if (m.instanceColor && (identityChanged || m === torso || m === leftArmRef.current || m === rightArmRef.current)) {
+        m.instanceColor.needsUpdate = true;
+      }
     }
+    // Ray picking uses the bounds of the visible people, also after a seek or a new arrival.
+    torso.computeBoundingSphere();
   });
 
   const handleClick = (event: ThreeEvent<MouseEvent>) => {
     if (event.instanceId === undefined) return;
     event.stopPropagation();
-    onSelectAgent(event.instanceId);
+    onSelectAgent(instanceAgents[event.instanceId]);
   };
 
   const handleMove = (event: ThreeEvent<PointerEvent>) => {
     if (event.instanceId === undefined) return;
     event.stopPropagation();
     document.body.style.cursor = "pointer";
-    onHoverAgent(event.instanceId, event.clientX, event.clientY);
+    onHoverAgent(instanceAgents[event.instanceId], event.clientX, event.clientY);
   };
 
   const handleOut = () => {
@@ -576,22 +684,24 @@ function ArticulatedCrowdInner({
   return (
     <group>
       <instancedMesh
+        name="participants"
         ref={torsoRef}
         args={[customGeometry ?? geoms.torso, mats.outfitMat, count]}
         frustumCulled={false}
         castShadow
         receiveShadow
-        onClick={handleClick}
-        onPointerMove={handleMove}
-        onPointerOut={handleOut}
+        onClick={studio ? undefined : handleClick}
+        onPointerMove={studio ? undefined : handleMove}
+        onPointerOut={studio ? undefined : handleOut}
       />
 
       {!customGeometry && (
         <>
           <instancedMesh ref={headRef} args={[geoms.head, mats.skinMat, count]} frustumCulled={false} castShadow raycast={() => null} />
+          <instancedMesh ref={handsRef} args={[geoms.hand, mats.skinMat, count*2]} frustumCulled={false} raycast={() => null} />
           <instancedMesh ref={hairRef} args={[geoms.hair, mats.hairMat, count]} frustumCulled={false} castShadow raycast={() => null} />
-          <instancedMesh ref={leftArmRef} args={[geoms.arm, mats.outfitMat, count]} frustumCulled={false} castShadow raycast={() => null} />
-          <instancedMesh ref={rightArmRef} args={[geoms.arm, mats.outfitMat, count]} frustumCulled={false} castShadow raycast={() => null} />
+          <instancedMesh ref={leftArmRef} args={[geoms.arm, mats.outfitMat, eventMode ? count * 2 : count]} frustumCulled={false} castShadow raycast={() => null} />
+          <instancedMesh ref={rightArmRef} args={[geoms.arm, mats.outfitMat, eventMode ? count * 2 : count]} frustumCulled={false} castShadow raycast={() => null} />
           <instancedMesh ref={leftThighRef} args={[geoms.thigh, mats.legMat, count]} frustumCulled={false} castShadow raycast={() => null} />
           <instancedMesh ref={rightThighRef} args={[geoms.thigh, mats.legMat, count]} frustumCulled={false} castShadow raycast={() => null} />
           <instancedMesh ref={leftShinRef} args={[geoms.shin, mats.legMat, count]} frustumCulled={false} castShadow raycast={() => null} />
@@ -636,214 +746,14 @@ export function ArticulatedCrowdAvatars(props: {
   avatarUrl?: string | null;
 }) {
   const { avatarUrl, ...rest } = props;
-  if (!avatarUrl) return <ArticulatedCrowdInner {...rest} />;
+  // Imported avatars are rigid. Full rehearsals require animated knees and elbows.
+  if (!avatarUrl || rest.manifest.event) return <ArticulatedCrowdInner {...rest} />;
   return (
     <AvatarErrorBoundary fallback={<ArticulatedCrowdInner {...rest} />}>
       <Suspense fallback={<ArticulatedCrowdInner {...rest} />}>
         <CustomGlbCrowd url={avatarUrl} {...rest} />
       </Suspense>
     </AvatarErrorBoundary>
-  );
-}
-
-function staffFacingYaw(staff: SceneStaff, objects: SceneObject[]): number {
-  const target = objects.find((o) => o.id === staff.assigned_object);
-  if (!target?.center) return 0;
-  const dx = target.center[0] - staff.position[0];
-  const dz = -(target.center[1] - staff.position[1]);
-  if (target.size && target.size[1] > target.size[0] * 1.5 && Math.abs(dx) > 0.2) {
-    return Math.atan2(dx, 0);
-  }
-  return Math.atan2(dx, dz);
-}
-
-/** 수채화 현장 운영 스태프(에스프레소 에이프런 + 테라코타/슬레이트 스태프 스트랩 + 펜 실루엣) */
-function AnimatedStaffMember({
-  staff,
-  yaw,
-  liveFrameRef,
-}: {
-  staff: SceneStaff;
-  yaw: number;
-  liveFrameRef: RefObject<LiveFrameData | null>;
-}) {
-  const rootRef = useRef<THREE.Group>(null);
-  const headRef = useRef<THREE.Group>(null);
-  const leftArmRef = useRef<THREE.Group>(null);
-  const rightArmRef = useRef<THREE.Group>(null);
-
-  const isReception = staff.role === "reception" || staff.assigned_object?.includes("reception");
-  const isBar = staff.role === "food" || staff.assigned_object?.includes("bar");
-  const isDj = staff.role === "stage" || staff.assigned_object?.includes("stage");
-
-  const staffMats = useMemo(() => {
-    const vestColor = isDj ? "#46586E" : "#564336";
-    const accentColor = isDj ? "#4B769E" : "#C4754B";
-    return {
-      vest: createWatercolorStandardMaterial({ color: vestColor }, { inkRim: 0.45, poolStrength: 0.25 }),
-      shirt: createWatercolorStandardMaterial({ color: "#F1E8D8" }, { inkRim: 0.42, poolStrength: 0.2 }),
-      pants: createWatercolorStandardMaterial({ color: "#3D424B" }, { inkRim: 0.36 }),
-      skin: createWatercolorStandardMaterial({ color: "#EBC8AF" }, { inkRim: 0.36 }),
-      hair: createWatercolorStandardMaterial({ color: "#362C27" }, { inkRim: 0.38 }),
-      accent: createWatercolorStandardMaterial({ color: accentColor }, { inkRim: 0.45 }),
-      accentHex: accentColor,
-    };
-  }, [isDj]);
-
-  useEffect(() => {
-    return () => {
-      staffMats.vest.dispose();
-      staffMats.shirt.dispose();
-      staffMats.pants.dispose();
-      staffMats.skin.dispose();
-      staffMats.hair.dispose();
-      staffMats.accent.dispose();
-    };
-  }, [staffMats]);
-
-  useFrame((state) => {
-    const t = state.clock.elapsedTime;
-    const frame = liveFrameRef.current;
-    const stAct = staff.assigned_object ? frame?.stations.get(staff.assigned_object) : undefined;
-    const busy = Boolean(stAct && (stAct.activeCount > 0 || stAct.queuedCount > 0));
-    const djLive = Boolean(isDj && frame?.djActive);
-
-    if (rootRef.current) {
-      const bounce = djLive ? Math.abs(Math.sin(t * 6.4)) * 0.055 : Math.sin(t * 2.2) * 0.008;
-      rootRef.current.position.y = bounce;
-    }
-    if (headRef.current) {
-      if (djLive) {
-        headRef.current.rotation.x = Math.sin(t * 12.8) * 0.16;
-        headRef.current.rotation.y = Math.sin(t * 3.2) * 0.24;
-      } else if (busy) {
-        headRef.current.rotation.x = 0.12 + Math.sin(t * 3.0) * 0.05;
-        headRef.current.rotation.y = Math.sin(t * 1.8) * 0.2;
-      } else {
-        headRef.current.rotation.x = 0;
-        headRef.current.rotation.y = Math.sin(t * 0.9) * 0.18;
-      }
-    }
-    if (leftArmRef.current && rightArmRef.current) {
-      if (isReception) {
-        rightArmRef.current.rotation.x = busy ? -1.12 + Math.sin(t * 4.2) * 0.22 : -0.4;
-        rightArmRef.current.rotation.z = -0.08;
-        leftArmRef.current.rotation.x = busy ? -0.58 : -0.18;
-      } else if (isBar) {
-        if (busy) {
-          rightArmRef.current.rotation.x = -1.25 + Math.sin(t * 9.5) * 0.26;
-          leftArmRef.current.rotation.x = -1.1 + Math.cos(t * 9.5) * 0.2;
-        } else {
-          rightArmRef.current.rotation.x = -0.45;
-          leftArmRef.current.rotation.x = -0.35;
-        }
-      } else if (isDj) {
-        if (djLive) {
-          const hype = Math.sin(t * 1.6) > 0.35;
-          leftArmRef.current.rotation.x = -0.92 + Math.sin(t * 8.0) * 0.14;
-          rightArmRef.current.rotation.x = hype ? -2.3 + Math.sin(t * 12.8) * 0.28 : -0.96 + Math.cos(t * 8.0) * 0.15;
-          rightArmRef.current.rotation.z = hype ? -0.34 : -0.06;
-        } else {
-          leftArmRef.current.rotation.x = -0.74;
-          rightArmRef.current.rotation.x = -0.74;
-          rightArmRef.current.rotation.z = -0.08;
-        }
-      } else {
-        rightArmRef.current.rotation.x = busy ? -1.0 + Math.sin(t * 4.8) * 0.22 : -0.45;
-        leftArmRef.current.rotation.x = busy ? -0.78 : -0.3;
-      }
-    }
-  });
-
-  return (
-    <group position={[staff.position[0], 0, -staff.position[1]]} rotation={[0, yaw, 0]} raycast={() => null}>
-      <group ref={rootRef}>
-        <mesh position={[0.09, 0.39, 0]} castShadow material={staffMats.pants}>
-          <capsuleGeometry args={[0.06, 0.62, 4, 8]} />
-        </mesh>
-        <mesh position={[-0.09, 0.39, 0]} castShadow material={staffMats.pants}>
-          <capsuleGeometry args={[0.06, 0.62, 4, 8]} />
-        </mesh>
-        <mesh position={[0, 1.06, 0]} castShadow material={staffMats.vest}>
-          <cylinderGeometry args={[0.17, 0.138, 0.48, 12]} />
-        </mesh>
-        <mesh position={[0, 1.22, 0.13]} material={staffMats.accent}>
-          <boxGeometry args={[0.14, 0.13, 0.04]} />
-        </mesh>
-
-        <group ref={headRef} position={[0, 1.33, 0]}>
-          <mesh position={[0, 0.16, 0]} castShadow material={staffMats.skin}>
-            <sphereGeometry args={[0.136, 14, 10]} />
-          </mesh>
-          <mesh position={[0, 0.2, -0.02]} material={staffMats.hair}>
-            <sphereGeometry args={[0.144, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6]} />
-          </mesh>
-          {isDj && (
-            <group position={[0, 0.18, 0]}>
-              <mesh>
-                <torusGeometry args={[0.152, 0.017, 8, 20, Math.PI]} />
-                <meshStandardMaterial color={WC_PALETTE.inkLine} roughness={0.8} />
-              </mesh>
-              <mesh position={[0.152, -0.02, 0]} rotation={[0, 0, Math.PI / 2]} material={staffMats.accent}>
-                <cylinderGeometry args={[0.048, 0.048, 0.038, 12]} />
-              </mesh>
-              <mesh position={[-0.152, -0.02, 0]} rotation={[0, 0, Math.PI / 2]} material={staffMats.accent}>
-                <cylinderGeometry args={[0.048, 0.048, 0.038, 12]} />
-              </mesh>
-            </group>
-          )}
-        </group>
-
-        <group ref={leftArmRef} position={[0.225, 1.24, 0]}>
-          <mesh position={[0, -0.2, 0]} castShadow material={staffMats.shirt}>
-            <capsuleGeometry args={[0.046, 0.34, 4, 8]} />
-          </mesh>
-        </group>
-
-        <group ref={rightArmRef} position={[-0.225, 1.24, 0]}>
-          <mesh position={[0, -0.2, 0]} castShadow material={staffMats.shirt}>
-            <capsuleGeometry args={[0.046, 0.34, 4, 8]} />
-          </mesh>
-          {isReception && (
-            <mesh position={[0, -0.43, 0.07]} rotation={[0.4, 0, 0]}>
-              <boxGeometry args={[0.06, 0.11, 0.04]} />
-              <meshStandardMaterial color="#4D8B80" roughness={0.75} />
-            </mesh>
-          )}
-          {isBar && (
-            <mesh position={[0, -0.42, 0.06]}>
-              <cylinderGeometry args={[0.04, 0.03, 0.15, 12]} />
-              <meshStandardMaterial color="#C8C4BA" roughness={0.65} />
-            </mesh>
-          )}
-        </group>
-      </group>
-
-      {/* 스태프 수채 마커 바닥 링 */}
-      <mesh position={[0, 0.018, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.3, 0.38, 24]} />
-        <meshBasicMaterial color={staffMats.accentHex} transparent opacity={0.62} depthWrite={false} />
-      </mesh>
-    </group>
-  );
-}
-
-export function ArticulatedStaff({
-  staff,
-  objects,
-  liveFrameRef,
-}: {
-  staff: SceneStaff[];
-  objects: SceneObject[];
-  liveFrameRef: RefObject<LiveFrameData | null>;
-}) {
-  if (staff.length === 0) return null;
-  return (
-    <group>
-      {staff.map((s) => (
-        <AnimatedStaffMember key={s.id} staff={s} yaw={staffFacingYaw(s, objects)} liveFrameRef={liveFrameRef} />
-      ))}
-    </group>
   );
 }
 
@@ -878,7 +788,7 @@ export function AgentSelectionFX({
       return;
     }
     groupRef.current.visible = true;
-    groupRef.current.position.set(pos.x, 0, pos.z);
+    groupRef.current.position.copy(pos);
     if (pulseRef.current) {
       const s = 1 + Math.sin(state.clock.elapsedTime * 3.8) * 0.12;
       pulseRef.current.scale.set(s, s, 1);

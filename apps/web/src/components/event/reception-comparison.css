@@ -1,0 +1,50 @@
+.rc-form {
+  container-type: inline-size;
+  display: grid;
+  gap: .8rem;
+  min-inline-size: 0;
+  color: var(--ui-ink);
+  font-size: .86rem;
+  line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.rc-form p { margin: 0; }
+.rc-form fieldset { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.rc-form legend, .rc-form caption { padding: 0 0 .45rem; text-align: left; font-weight: 700; }
+.rc-fields { display: grid; gap: .5rem; }
+.rc-field { display: flex; gap: .5rem; align-items: end; }
+.rc-field label { display: grid; gap: .2rem; flex: 1; min-width: 0; }
+.rc-field input, .rc-field select, .rc-field span, .rc-form button {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  padding: .45rem;
+  border: 1px solid var(--ui-line);
+  border-radius: .55rem;
+  background: white;
+  color: inherit;
+  font: inherit;
+  min-height: 44px;
+}
+.rc-field input { font-size: 1rem; }
+.rc-field select, .rc-field span { width: 6rem; font-size: .8rem; }
+.rc-field span { display: grid; place-items: center; background: var(--brand-50); border-color: transparent; }
+.rc-form fieldset p, .rc-form details p { margin-top: .4rem; font-size: .8rem; }
+.rc-choices { display: flex; gap: 1rem; flex-wrap: wrap; }
+.rc-choices label { display: flex; align-items: center; gap: .35rem; min-height: 44px; cursor: pointer; }
+.rc-choices input { accent-color: var(--ui-accent); }
+.rc-form button { color: var(--ui-on-action); background: var(--ui-action); border: 0; cursor: pointer; font-weight: 700; }
+.rc-result { display: grid; gap: .6rem; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.rc-result [role=status] { background: var(--brand-50); padding: .7rem; border-radius: .6rem; }
+.rc-result strong { font-size: .96rem; }
+.rc-result table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.rc-result th, .rc-result td { padding: .5rem .15rem; border-bottom: 1px solid var(--ui-line); text-align: right; }
+.rc-result th:first-child { text-align: left; }
+.rc-result th:last-child, .rc-result td:last-child { background: var(--brand-50); }
+.rc-form .rc-warning { color: #923d19; }
+.rc-form summary { cursor: pointer; }
+@container (min-width: 32rem) {
+  .rc-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem 1rem; }
+  .rc-result { font-size: .88rem; }
+}

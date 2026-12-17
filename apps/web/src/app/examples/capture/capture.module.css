@@ -1,0 +1,76 @@
+.page {
+  --height: calc(100svh - 116px);
+  --ink: var(--ui-ink);
+  min-height: 100svh;
+  box-sizing: border-box;
+  color: var(--ink);
+  background: var(--ui-paper);
+  padding: 0 clamp(20px, 5vw, 84px) 24px;
+  font-family: var(--ui-font);
+  word-break: keep-all;
+}
+.page header, .ends, .tabs {display:flex; align-items:center; justify-content:space-between}
+.page header {height:72px}
+.page button, .page a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: inherit;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.page :focus-visible {outline: 3px solid var(--focus-ring); outline-offset: 3px}
+.page section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  grid-template-rows: 1fr 1fr;
+  gap: 36px clamp(36px, 7vw, 100px);
+  max-width: 1000px;
+  margin: 0 auto;
+  min-height: var(--height);
+}
+.heading {grid-column:2; align-self:end}
+.heading small {font-size:12px; font-weight:700; letter-spacing:.1em; color:var(--ui-muted)}
+.heading h1 {font-size:clamp(28px,3.2vw,44px); margin:14px 0 10px; letter-spacing:-.05em; overflow-wrap:anywhere}
+.heading span {font-size:16px; color:var(--ui-muted)}
+.frame {
+  position:relative;
+  grid-area:1 / 1 / 3 / 2;
+  place-self:center;
+  overflow:hidden;
+  border-radius:14px;
+  background:var(--ui-paper);
+  box-shadow:0 14px 40px #36241216;
+}
+.frame canvas, .frame img {position:absolute; inset:0; width:100%; height:100%}
+.frame canvas {cursor:ew-resize; touch-action:pan-y pinch-zoom}
+.controls, .notice {grid-column:2}
+.notice {line-height:1.6}
+.tabs {border:1px solid var(--ui-line); padding:4px; border-radius:30px}
+.tabs button {flex:1; border-radius:26px}
+.tabs button[aria-pressed=true] {background:var(--ui-action); color:var(--ui-on-action)}
+.controls p {display:flex; align-items:center; gap:8px; font-size:15px; margin:24px 0 8px; line-height:1.6}
+.controls input {width:100%; height:36px; margin:0; accent-color:var(--ui-accent); cursor:pointer}
+.ends span {font-size:13px; color:var(--ui-muted)}
+@media (max-width: 760px) {
+  .page {--height: max(340px, calc(100svh - 314px)); padding:0 16px 14px}
+  .page header {height:52px}
+  .page section {display:flex; flex-direction:column; align-items:center; gap:12px}
+  .heading {align-self:center; text-align:center}
+  .heading h1 {margin:0; font-size:22px}
+  .heading small, .heading span {display:none}
+  .controls {width:min(100%, 390px)}
+  .controls p {justify-content:center; margin:10px 0 0; font-size:14px}
+  .ends {margin-top:-6px}
+}
+@media (max-height: 500px) and (min-width: 761px) {
+  .page {--height: 420px}
+}

@@ -25,6 +25,11 @@ class State(IntEnum):
     EXITING = 6
     DECIDING = 7
     GONE = 8
+    SEATED = 9
+    CIRCULATING = 10
+    TALKING = 11
+    STANDING = 12
+    TO_SEAT = 13
 
 
 @dataclass(eq=False)
@@ -60,12 +65,13 @@ class Agent:
     # 참가자 유형과 개인 일정(B2): 유형, 머무는 시간으로 퇴장이 정해졌는지, 세는 값들
     profile_id: str = ""
     budgeted: bool = False
-    counted: set[str] = field(default_factory=set)
+    pending_programs: set[str] = field(default_factory=set)
     visits: int = 0
     sessions_attended: int = 0
     # B4: 일행(같은 번호), 둘러볼 때 속도 배수, 지금 둘러보는 속도인지
     group_id: int = -1
     browse_factor: float = 1.0
+    dwell_factor: float = 1.0
     browsing: bool = False
     # 이미 이용을 마친 시설(일행이 같은 곳에 다시 줄 서지 않도록)
     done: set[str] = field(default_factory=set)

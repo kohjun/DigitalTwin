@@ -217,7 +217,10 @@ def parse_dxf(source: str) -> dict:
 
     rings: list[list[tuple[float, float]]] = []
     segments: list[tuple[float, float, float, float]] = []
+    world_xy = True
     for entity in modelspace:
+        if entity.dxf.hasattr("extrusion") and tuple(entity.dxf.extrusion) != (0, 0, 1):
+            world_xy = False
         match entity.dxftype():
             case "LWPOLYLINE":
                 points = [(float(x), float(y)) for x, y in entity.get_points("xy")]
@@ -264,6 +267,7 @@ def parse_dxf(source: str) -> dict:
         "lines": lines,
         "truncated": len(segments) > MAX_DXF_LINES,
         "origin": [min_x, min_y],
+        "cad_reference": {"origin": [min_x, min_y], "unit_code": code} if world_xy and not assumed else None,
     }
 
 

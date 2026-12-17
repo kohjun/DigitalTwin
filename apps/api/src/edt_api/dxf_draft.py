@@ -152,15 +152,21 @@ def extract(source: str, unit_to_m: float, origin: tuple[float, float]) -> dict:
             continue
         host, other = sides[0], (sides[1]["id"] if len(sides) > 1 else "outside")
         ring = host["boundary"]
-        line = LineString(threshold.coords)
-        edge = min(range(len(ring)), key=lambda i: LineString([ring[i], ring[(i + 1) % len(ring)]]).hausdorff_distance(line))
-        p0, p1 = ring[edge], ring[(edge + 1) % len(ring)]
-        length = math.dist(p0, p1)
+        jambs = [Point(p) for p in threshold.coords]
+        edges = [LineString([a, b]) for a, b in zip(ring, ring[1:] + ring[:1])]
+        # Both jambs must lie on the host edge, which can extend far beyond the door.
+        errors = [max(wall.distance(jamb) for jamb in jambs) for wall in edges]
+        edge = min(range(len(edges)), key=errors.__getitem__)
+        if errors[edge] > 0.01:
+            unmatched += 1
+            continue
+        wall = edges[edge]
+        length = wall.length
         # 좌표를 mm 단위로 반올림해 변 길이가 2.3999…가 될 수 있습니다. door_frame 허용 오차(1e-9) 안이면 2.4 그대로 둡니다.
         width = round(min(door["width"], length), 3)
         if width > length + 1e-9:
             width = math.floor(length * 1000) / 1000
-        start = min(math.dist(p0, threshold.coords[0]), math.dist(p0, threshold.coords[-1]))
+        start = min(wall.project(jamb) for jamb in jambs)
         near = [t["text"] for t in texts if t["at"].distance(middle) <= LABEL_RADIUS_M]
         roles: list[str] = []
         if other == "outside" and not any(LOADING_WORDS.search(s) for s in near):

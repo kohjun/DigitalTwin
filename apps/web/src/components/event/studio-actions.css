@@ -1,0 +1,64 @@
+.studio-zoom {
+  position: absolute;
+  z-index: var(--z-overlay);
+  inset-block-start: .75rem;
+  inset-inline-end: .75rem;
+  display: flex;
+  padding: .15rem;
+  background: var(--studio-paper);
+  border: 1px solid var(--studio-edge);
+  border-radius: 8px;
+}
+.studio-zoom button {
+  display: grid;
+  place-items: center;
+  min-inline-size: 2.4rem;
+  min-block-size: 2.4rem;
+  border: 0;
+  border-radius: 6px;
+  color: var(--studio-ink);
+  background: transparent;
+  cursor: pointer;
+}
+.studio-zoom button:focus-visible,
+.studio-context button:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 1px;
+}
+.studio-context .studio-item-label strong {
+  max-inline-size: min(15rem, 55vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio-context .studio-item-label span { font-variant-numeric: tabular-nums; color: var(--ui-muted); }
+.studio-context .studio-remove { color: var(--ui-ink); border-color: #EF4444; }
+.studio-context button:disabled { opacity: .55; cursor: default; }
+/* Keep undo/error notifications clear of the bottom action dock. */
+body:has(.studio-workbench) .et-toasts {
+  inset: calc(4.5rem + env(safe-area-inset-top)) auto auto .75rem;
+  width: min(22.5rem, calc(100% - 1.5rem));
+  max-block-size: 40dvh;
+  overflow: auto;
+  border-radius: var(--radius-md);
+}
+/* Editing confirmations must not cover movement controls or undo a live tour. */
+body:has(.studio-workbench[data-walking="true"]) .et-toast--success:has(.et-toast__action) { display: none; }
+body:has(.studio-workbench) .et-toast__body { min-width: 0; overflow-wrap: anywhere; }
+body:has(.studio-workbench) .et-toast__action { flex-shrink: 0; min-block-size: 24px; }
+body:has(.studio-workbench) .et-toast__close { min-inline-size: 24px; min-block-size: 24px; place-items: center; }
+@media (hover: hover) {
+  .studio-zoom button:hover, .studio-context button:enabled:not([aria-pressed="true"]):hover { background: var(--brand-50); }
+  .studio-context button.studio-remove:enabled:hover { background: var(--brand-50); }
+}
+@media (pointer: coarse) {
+  .studio-zoom button { min-inline-size: 44px; min-block-size: 44px; }
+}
+@media (max-width: 600px) {
+  body:has(.studio-workbench) .et-toasts { top: calc(7.5rem + env(safe-area-inset-top)); }
+  .studio-context .studio-item-label { flex-basis: 100%; justify-content: center; }
+  .studio-context:has(.studio-item-label) button { padding-inline: .42rem; gap: .24rem; }
+}
+@media (max-width: 360px) {
+  .studio-context:has(.studio-item-label) button { flex-direction: column; min-inline-size: 3.25rem; }
+}

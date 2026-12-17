@@ -1,0 +1,32 @@
+.sa-level-tools,.sa-levels,.sa-floor-actions,.sa-areas{display:flex;align-items:center;gap:5px}
+.sa-level-tools{justify-content:space-between;padding:11px 16px;border-bottom:1px solid var(--sa-line);min-width:0;flex:none}
+.sa-levels{min-width:0;overflow-x:auto;scrollbar-width:thin}
+.sa-floor-actions,.sa-areas{flex:none}
+.sa .sa-level-tools :is(button,select){height:38px;padding:0 12px;font-size:14px;border:1px solid var(--sa-line);border-radius:11px;white-space:nowrap;flex:none;color:var(--gp-leaf);background:white;cursor:pointer;gap:6px}
+.sa .sa-level-tools button[aria-pressed=true]{background:#f3e6d3;border-color:#e8cfaf;font-weight:650}
+.sa .sa-level-tools button:hover,.sa .sa-floor-actions select:hover{background:#fcf7ef}
+.sa .sa-floor-actions select{font-weight:600}
+.sa .sa-level-warning{height:auto;padding:7px 18px;background:#fff7ec;font-size:13px;color:#894814}
+.sa-linked .sa-viewtools{flex-wrap:nowrap;overflow-x:auto;justify-content:safe center;padding:9px 12px;gap:5px;scrollbar-width:thin}
+.sa-linked .sa-viewtools button{white-space:nowrap;flex:none;min-height:36px;font-size:13px;padding-inline:10px}
+.sa-linked .sa-viewtools div button{min-height:30px}
+@media(max-width:780px){
+  .sa-level-tools{padding:6px 7px;gap:4px}
+  .sa .sa-level-tools :is(button,select){height:34px;font-size:12px;padding:0 7px;border-radius:9px}
+  .sa-levels,.sa-areas,.sa-floor-actions{gap:3px}
+  .sa-linked .sa-viewtools{padding:3px 7px;gap:3px}
+  .sa-linked .sa-viewtools button{font-size:12px;min-height:34px;padding-inline:7px}
+  .sa-linked .sa-viewtools div button{min-height:28px}
+  .sa-linked .sa-meta{gap:3px 8px;padding-block:4px}
+  .sa-linked:has(.av-building) .sa-compare{display:none}
+  .sa-editing .sa-main:has(.sa-linked){grid-template-rows:54% minmax(0,1fr)}
+}
+@media(max-width:520px){
+  .sa-linked .sa-viewtools .sa-back-edit{order:-2}
+  .sa-linked .sa-viewtools .sa-connected-walk{order:-1}
+  .sa-linked .sa-viewtools .sa-film{order:0}
+  .sa-linked .sa-viewtools .sa-link-floors{order:-1}
+  .sa-levels button svg{display:none}
+  .sa-level-tools{overflow:auto;scrollbar-width:thin}
+  .sa-levels{min-width:114px}
+}

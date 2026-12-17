@@ -2,8 +2,12 @@
 
 import { ArrowLeft, Check, CircleAlert, FlaskConical, History, Lock, RefreshCw, Save, ShieldQuestion, Sparkles, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import BandChart, { type ChartSeries } from "@/components/event/BandChart";
+import ReceptionCapturePanel from "./ReceptionCapture";
+import FieldReceptionReport from "./FieldReceptionReport";
+import { ReadOnlyWorkspace } from "@/components/workspace/WorkspaceGate";
+import "./reception-field.css";
 import { useConfirm } from "@/components/feedback/Confirm";
 import { useToast } from "@/components/feedback/Toast";
 import { HelpTip } from "@/components/feedback/Tooltip";
@@ -14,7 +18,7 @@ import { Banner, Disclaimer, EmptyState, PageSkeleton } from "@/components/ui/No
 import { Card, SectionHeader } from "@/components/ui/Surface";
 import { SegmentedToggle } from "@/components/ui/Toggle";
 import { ApiError, api } from "@/lib/api";
-import type { BatchBrief, BatchOut, BehaviorModelOut, EventOut, Observation, PredictionOut, PredictionReportOut, ValidationReport } from "@/lib/api";
+import type { BatchBrief, BatchOut, BehaviorModelOut, CaptureMode, EventOut, Observation, PredictionOut, PredictionReportOut, ValidationReport } from "@/lib/api";
 import { fmtDateTime, fmtDuration, fmtNum, fmtTime, runsText } from "@/lib/format";
 import { type ActualsForm, emptyFacility, methodsOf, parseForm, toForm } from "@/lib/observations";
 
@@ -25,7 +29,7 @@ type TimelineAgg = { sessions?: { object_id: string; title: string; start: strin
 type ProfilesAgg = Record<string, { label: string }>;
 type Zones = Record<string, { label: string; area_m2: number; from_space?: boolean }>;
 
-const RERUN = "실측 입력 재실행";
+const RERUN_SCENARIOS = new Set(["실측 입력 재실행", "현장 접수 보정", "연습 접수 보정"]);
 const POLL_MS = 2000;
 const VALIDATE_DELAY_MS = 300;
 
@@ -52,17 +56,30 @@ function verdictOf(v: string): "pass" | "fail" | "na" {
   return v === "pass" ? "pass" : v === "fail" ? "fail" : "na";
 }
 
-/** 행사 시작 전이고 측정값이 없으면 블라인드 예측입니다(서버와 같은 규칙, 현지 시각 기준). */
-function expectedBlind(event: EventOut | null, hasActuals: boolean): boolean {
-  if (!event || hasActuals) return false;
-  return new Date(`${event.event_date}T${event.starts_at}`) > new Date();
-}
+type ValidationView = "record" | "compare" | "advanced";
 
-export default function ValidationPage({ eventId }: { eventId: string }) {
+export default function ValidationPage({ eventId, initialMode, initialView, initialBatch, planVersion }: {
+  eventId: string; initialMode: CaptureMode; initialView: ValidationView; initialBatch?: string; planVersion?: number;
+}) {
   const toast = useToast();
   const confirm = useConfirm();
+  const workspaceReadOnly = useContext(ReadOnlyWorkspace);
+  const [mode, setMode] = useState(initialMode);
+  const [view, setView] = useState(initialView);
+  const readOnly = workspaceReadOnly || (view === "advanced" && mode === "practice");
+  const [showFreeze, setShowFreeze] = useState(false);
+  function navigate(nextView: ValidationView, nextMode: CaptureMode = mode) {
+    setView(nextView);
+    setMode(nextMode);
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", nextView);
+    url.searchParams.set("mode", nextMode);
+    if (prediction) url.searchParams.set("batch", prediction.batch.id);
+    window.history.replaceState(window.history.state, "", url);
+  }
   const [event, setEvent] = useState<EventOut | null>(null);
   const [batches, setBatches] = useState<BatchBrief[]>([]);
+  const [linkedBatch, setLinkedBatch] = useState<BatchBrief>();
   const [predictions, setPredictions] = useState<PredictionOut[]>([]);
   const [selected, setSelected] = useState<string>("");
   const [pick, setPick] = useState("");
@@ -76,6 +93,9 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
   const [report, setReport] = useState<PredictionReportOut | null>(null);
   const [models, setModels] = useState<BehaviorModelOut[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [detailError, setDetailError] = useState("");
+  const [detailReady, setDetailReady] = useState(false);
+  const [tryLoad, setTryLoad] = useState(0);
   const [busy, setBusy] = useState(false);
   const [rankView, setRankView] = useState<"facility" | "zone">("zone");
 
@@ -93,32 +113,53 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
     [fixedBatch],
   );
 
-  const load = useCallback(async () => {
-    const [eventRow, batchRows, predictionRows, actuals, modelRows] = await Promise.all([
-      api.getEvent(eventId),
+  const load = useCallback(async (cancelled: () => boolean = () => false) => {
+    if (view === "record") {
+      if (initialBatch) {
+        const batchRows = await api.listEventBatches(eventId);
+        if (!cancelled()) setLinkedBatch(batchRows.find((b) => b.id === initialBatch));
+      }
+      return;
+    }
+    const [batchRows, predictionRows, advanced] = await Promise.all([
       api.listEventBatches(eventId),
       api.listPredictions(eventId),
-      api.getActuals(eventId),
-      api.listBehaviorModels(),
+      view === "advanced" ? Promise.all([api.getActuals(eventId), api.listBehaviorModels()]) : null,
     ]);
-    setEvent(eventRow);
-    const candidates = batchRows.filter((b) => b.scenario_name !== RERUN);
+    if (cancelled()) return;
+    const candidates = batchRows.filter((b) => !RERUN_SCENARIOS.has(b.scenario_name ?? "") && ["succeeded", "degraded"].includes(b.status));
+    const linked = candidates.find((b) => b.id === initialBatch);
     setBatches(candidates);
-    setPick((current) => current || candidates[0]?.id || "");
+    setPick((current) => current || linked?.id || candidates[0]?.id || "");
     setPredictions(predictionRows);
-    setSelected((current) => current || predictionRows[0]?.id || "");
-    setObservations(actuals.observations);
-    setSavedAt(actuals.updated_at ?? null);
-    setModels(modelRows);
-  }, [eventId]);
+    setSelected((current) => current || (linked ? predictionRows.find((p) => p.batch.id === linked.id)?.id : predictionRows[0]?.id) || "");
+    if (advanced) {
+      setObservations(advanced[0].observations);
+      setSavedAt(advanced[0].updated_at ?? null);
+      setModels(advanced[1]);
+    }
+    setDetailReady(true);
+    setDetailError("");
+  }, [eventId, initialBatch, view]);
 
   useEffect(() => {
-    load().catch((caught) => setLoadError(message(caught, "현장 검증 정보를 불러오지 못했습니다.")));
-  }, [load]);
+    let active = true;
+    api.getEvent(eventId).then((row) => {
+      if (active) { setEvent(row); setLoadError(null); }
+    }).catch((caught) => { if (active) setLoadError(message(caught, "행사 정보를 불러오지 못했습니다.")); });
+    return () => { active = false; };
+  }, [eventId, tryLoad]);
+  useEffect(() => {
+    let active = true;
+    setDetailError("");
+    setDetailReady(false);
+    load(() => !active).catch((caught) => { if (active) setDetailError(message(caught, "비교 기준을 불러오지 못했습니다.")); });
+    return () => { active = false; };
+  }, [load, tryLoad]);
 
   // 고정한 예측의 시설·구역 목록과 시계열을 불러오고, 측정값 입력 양식을 만듭니다.
   useEffect(() => {
-    if (!prediction) return;
+    if (!prediction || view !== "advanced") return;
     let active = true;
     api.getBatch(prediction.batch.id).then((batch) => {
       if (!active) return;
@@ -133,11 +174,11 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
       );
       setForm(next);
       setChecked(next);
-    });
+    }).catch((caught) => { if (active) toast.error(message(caught, "고정한 배치를 불러오지 못했습니다.")); });
     return () => {
       active = false;
     };
-  }, [prediction?.batch.id, observations]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [prediction?.batch.id, observations, view, toast]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 입력을 멈추고 300ms 뒤에 검사합니다.
   useEffect(() => {
@@ -150,7 +191,7 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
 
   // 리포트를 불러오고, 재실행이 끝날 때까지 주기적으로 갱신합니다.
   useEffect(() => {
-    if (!selected) return;
+    if (!selected || view !== "advanced") return;
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let wasRunning = false;
@@ -160,7 +201,9 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
         if (!active) return;
         setReport(next);
         const rerun = next.prediction.rerun_batch;
-        setRerunBatch(rerun ? await api.getBatch(rerun.id) : null);
+        const rerunDetails = rerun ? await api.getBatch(rerun.id) : null;
+        if (!active) return;
+        setRerunBatch(rerunDetails);
         const runningNow = Boolean(rerun && (rerun.status === "queued" || rerun.status === "running"));
         if (wasRunning && !runningNow) toast.success("실측 입력 재실행을 마쳤습니다");
         wasRunning = runningNow;
@@ -174,7 +217,7 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
       active = false;
       if (timer) clearTimeout(timer);
     };
-  }, [selected, observations, predictions, toast]);
+  }, [selected, observations, predictions, toast, view]);
 
   async function run(action: () => Promise<unknown>, fallback: string) {
     setBusy(true);
@@ -187,22 +230,18 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
     }
   }
 
-  const blindNow = expectedBlind(event, observations.length > 0);
   const chosen = batches.find((b) => b.id === pick);
+  const unfrozen = batches.filter((b) => !predictions.some((p) => p.batch.id === b.id));
 
   const freeze = async () => {
-    if (!chosen) return;
+    if (!chosen || readOnly) return;
     const result = await confirm({
       title: `${chosen.layout_name} 실행을 예측으로 고정할까요?`,
       tone: "primary",
       confirmLabel: "예측 고정",
       body: (
         <>
-          <div className="et-row" style={{ marginBottom: 8 }}>
-            <PredictionBadge kind={blindNow ? "blind" : "posthoc"} />
-          </div>
-          {chosen.scenario_name ?? "기본 운영"} · {runsText(chosen)} 실행을 비교 기준으로 묶습니다. 고정한 예측은 바꾸거나 지울 수 없습니다.
-          {!blindNow && " 행사가 이미 시작됐거나 측정값이 있어 사후 예측으로 표시됩니다."}
+          {chosen.scenario_name ?? "기본 운영"} · {runsText(chosen)}. 고정한 예측은 수정하거나 삭제할 수 없습니다.
         </>
       ),
       action: async () => {
@@ -210,6 +249,7 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
         setNote("");
         await load();
         setSelected(created.id);
+        setShowFreeze(false);
       },
     });
     if (result.confirmed) toast.success("예측을 고정했습니다");
@@ -274,7 +314,8 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
   const setFacility = (id: string, field: keyof ReturnType<typeof emptyFacility>, value: string) =>
     setForm((current) => (current ? { ...current, facilities: { ...current.facilities, [id]: { ...(current.facilities[id] ?? emptyFacility()), [field]: value } } } : current));
 
-  if (loadError) return <EmptyState tone="error" icon={<CircleAlert className="et-ico" />} title="현장 검증을 열지 못했습니다" text={loadError} />;
+  if (loadError) return <div><EmptyState tone="error" icon={<CircleAlert className="et-ico" />} title="현장 검증을 열지 못했습니다" text={loadError} />
+    <Button onClick={() => setTryLoad((n) => n + 1)}>다시 불러오기</Button></div>;
   if (!event) return <PageSkeleton />;
 
   const fixed = report?.fixed ?? null;
@@ -293,25 +334,26 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
   const evaluated = fixed?.criteria.filter((c) => c.verdict !== "not_evaluated") ?? [];
 
   return (
-    <div className="rs-shell">
+    <div className="rs-shell frc-shell">
       <header className="et-topbar">
-        <Link href="/events" className="et-btn et-btn--icon" aria-label="행사 목록으로">
+        <Link href={planVersion ? `/events/${eventId}/operations-plan?version=${planVersion}` : "/events"}
+          className="et-btn et-btn--icon" aria-label={planVersion ? `운영표 ${planVersion}판으로` : "행사 목록으로"}
+          title={planVersion ? "운영표로 돌아가기" : "행사 목록"}>
           <ArrowLeft className="et-ico" aria-hidden="true" />
         </Link>
         <div className="ed-title">
-          <span className="et-topbar__sub">
-            {event.name} · {event.venue_name}
-          </span>
-          <h1 className="et-topbar__title" style={{ margin: 0 }}>
-            현장 검증
-          </h1>
+          <span className="et-topbar__sub">현장 검증 · {event.venue_name}</span>
+          <h1 className="et-topbar__title">{event.name}</h1>
         </div>
-        <span className="ed-spacer" />
         <span className="et-caption et-muted">
           행사일 {event.event_date} · {event.starts_at.slice(0, 5)}–{event.ends_at.slice(0, 5)}
         </span>
       </header>
-      <nav className="vl-steps" aria-label="검증 단계">
+      <nav className="frc-nav" aria-label="현장 검증 메뉴">
+        {([["record", "접수 기록"], ["compare", "결과 비교"], ["advanced", "시설·구역 측정"]] as const).map(([key, name]) =>
+          <button key={key} type="button" aria-current={view === key ? "page" : undefined} onClick={() => navigate(key)}>{name}</button>)}
+      </nav>
+      {view === "advanced" && <nav className="vl-steps" aria-label="검증 단계">
         <ol className="et-steps">
           {["예측 고정", "현장 측정값 입력", "비교 리포트", "행동 모델 보정"].map((name, i) => (
             <li key={name} className={cx("et-step", i + 1 < step && "is-done", i + 1 === step && "is-current")} aria-current={i + 1 === step ? "step" : undefined}>
@@ -320,36 +362,60 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
             </li>
           ))}
         </ol>
-      </nav>
+      </nav>}
 
-      <main className="vl-main">
-        {synthetic && (
+      <main className={view === "advanced" ? "vl-main" : "frc-main"}>
+        <div className="frc-mode">
+          <SegmentedToggle label="기록 구분" value={mode} onChange={(value) => navigate(view, value)} options={[
+            { value: "field", label: "현장 실측" }, { value: "practice", label: "연습" },
+          ]} />
+          <span className="frc-caption">{view === "advanced" && mode === "practice" ? "연습 중에는 행사 측정값을 조회만 합니다." : mode === "practice" ? "연습용 · 실측과 별도 저장" : "실제 행사 기록"}</span>
+        </div>
+        {view === "record" && <ReceptionCapturePanel key={mode} eventId={eventId} mode={mode} readOnly={readOnly}
+          layouts={event.layouts} baseline={prediction?.batch ?? linkedBatch} compare={() => navigate("compare")} />}
+        {view !== "record" && detailError && <p role="alert" className="frc-error">{detailError} <Button onClick={() => setTryLoad((n) => n + 1)}>다시 불러오기</Button></p>}
+        {view !== "record" && !detailReady && !detailError && <p role="status">비교 기준을 불러오는 중…</p>}
+        {view === "compare" && detailReady && <>
+          {predictions.length > 0 && <div className="frc-baseline">
+            {predictions.length === 1 && prediction ? <div className="frc-current"><span className="frc-caption">비교 기준</span>
+              <strong>{prediction.batch.layout_name} · {prediction.batch.scenario_name ?? "기본 운영"}</strong></div> :
+            <label className="frc-select">비교할 고정 예측<select value={selected} onChange={(e) => setSelected(e.target.value)}>
+              <option value="" disabled>고정 예측을 선택하세요</option>
+              {predictions.map((p) => <option key={p.id} value={p.id}>{"#" + predictionNumber(p.id)} · {p.batch.layout_name} · {p.batch.scenario_name ?? "기본 운영"} · {fmtDateTime(p.frozen_at)}</option>)}
+            </select></label>}
+            {prediction && !readOnly && unfrozen.length > 0 && <Button aria-expanded={showFreeze} onClick={() => {
+              if (!showFreeze) setPick(unfrozen[0].id);
+              setShowFreeze(!showFreeze);
+            }}>{showFreeze ? "닫기" : "새 예측 고정"}</Button>}
+          </div>}
+          {prediction && <FieldReceptionReport key={prediction.id + mode} prediction={prediction} mode={mode} readOnly={readOnly} record={() => navigate("record")} />}
+          {!prediction && readOnly && <p>편집 권한이 있는 팀원이 예측을 고정하면 접수 기록과 비교할 수 있습니다.</p>}
+        </>}
+        {view === "advanced" && synthetic && (
           <Banner tone="flag" icon={<FlaskConical className="et-ico" />} title="지금 측정값은 시뮬레이션으로 만든 합성 데이터입니다">
             검증 절차를 시험하는 용도이며 실제 정확도가 아닙니다.
           </Banner>
         )}
 
-        <section id="step-1" className="vl-step">
-          <SectionHeader eyebrow="1단계" title="예측 고정" meta="현장 측정 전에 시뮬레이션 추정을 잠가 비교 기준으로 씁니다" />
+        {detailReady && (view === "advanced" || view === "compare" && !readOnly && (!prediction || showFreeze)) && <section id="step-1" className="vl-step">
+          <SectionHeader eyebrow={view === "advanced" ? "1단계" : undefined} title="비교 기준 고정" meta="접수 전에 운영안의 예측을 저장하세요." />
           <div className="vl-grid-freeze">
-            <Card title="새로 고정">
+            {!readOnly && <Card>
               {batches.length === 0 ? (
-                <EmptyState icon={<Lock className="et-ico" />} title="고정할 실행이 없습니다" text="배치 편집기에서 20회 시뮬레이션을 먼저 실행하세요." />
+                <EmptyState icon={<Lock className="et-ico" />} title="완료된 시뮬레이션이 없습니다" action={event.layouts.map((layout) =>
+                  <LinkButton key={layout.id} href={`/layouts/${layout.id}?view=top&panel=event`}>{layout.name} 시뮬레이션 열기</LinkButton>)} />
               ) : (
                 <div className="et-stack">
-                  <Select label="실행" value={pick} onChange={(e) => setPick(e.target.value)}>
-                    {batches.map((b) => (
+                  <Select label="시뮬레이션 결과" value={pick} onChange={(e) => setPick(e.target.value)}>
+                    {(view === "compare" && prediction ? unfrozen : batches).map((b) => (
                       <option key={b.id} value={b.id}>
                         {label(b)}
                       </option>
                     ))}
                   </Select>
-                  <Textarea label="메모" rows={3} value={note} maxLength={500} placeholder="예: 행사 전날 최종안" onChange={(e) => setNote(e.target.value)} />
-                  {!blindNow && (
-                    <Banner tone="flag" icon={<History className="et-ico" />} title="지금 고정하면 사후 예측입니다">
-                      행사가 시작됐거나 측정값이 이미 있습니다. 블라인드 예측과 따로 표시되고, 판정에서 구분해 보여 줍니다.
-                    </Banner>
-                  )}
+                  <details className="frc-history"><summary>메모 추가</summary>
+                    <Textarea label="메모" rows={2} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+                  </details>
                   <div>
                     <Button variant="primary" icon={<Lock className="et-ico" />} disabled={busy || !pick} onClick={() => void freeze()}>
                       예측 고정
@@ -357,8 +423,8 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
                   </div>
                 </div>
               )}
-            </Card>
-            <Card title="고정 목록" meta={`${predictions.length}개 · 고정 후 수정·삭제 불가`} flush>
+            </Card>}
+            {view === "advanced" && <Card title="고정 목록" meta={`${predictions.length}개 · 고정 후 수정·삭제 불가`} flush>
               {predictions.length === 0 ? (
                 <EmptyState icon={<Lock className="et-ico" />} title="고정한 예측이 없습니다" text="행사 전에 비교 기준이 될 실행을 고정하세요." />
               ) : (
@@ -403,11 +469,11 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
                   </table>
                 </div>
               )}
-            </Card>
+            </Card>}
           </div>
-        </section>
+        </section>}
 
-        {prediction && form && (
+        {view === "advanced" && prediction && form && (
           <section id="step-2" className="vl-step">
             <SectionHeader
               eyebrow="2단계"
@@ -417,12 +483,13 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
                 <div className="et-row">
                   {savedAt && <span className="et-caption et-muted">저장 {fmtTime(new Date(savedAt))}</span>}
                   {parsed && parsed.errorCount > 0 && <Badge tone="danger">오류 {parsed.errorCount}줄</Badge>}
-                  <Button variant="primary" icon={<Save className="et-ico" />} loading={busy} onClick={() => void saveActuals()}>
+                  <Button variant="primary" icon={<Save className="et-ico" />} loading={busy} disabled={readOnly || busy} onClick={() => void saveActuals()}>
                     측정값 저장
                   </Button>
                 </div>
               }
             />
+            <fieldset aria-label="행사 현장 측정값" className="frc-fields" disabled={readOnly}>
             <div className="vl-grid3">
               <Card title="입장 기록" meta="구간별 입장 인원">
                 <LineTextarea label="시작-끝, 인원" value={form.checkins} placeholder={"13:30-13:40, 25\n13:40-13:50, 40"} rows={8} errors={issues.checkins} onChange={(v) => setForm({ ...form, checkins: v })} />
@@ -533,10 +600,11 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
                 </div>
               </Card>
             )}
+            </fieldset>
           </section>
         )}
 
-        {prediction && (
+        {view === "advanced" && prediction && (
           <section id="step-3" className="vl-step">
             <SectionHeader
               eyebrow="3단계"
@@ -624,7 +692,7 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
                   actions={
                     <div className="et-row">
                       {rerunBatch && <LinkButton href={`/simulation-batches/${rerunBatch.id}`}>재실행 결과</LinkButton>}
-                      <Button size="sm" icon={<RefreshCw className="et-ico" />} loading={rerunning} disabled={busy} aria-disabled={rerunning || undefined} onClick={() => !rerunning && void rerun()}>
+                      <Button size="sm" icon={<RefreshCw className="et-ico" />} loading={rerunning} disabled={readOnly || busy || rerunning} onClick={() => void rerun()}>
                         {rerunning ? "재실행 중" : again ? "실측 입력으로 다시 실행 (갱신)" : "실측 입력으로 다시 실행"}
                       </Button>
                     </div>
@@ -842,14 +910,14 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
           </section>
         )}
 
-        {prediction && (
+        {view === "advanced" && prediction && (
           <section id="step-4" className="vl-step">
             <SectionHeader eyebrow="4단계" title="행동 모델 보정" meta={`측정값으로 ${event.event_type} 유형의 방문율과 서비스 시간을 정합니다`} />
             <Card
               title="보정한 행동 모델"
               meta={`${models.length}개`}
               actions={
-                <Button variant="primary" size="sm" icon={<Sparkles className="et-ico" />} disabled={busy || !fixed} onClick={() => void calibrate()}>
+                <Button variant="primary" size="sm" icon={<Sparkles className="et-ico" />} disabled={readOnly || busy || !fixed} onClick={() => void calibrate()}>
                   이 행사로 행동 모델 보정
                 </Button>
               }
@@ -907,7 +975,7 @@ export default function ValidationPage({ eventId }: { eventId: string }) {
                             )}
                           </td>
                           <td className="n">
-                            <Button size="sm" variant="ghost" icon={<Trash2 className="et-ico" />} disabled={busy} onClick={() => void removeModel(m)}>
+                            <Button size="sm" variant="ghost" icon={<Trash2 className="et-ico" />} disabled={readOnly || busy} onClick={() => void removeModel(m)}>
                               삭제
                             </Button>
                           </td>

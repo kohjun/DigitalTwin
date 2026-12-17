@@ -5,15 +5,16 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/feedback/Toast";
 import { HelpTip } from "@/components/feedback/Tooltip";
-import { Button, LinkButton } from "@/components/ui/Button";
+import { Button, ButtonLink, LinkButton } from "@/components/ui/Button";
 import { Badge, FlagBadge, Progress, RunStatus, runStateOf } from "@/components/ui/Data";
 import { Checkbox, Select } from "@/components/ui/Form";
 import { Banner } from "@/components/ui/Notice";
+import { EventPlanForm, useEventPlan } from "./EventPlanForm";
 import { ProfileEditor } from "@/components/event/ProfileEditor";
 import { TimelineEditor } from "@/components/event/TimelineEditor";
 import { NumberField } from "@/components/venue/Fields";
 import { ApiError, api } from "@/lib/api";
-import type { BatchOut, DemandPlan, Floor, LayoutDoc, PrecheckReport, ScenarioIn } from "@/lib/api";
+import type { EventPlan, BatchOut, DemandPlan, Floor, LayoutDoc, PrecheckReport, ScenarioIn } from "@/lib/api";
 import { DESTINATION_TYPES } from "@/lib/catalog";
 import { FINISHED_RUN_STATUSES, fmtNum, runsText } from "@/lib/format";
 
@@ -50,8 +51,9 @@ function scenarioOptions(doc: LayoutDoc, floor: Floor): ScenarioOption[] {
       id: "base",
       label: "기본 운영",
       scenario: null,
-      description: "운영 설정(도착·퇴장 시간대, 참가자 수, 시설별 방문 확률)과 배치안을 그대로 씁니다. 다른 시나리오는 모두 여기서 조건 하나만 바꾼 것입니다.",
+      description: "선택한 행사 조건과 배치안으로 실행합니다.",
     },
+    named("minus", "참가자 20% 감소", [{ op: "scale_participants", factor: 0.8 }], "도착 인원을 시간대별로 20% 줄입니다."),
     named("plus", "참가자 30% 증가", [{ op: "scale_participants", factor: 1.3 }], "도착 인원을 시간대별로 30% 늘립니다."),
     named("rush", "입장 집중 (70%가 10분 안에)", [{ op: "reshape_arrival", share: 0.7, within_minutes: 10 }], "참가자의 70%가 입장 시작 후 10분 안에 몰려 들어옵니다."),
     named("delay", "접수 처리 2배 지연", [{ op: "scale_service_time", object_type: "reception", factor: 2 }], "접수대 한 명당 처리 시간이 두 배가 됩니다."),
@@ -74,18 +76,22 @@ export type Simulation = ReturnType<typeof useSimulation>;
 
 /** 편집기의 실행·사전 처리량·수요 계획 상태입니다. 섹션들이 나눠서 그립니다. */
 export function useSimulation({
+  enabled,
   layoutId,
   revision,
   doc,
   floor,
   demand,
+  savingDemand,
   onDemand,
 }: {
+  enabled: boolean;
   layoutId: string;
   revision: number;
   doc: LayoutDoc | null;
   floor: Floor | null;
   demand: DemandPlan | null;
+  savingDemand: boolean;
   onDemand: (next: DemandPlan) => Promise<void>;
 }) {
   const toast = useToast();
@@ -93,14 +99,35 @@ export function useSimulation({
   const [batch, setBatch] = useState<BatchOut | null>(null);
   const [precheck, setPrecheck] = useState<PrecheckReport | null>(null);
   const [scenarioId, setScenarioId] = useState("base");
+  const [runCount, setRunCount] = useState("20");
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const [usageRefresh, setUsageRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
   const [waited, setWaited] = useState(0);
   const startedAt = useRef(0);
   const announced = useRef<string | null>(null);
 
-  const scenarios = useMemo(() => (doc && floor ? scenarioOptions(doc, floor) : []), [doc, floor]);
+  const [baseline, setBaseline] = useState<BatchOut | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    const id = new URLSearchParams(window.location.search).get("baseline");
+    if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return;
+    let active = true;
+    api.getBatch(id).then(row => { if (active) setBaseline(row); })
+      .catch(() => { if (active) toast.error("기준안의 행사 조건을 불러오지 못했습니다."); });
+    return () => { active = false; };
+  }, [enabled, layoutId, toast]);
+  const scenarios = useMemo(() => {
+    const options = doc && floor ? scenarioOptions(doc, floor) : [];
+    if (baseline?.scenario_ops?.length) {
+      options.push({ id: "original", label: "기준안 시나리오", description: baseline.scenario_name ?? "기준안 조건",
+        scenario: { name: "기준안 시나리오", ops: baseline.scenario_ops } });
+    }
+    return options;
+  }, [doc, floor, baseline]);
 
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     api
       .listBatches(layoutId)
@@ -113,9 +140,10 @@ export function useSimulation({
     return () => {
       active = false;
     };
-  }, [layoutId, toast]);
+  }, [enabled, layoutId, toast]);
 
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     api
       .precheck(layoutId)
@@ -124,10 +152,17 @@ export function useSimulation({
     return () => {
       active = false;
     };
-  }, [layoutId, revision, demand]);
+  }, [enabled, layoutId, revision, demand]);
 
   const batchId = batch?.id;
   const running = batch ? ACTIVE.has(batch.status) : false;
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    api.simulationUsage().then(usage => { if (active) setRemaining(usage.remaining); })
+      .catch(() => { if (active) setRemaining(null); });
+    return () => { active = false; };
+  }, [enabled, layoutId, batchId, running, usageRefresh]);
   useEffect(() => {
     if (!batchId || !running) return;
     const timer = window.setInterval(() => {
@@ -139,7 +174,10 @@ export function useSimulation({
           if (!ACTIVE.has(next.status) && announced.current !== next.id) {
             announced.current = next.id;
             if (next.status === "failed") toast.error("시뮬레이션이 실패했습니다", { sub: next.runs.find((r) => r.error)?.error ?? undefined });
-            else toast.success(`시뮬레이션 ${runsText(next)}를 마쳤습니다`, { action: { label: "결과 보기", onClick: () => router.push(`/simulation-batches/${next.id}`) } });
+            else toast.success(`시뮬레이션 ${runsText(next)}를 마쳤습니다`, { action: { label: "결과 분석", onClick: () => {
+              const view = new URLSearchParams(window.location.search).get("view") ?? "render";
+              router.push(`/simulation-batches/${next.id}?editorView=${encodeURIComponent(view)}`);
+            } } });
           }
         })
         .catch((caught) => toast.error(message(caught, "실행 상태를 확인하지 못했습니다.")));
@@ -147,25 +185,51 @@ export function useSimulation({
     return () => window.clearInterval(timer);
   }, [batchId, running, toast, router]);
 
+  const scenario = scenarios.find(s => s.id === scenarioId)?.scenario ?? null;
+  const rehearsal = useEventPlan(layoutId, revision, demand, doc, scenario, Number(runCount));
+  const { plan, preview } = rehearsal;
+  // Mirror prepare_for_simulation: explicit services also qualify, while the
+  // default reception and rest area have no spontaneous visits.
+  const missingVisit = Boolean(doc && demand && !doc.objects.some(item => {
+    if (!item.service && !DESTINATION_TYPES.has(item.type)) return false;
+    if (plan) return item.type !== "reception";
+    let override: number | undefined;
+    for (const op of scenario?.ops ?? []) {
+      if (op.op === "set_visit_probability" && op.object_id === item.id) override = op.value;
+    }
+    if (override !== undefined) return override > 0;
+    const implicit = item.type !== "reception" && item.type !== "rest_area";
+    return demand.profiles.some(profile => (profile.visit_probability?.[item.id] ?? (implicit ? 1 : 0)) > 0);
+  }));
+  const runScope="batch-start:"+layoutId;
+  useEffect(()=>()=>toast.dismissActions(runScope),[toast,runScope,revision,scenarioId,runCount,demand,plan]);
   const run = useCallback(async () => {
+    toast.dismissActions(runScope);
+    if (savingDemand || (plan && !preview)) return;
     setBusy(true);
     try {
       startedAt.current = Date.now();
       setWaited(0);
-      const created = await api.createBatch(layoutId, scenarios.find((s) => s.id === scenarioId)?.scenario ?? null);
+      const created = await api.createBatch(layoutId, scenario, Number(runCount), plan, preview?.preview_hash);
       setBatch(created);
       if (created.reused) {
         announced.current = created.id;
         toast.info("같은 조건의 실행이 이미 있어 그 결과를 씁니다");
       } else {
-        toast.info(`시뮬레이션을 시작했습니다 (최대 ${created.run_count}회)`, { sub: "결과가 안정되면 8회 이후 일찍 끝납니다. 다른 작업을 계속해도 됩니다." });
+        toast.info(`시뮬레이션을 시작했습니다 (최대 ${created.run_count}회)`);
       }
     } catch (caught) {
-      toast.error(message(caught, "실행을 시작하지 못했습니다."), { action: { label: "다시 시도", onClick: () => void run() } });
+      setUsageRefresh(n => n + 1);
+      if (plan) {
+        if (caught instanceof ApiError && caught.status === 409) rehearsal.change(plan);
+        toast.error(message(caught, "행사 조건을 확인하고 다시 실행하세요."));
+        return;
+      }
+      toast.error(message(caught, "실행을 시작하지 못했습니다."), { action: { scope:runScope, label: "다시 시도", onClick: () => void run() } });
     } finally {
       setBusy(false);
     }
-  }, [layoutId, scenarios, scenarioId, toast]);
+  }, [layoutId, scenario, runCount, toast, plan, preview, rehearsal, runScope, savingDemand]);
 
   const save = useCallback(
     async (next: DemandPlan) => {
@@ -189,7 +253,7 @@ export function useSimulation({
   const finished = batch?.runs.filter((r) => FINISHED.has(r.status)).length ?? 0;
   const failed = batch?.runs.filter((r) => r.status === "failed").length ?? 0;
   const inProgress = batch?.runs.filter((r) => r.status === "running").length ?? 0;
-  return { batch, adopt, precheck, scenarios, scenarioId, setScenarioId, run, busy, running, finished, failed, inProgress, waited, save, stale: Boolean(batch && batch.layout_revision !== revision) };
+  return { batch, baseline, setBaseline, adopt, rehearsal, missingVisit, precheck: plan ? preview?.capacity ?? null : precheck, scenarios, scenarioId, setScenarioId, run, runCount, setRunCount, remaining, busy: busy || savingDemand, savingDemand, running, finished, failed, inProgress, waited, save, stale: Boolean(batch && batch.layout_revision !== revision) };
 }
 
 export function SimulationSummary({ sim }: { sim: Simulation }) {
@@ -197,32 +261,48 @@ export function SimulationSummary({ sim }: { sim: Simulation }) {
   return <RunStatus status={runStateOf(sim.batch.status)} done={sim.finished} total={sim.batch.run_count} />;
 }
 
-export function SimulationSection({ sim, eventId }: { sim: Simulation; eventId: string }) {
+export function SimulationSection({ sim, eventId, replay, editorView, onAddReception }: {
+  sim: Simulation; eventId: string; replay?: (id: string) => void; editorView?: string; onAddReception?: () => void;
+}) {
   const { batch } = sim;
-  const trust = (batch?.trust ?? null) as { behavior_model?: { version: string } | null } | null;
+  const trust = (batch?.trust ?? null) as { event_plan?: EventPlan; behavior_model?: { version: string } | null } | null;
   const model = trust?.behavior_model?.version ?? "유형 템플릿";
   return (
     <div className="et-stack">
-      <Select label="시나리오" size="sm" value={sim.scenarioId} onChange={(event) => sim.setScenarioId(event.target.value)}>
-        {sim.scenarios.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.label}
-          </option>
-        ))}
-      </Select>
-      <p className="et-caption et-muted" style={{ margin: 0 }}>
-        {sim.scenarios.find((s) => s.id === sim.scenarioId)?.description}
-      </p>
-      <div className="et-row et-caption">
-        <span className="et-muted">최대 20회(8회 이후 결과가 안정되면 조기 종료) · 행동 모델 {model}</span>
-        <FlagBadge kind="unvalidated" />
-      </div>
+      {sim.baseline?.event_id === eventId && (
+        <Button size="sm" disabled={sim.busy || sim.running || sim.rehearsal.checking} onClick={() => {
+          const original = sim.baseline;
+          if (!original) return;
+          sim.setRunCount(String(original.run_count));
+          sim.setScenarioId(original.scenario_ops?.length ? "original" : "base");
+          sim.rehearsal.change((original.trust as { event_plan?: EventPlan } | null)?.event_plan ?? null);
+        }}>기준안 조건 불러오기 · {sim.baseline.run_count}회</Button>
+      )}
+      {onAddReception && !sim.running && <div className="et-stack">
+        <p className="et-caption et-muted">접수를 기록하려면 배치에 접수대가 필요합니다.</p>
+        <Button size="sm" disabled={sim.busy} onClick={onAddReception}>접수대 놓기</Button>
+      </div>}
+      <EventPlanForm state={sim.rehearsal} previous={trust?.event_plan} locked={sim.busy || sim.running}>
+        <Select label="시나리오" disabled={sim.busy || sim.running || sim.rehearsal.checking} size="sm" value={sim.scenarioId} onChange={(event) => sim.setScenarioId(event.target.value)}>
+          {sim.scenarios.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.label}
+            </option>
+          ))}
+        </Select>
+      </EventPlanForm>
+      <details className="run-assumptions">
+        <summary>실행 기준과 한계</summary>
+        <p>{sim.scenarios.find(s => s.id === sim.scenarioId)?.description}</p>
+        <p>8회 이후 결과가 안정되면 일찍 종료합니다.</p>
+        <p>행동 모델 · {sim.rehearsal.plan ? "유형 템플릿" : model} <FlagBadge kind="unvalidated" /></p>
+      </details>
       {batch && sim.running && (
         <>
           <Progress done={sim.finished - sim.failed} failed={sim.failed} running={sim.inProgress} total={batch.run_count} />
           {batch.status === "queued" && sim.waited >= WORKER_HINT_AFTER_S && (
             <Banner tone="warning" compact>
-              대기 중입니다. 작업자(edt-worker)가 실행 중인지 확인하세요.
+              실행 순서를 기다리는 중입니다. 대기가 길어지면 관리자에게 문의하세요.
             </Banner>
           )}
         </>
@@ -232,28 +312,30 @@ export function SimulationSection({ sim, eventId }: { sim: Simulation; eventId: 
           {batch.runs.find((r) => r.error)?.error ?? ""}
         </Banner>
       )}
-      {batch && !sim.running && (
-        <div className="et-row et-caption">
-          <span className="et-muted">
-            직전 실행 · {batch.scenario_name ?? "기본 운영"} · {runsText(batch)}
-          </span>
-          <RunStatus status={runStateOf(batch.status)} />
-        </div>
-      )}
       {batch && sim.stale && !sim.running && (
         <Banner tone="warning" compact>
-          직전 결과는 이전 배치(리비전 {batch.layout_revision})로 계산했습니다. 다시 실행하세요.
+          배치가 바뀌었습니다. 최신 배치로 다시 실행하세요.
         </Banner>
       )}
       {batch && (batch.status === "succeeded" || batch.status === "degraded") && (
-        <div className="et-row">
-          {batch.representative_run_id && (
-            <LinkButton href={`/simulations/${batch.representative_run_id}`}>3D 라이브 시뮬레이터</LinkButton>
-          )}
-          <LinkButton href={`/simulation-batches/${batch.id}`}>결과 보기</LinkButton>
-          <LinkButton href={`/events/${eventId}/compare`}>배치안 비교</LinkButton>
-          <LinkButton href={`/events/${eventId}/validation`}>현장 검증</LinkButton>
-        </div>
+        <>
+          <ButtonLink href={`/simulation-batches/${batch.id}${editorView ? "?editorView=" + encodeURIComponent(editorView) : ""}`}>
+            {sim.stale ? "이전 배치 결과 보기" : "결과와 운영안 보기"}
+          </ButtonLink>
+          <details className="run-assumptions">
+            <summary>재생·비교 · {batch.scenario_name ?? "기본 운영"} · {runsText(batch)}</summary>
+            <div className="event-result-actions">
+              {batch.representative_run_id && (replay
+                ? <Button disabled={sim.stale} onClick={() => replay(batch.representative_run_id!)}>3D 재생</Button>
+                : <LinkButton href={`/simulations/${batch.representative_run_id}`}>3D 재생</LinkButton>)}
+              <LinkButton href={sim.baseline?.event_id === eventId
+                ? `/events/${eventId}/compare?a=${sim.baseline.id}&b=${batch.id}`
+                : `/events/${eventId}/compare?a=${batch.id}`}>배치안 비교</LinkButton>
+              {batch.status === "succeeded" && !batch.trust?.reception_calibration && batch.scenario_name !== "실측 입력 재실행" &&
+                <LinkButton href={`/events/${eventId}/validation?batch=${batch.id}&view=compare`}>이 예측으로 현장 검증</LinkButton>}
+            </div>
+          </details>
+        </>
       )}
     </div>
   );
@@ -335,6 +417,7 @@ export function DemandSection({ sim, demand, isDefault, doc }: { sim: Simulation
           참가자 {demand.total_participants}명 · 입장 {demand.arrival.gate_open}부터
         </span>
         {isDefault && <Badge size="sm">추정 기본값</Badge>}
+        {sim.savingDemand && <span className="et-caption" role="status">참가자 계획 저장 중…</span>}
       </div>
       <div className="et-seg" role="group" aria-label="편집할 계획">
         <button type="button" className="et-seg__btn" aria-pressed={panel === "arrival"} onClick={() => setPanel(panel === "arrival" ? "none" : "arrival")}>
@@ -351,7 +434,7 @@ export function DemandSection({ sim, demand, isDefault, doc }: { sim: Simulation
         </button>
       </div>
       {panel === "arrival" && (
-        <div className="et-insp">
+        <div className="et-insp demand-arrivals">
           {demand.arrival.bins.map((b, index) => (
             <div key={`${b.start}-${b.end}`} style={{ display: "contents" }}>
               <div className="et-insp__k et-num">
@@ -451,21 +534,37 @@ export function DemandSection({ sim, demand, isDefault, doc }: { sim: Simulation
   );
 }
 
-export function RunFooter({ sim, blocked, locked }: { sim: Simulation; blocked: boolean; locked: boolean }) {
-  const reason = locked ? "Standard 등급 공간에서만 실행할 수 있습니다. 공간의 실측 대조를 마치세요." : blocked ? "배치 오류를 해결하면 실행할 수 있습니다." : null;
+export function RunFooter({ sim, blocked, locked, editing, editingReception, onAddVisit, onReviewIssues }: {
+  sim: Simulation; blocked: boolean; locked: boolean; editing?: boolean; editingReception: boolean; onAddVisit: () => void; onReviewIssues: () => void;
+}) {
+  if (sim.missingVisit && !editing && !editingReception && !locked && !sim.running && !sim.busy) {
+    return <div className="et-stack">
+      <p className="et-caption" role="status">부스나 무대를 놓거나 기존 시설의 방문 확률을 높여 주세요.</p>
+      <Button variant="primary" className="et-btn--block" onClick={onAddVisit}>방문 시설 배치</Button>
+    </div>;
+  }
+  const runs = Number(sim.runCount);
+  const valid = Number.isInteger(runs) && runs >= 1 && runs <= 50;
+  const reason = editingReception ? "접수 설정을 저장하거나 닫아 주세요." : editing ? "배치 저장이나 미리보기를 마친 뒤 실행하세요." : locked ? "Standard 등급 공간에서만 실행할 수 있습니다. 공간의 실측 대조를 마치세요." : blocked ? "배치 오류를 해결하면 실행할 수 있습니다." : sim.rehearsal.plan && !sim.rehearsal.preview ? "행사 조건과 반복 횟수를 정한 뒤 미리보기를 눌러 주세요." : null;
   return (
     <div className="et-stack" style={{ gap: 6 }}>
       {reason && <p className="et-caption et-muted" style={{ margin: 0 }}>{reason}</p>}
+      {blocked && !locked && !editing && <Button size="sm" onClick={onReviewIssues}>배치 오류 보기</Button>}
+      <label className="et-label">반복 횟수 (1~50회)
+        <input className="et-input et-input--sm" type="number" inputMode="numeric" min={1} max={50} step={1}
+          value={sim.runCount} disabled={sim.busy || sim.running} onChange={e => sim.setRunCount(e.target.value)} />
+      </label>
+      {sim.remaining != null && <small>이번 달 추가 실행 가능 {sim.remaining.toLocaleString("ko-KR")}회</small>}
       <Button
         variant="primary"
         className="et-btn--block"
         icon={<Play className="et-ico" />}
         loading={sim.busy || sim.running}
-        disabled={Boolean(reason)}
+        disabled={Boolean(reason) || !valid}
         aria-disabled={sim.busy || sim.running || undefined}
         onClick={() => !sim.busy && !sim.running && void sim.run()}
       >
-        {sim.running && sim.batch ? `실행 중 ${sim.finished}/${sim.batch.run_count}` : "시뮬레이션 20회 실행"}
+        {sim.running && sim.batch ? `실행 중 ${sim.finished}/${sim.batch.run_count}` : valid ? `시뮬레이션 ${runs}회 실행` : "시뮬레이션 실행"}
       </Button>
     </div>
   );

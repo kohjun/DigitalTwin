@@ -3,17 +3,21 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 4310",
-    "build": "next build",
+    "dev": "node scripts/cleanup.mjs --auto dev && next dev -H 127.0.0.1 -p 4310",
+    "build": "node scripts/cleanup.mjs --auto build && next build",
     "start": "next start -p 4310",
-    "typecheck": "tsc --noEmit",
-    "test:walk": "node --test src/components/walkthrough/collision.test.ts"
+    "typecheck": "next typegen && tsc --noEmit",
+    "test:archviz": "node --test src/components/archviz/direction.test.ts src/components/archviz/project-path.test.ts src/components/archviz/house-walk.test.ts src/components/archviz/project-walk.test.ts src/components/archviz/walk-map.test.ts src/components/archviz/connected-walk.test.ts src/components/archviz/connect-levels.test.ts src/components/archviz/overview-layout.test.ts src/components/assistant/levelEdits.test.ts src/components/archviz/tour-path.test.ts src/components/assistant/delivery.test.ts src/components/assistant/issuedFurniture.test.ts src/components/assistant/archiveFile.test.ts src/lib/projectScope.test.ts src/components/assistant/worksheetSync.test.ts src/components/archviz/path-sync.test.ts",
+    "test:walk": "node --test src/app/cases/joinus/studio/eventPreview.test.ts src/lib/eventScenes.test.ts src/lib/designBrief.test.ts src/lib/groupTalk.test.ts src/lib/screenVideo.test.ts src/components/walkthrough/collision.test.ts src/lib/photoRoom.test.ts src/lib/wallProjection.test.ts src/lib/multiWall.test.ts src/lib/floorCapture.test.ts src/lib/panoFloor.test.ts src/lib/visibleFloor.test.ts src/lib/photoOpening.test.ts src/lib/cameraAngle.test.ts src/lib/chairClearance.test.ts src/lib/receptionComparison.test.ts src/lib/receptionHandoff.test.ts src/lib/receptionTime.test.ts src/lib/furnitureSearch.test.ts src/lib/photoPalette.test.ts src/lib/gaussianScene.test.ts src/lib/captureQuality.test.ts src/lib/capturePlan.test.ts src/lib/reconstruction.test.ts src/app/cases/joinus/studio/studioLayout.test.ts src/app/cases/joinus/studio/arrivalLoad.test.ts src/app/cases/joinus/studio/passage.test.ts src/components/event/selectionGeometry.test.ts src/lib/furnitureGuides.test.ts src/lib/furnitureDistance.test.ts src/lib/seatArray.test.ts",
+    "test:plan": "node --test src/components/three/eventPose.test.ts src/lib/plan-geometry.test.ts src/lib/survey-csv.test.ts src/lib/catalog.test.ts src/components/three/decorGeometry.test.ts src/components/three/humanGeometry.test.ts src/components/three/humanFabric.test.ts src/components/walkthrough/playerRig.test.ts src/components/three/interiorSurface.test.ts src/components/three/furnitureGeometry.test.ts src/components/three/groundShadows.test.ts src/components/three/roomSurface.test.ts src/components/three/coverageGeometry.test.ts src/components/assistant/conversation.test.ts"
   },
   "dependencies": {
     "@edt/api-types": "workspace:*",
+    "@montage-ui/theme": "4.4.0",
     "@react-three/drei": "10.7.9",
     "@react-three/fiber": "9.8.2",
     "@react-three/postprocessing": "^3.2.2",
+    "@seed-design/css": "3.7.0",
     "gsap": "^3.15.1",
     "lucide-react": "1.61.0",
     "motion": "^14.14.0",
@@ -21,7 +25,8 @@
     "postprocessing": "^6.39.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "wanted-sans": "1.0.3"
   },
   "devDependencies": {
     "@types/node": "^24",

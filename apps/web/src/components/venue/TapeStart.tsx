@@ -132,3 +132,73 @@ export function TapeStart({ onCreate, onShapeOnly }: { onCreate: (result: TapeRe
     </div>
   );
 }
+
+/** Independently entered drawing dimensions for a single rectangular design. */
+export function DrawingReview({space,openings,busy,apply}:{
+  space:Space;openings:Opening[];busy:boolean;apply:(result:TapeResult)=>Promise<void>;
+}) {
+  const [error,setError]=useState("");
+  const [dimensions,setDimensions]=useState(["","",""]);
+  const [a,b,c,d]=space.boundary;
+  if(space.boundary.length!==4 || a[0]!==0 || a[1]!==0 || b[1]!==0 || d[0]!==0 ||
+    c[0]!==b[0] || c[1]!==d[1] || space.ceiling_m<2.1 || space.source!=="estimated")return null;
+  const recovery=openings.length===2 && openings.every(o=>o.kind==="door" && o.source==="drawing" && o.space_id===space.id);
+  if(openings.length && !recovery)return null;
+  const fields=["도면 가로","도면 세로","도면 높이"];
+  const registered=[b[0],d[1],space.ceiling_m];
+  const doors=["주 출입구","비상구"];
+  return <details className="drawing-review">
+    <summary>도면 치수·출입구 입력</summary>
+    <form onSubmit={async e=>{
+      e.preventDefault();
+      if(busy)return;
+      setError("");
+      const form=new FormData(e.currentTarget);
+      const num=(key:string)=>Number(form.get(key));
+      const width=num("d0"),depth=num("d1"),height=num("d2");
+      if(Math.abs(width-b[0])>.001 || Math.abs(depth-d[1])>.001 || Math.abs(height-space.ceiling_m)>.001){
+        setError("현재 공간과 도면 치수가 다릅니다. 벽 길이와 천장 높이를 먼저 확인하세요.");return;
+      }
+      const inputs=doors.map((_,i)=>({wall:String(form.get("side"+i)) as Wall,from:num("start"+i),width:num("width"+i)}));
+      if(!recovery){
+        const [main,exit]=inputs;
+        if(main.wall===exit.wall && main.from<exit.from+exit.width && exit.from<main.from+main.width){
+          setError("주 출입구와 비상구가 겹칩니다. 문 위치와 폭을 확인하세요.");return;
+        }
+        for(const [i,door] of inputs.entries()){
+          const length=EDGE[door.wall]%2===0?width:depth;
+          if(door.from+door.width>length+1e-9){setError(doors[i]+"가 벽을 벗어납니다. 시작 거리와 폭을 확인하세요.");return;}
+        }
+      }
+      const next:Opening[]=recovery?openings:inputs.map((door,i)=>({
+        ...doorOnWall(space,door,i?["exit","emergency_exit"]:["main_entrance","entrance","exit"],width,depth)!,
+        source:"drawing" as const,
+      }));
+      const measurements:Measurement[]=[...["edge/0","edge/1","ceiling"].map((key,i)=>({
+        target_ref:"space/"+space.id+"/"+key,measured_m:num("d"+i),method:"drawing" as const,
+      })),...next.map(o=>({target_ref:"opening/"+o.id+"/width",measured_m:o.width_m,method:"drawing" as const}))];
+      try{await apply({space,openings:next,measurements});}
+      catch(cause){setError(cause instanceof Error?cause.message:"도면 기준값을 저장하지 못했습니다.");}
+    }}>
+      <p>도면과 같으면 등록 치수를 사용하세요. 도면 기준값(m)으로 저장합니다.</p>
+      {dimensions.some(value=>!value) && <Button type="button" disabled={busy}
+        onClick={()=>setDimensions(values=>values.map((value,i)=>value || String(registered[i])))}>
+        등록 치수 {registered.join(" × ")} m 사용
+      </Button>}
+      <div>{fields.map((label,i)=><label key={label} htmlFor={"draw-d"+i}>{label}
+        <input id={"draw-d"+i} name={"d"+i} type="number" min="0.01" step="0.001" required inputMode="decimal"
+          value={dimensions[i]} onChange={e=>setDimensions(values=>values.map((value,j)=>i===j?e.target.value:value))}/></label>)}</div>
+      {recovery?<p>등록된 문 두 곳의 폭으로 치수 대조를 마칩니다.</p>:<>
+        <p>시작 거리는 왼쪽 또는 아래 모서리에서 문까지 잽니다. 문 높이는 2.1m입니다.</p>
+        {doors.map((label,i)=><div key={label}>
+          <label htmlFor={"draw-side"+i}>{label}<select name={"side"+i} id={"draw-side"+i} defaultValue={i?"e":"w"}>
+            {WALLS.map(([k,v])=><option key={k} value={k}>{v.split("(")[0]}</option>)}</select></label>
+          {["start","width"].map((key,j)=><label key={key} htmlFor={"draw-"+key+i}>{j?"문 폭":"시작 거리"}
+            <input id={"draw-"+key+i} name={key+i} type="number" min={j?"0.1":"0"} step="0.001" inputMode="decimal" required/></label>)}
+        </div>)}
+      </>}
+      {error && <p role="alert">{error}</p>}
+      <Button variant="primary" type="submit" disabled={busy}>{recovery?"치수 다시 저장":"도면 기준값 저장"}</Button>
+    </form>
+  </details>;
+}

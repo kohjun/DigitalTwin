@@ -1,0 +1,33 @@
+.install-checks { color: var(--ui-ink); border: 1px solid var(--ui-line); border-radius: .75rem; padding: clamp(.9rem,2vw,1.4rem); margin-block: 1rem; background: var(--ui-paper); overflow-wrap: anywhere; }
+.install-checks-title, .install-result-title, .install-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem; }
+.install-checks-title h2 { margin: 0 0 .15rem; font-size: 1.13rem; letter-spacing: -.03em; }
+.install-checks small, .install-checks > p, .install-checks figcaption { color: var(--ui-muted); font-size: .84rem; }
+.install-checks > p { margin: .75rem 0 0; }
+.install-actions { justify-content: flex-start; }
+.install-checks button { color: var(--ui-ink); background: var(--ui-paper); border: 1px solid var(--ui-line); font: inherit; font-size: .88rem; font-weight: 650; border-radius: .45rem; padding: .5rem .8rem; cursor: pointer; min-height: 40px; }
+.install-checks button:disabled { opacity: .6; cursor: wait; }
+.install-checks form { margin-block-start: 1rem; padding-block-start: .8rem; border-block-start: 1px solid var(--ui-line); display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: 1rem 2rem; }
+.install-checks fieldset { display: grid; align-content: start; gap: .7rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.install-checks legend { margin-block-end: .55rem; padding: 0; font-weight: 700; }
+.install-checks form label { display: grid; gap: .25rem; font-size: .85rem; }
+.install-checks form input, .install-checks form select { width: 100%; box-sizing: border-box; min-width: 0; min-height: 42px; font: inherit; color: inherit; background: var(--ui-paper); border: 1px solid var(--ui-line); border-radius: .4rem; padding: .45rem .6rem; }
+.install-checks .install-save { justify-self: start; color: var(--ui-on-action); background: var(--ui-action); border-color: var(--ui-action); }
+.install-inputs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .7rem; }
+.install-checks summary { cursor: pointer; font-size: .9rem; }
+.install-checks figure { margin: .6rem 0; background: var(--ui-paper); padding: .5rem; border-radius: .4rem; text-align: center; }
+.install-checks figure svg { display: block; width: 100%; height: 11rem; }
+.install-checks ol { padding: 0; margin: .7rem 0 0; list-style: none; }
+.install-checks li { border-block-start: 1px solid var(--ui-line); padding: .7rem 0; break-inside: avoid; }
+.install-checks li p { margin: .3rem 0 0; white-space: pre-line; }
+.install-result-title span { color: var(--ui-muted); background: var(--brand-50); border-radius: 1rem; padding: .2rem .6rem; font-size: .78rem; font-weight: 650; }
+.install-result-title [data-outside=true] { color: #873521; background: #f8e8df; }
+.install-checks dl { display: flex; flex-wrap: wrap; gap: .6rem 2rem; margin: .55rem 0; }
+.install-checks dt { font-size: .78rem; color: var(--ui-muted); }
+.install-checks dd { font-variant-numeric: tabular-nums; font-weight: 650; margin: .12rem 0; }
+.install-checks [role=alert] { color: #873521; }
+.install-checks li .install-minimum { margin: .25rem 0; font-size: .85rem; }
+.install-minimum[data-below=true] { color: #873521; font-weight: 700; }
+@media print {
+  .install-actions, .install-checks form, .install-checks [role=status], .install-checks button { display: none; }
+  .install-checks { color: var(--ui-ink); background: var(--ui-paper); }
+}

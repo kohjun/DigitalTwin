@@ -291,7 +291,7 @@ def run_tool(name: str, args: dict, workspace: Workspace, state: TurnState) -> d
                 accepted.append(
                     {
                         "label": option.label,
-                        "commands": [c.model_dump(mode="json") for c in option.commands],
+                        "commands": [c.model_dump(mode="json", exclude_unset=isinstance(c, UpdateObject)) for c in option.commands],
                         "ok": ok,
                         "summary": summary,
                     }

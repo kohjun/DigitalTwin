@@ -2,6 +2,7 @@
 
 import {
   Armchair,
+  Blinds,
   Box,
   Camera,
   CircleDot,
@@ -9,10 +10,14 @@ import {
   Disc3,
   DoorOpen,
   Gamepad2,
+  Image as Picture,
+  LampCeiling,
   LampFloor,
+  LampWallUp,
   Monitor,
   PanelLeft,
   Presentation,
+  RectangleHorizontal,
   Signpost,
   Sofa,
   Spade,
@@ -29,6 +34,7 @@ import type { LucideIcon } from "lucide-react";
 const ICONS: Record<string, LucideIcon> = {
   // seating
   chair_wood: Armchair,
+  banquet_chair: Armchair,
   bar_stool: Armchair,
   armchair: Armchair,
   sofa_3seat: Sofa,
@@ -38,6 +44,7 @@ const ICONS: Record<string, LucideIcon> = {
   table: Table2,
   table_party: Table2,
   table_round: CircleDot,
+  banquet_round: CircleDot,
   table_high_round: CircleDot,
   table_buffet: UtensilsCrossed,
   table_poker: Spade,
@@ -57,7 +64,13 @@ const ICONS: Record<string, LucideIcon> = {
   hq: Warehouse,
   // decor & custom
   plant_tall: Trees,
+  plant_indoor: Trees,
   floor_lamp: LampFloor,
+  pendant_lamp: LampCeiling,
+  framed_art: Picture,
+  linen_curtain: Blinds,
+  wall_sconce: LampWallUp,
+  woven_rug: RectangleHorizontal,
   screen: Monitor,
   speaker: Speaker,
   signage: Signpost,

@@ -1,0 +1,17 @@
+.av-dialog button.av-minimap {
+  position:absolute; right:max(18px,env(safe-area-inset-right)); bottom:18px; z-index:1;
+  display:block; width:clamp(146px,15vw,196px); padding:0; overflow:hidden;
+  border:1px solid var(--av-line); border-radius:16px; background:#fffefaf2;
+  box-shadow:0 3px 12px #50361a15; color:var(--av-ink); font-size:13px;
+}
+.av-dialog button.av-minimap:hover { background:white }
+.av-minimap>span { display:flex; align-items:center; gap:7px; padding:9px 12px }
+.av-minimap>span>span { flex:1; overflow:hidden; text-overflow:ellipsis; text-align:left }
+.av-minimap>span svg { flex:none; color:var(--av-cocoa) }
+.av-minimap[aria-expanded=false] svg:last-child { transform:rotate(180deg) }
+.av-minimap>svg { display:block; width:100%; border-top:1px solid var(--av-line) }
+@media(max-width:700px),(max-height:520px) {
+  .av-dialog button.av-minimap { right:max(10px,env(safe-area-inset-right)); bottom:10px;
+    width:min(40vw,134px); border-radius:12px; font-size:12px }
+  .av-minimap>span { padding:8px; gap:5px }
+}

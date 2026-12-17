@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
-import type { Column, DxfPreview, EditorState, FixedObject, Floor, Opening, Point, RectFootprint, Space } from "@/lib/api";
+import { SurveyContours } from "./SurveyContours";
+import type { Column, DxfPreview, EditorState, FixedObject, Floor, Opening, Point, RectFootprint, Space, VersionOut } from "@/lib/api";
 import {
   connectedSpace,
   dist,
   doorFrame,
   edgeOf,
-  ensureCcw,
   nearestEdge,
   newId,
   rectCorners,
@@ -40,12 +40,40 @@ function footprintRect(column: Column | FixedObject): RectFootprint | null {
   return column.footprint.shape === "rect" ? column.footprint : null;
 }
 
+function ConnectionMark({ link, target, toScreen, scale }: {
+  link: VersionOut["vertical_links"][number]; target: string; toScreen: (p: Point) => Point; scale: number;
+}) {
+  if (!link.from_pos || !link.to_pos) return null;
+  const [x, y] = toScreen(link.from_pos), [endX, endY] = toScreen(link.to_pos);
+  const dx = endX - x, dy = endY - y, length = Math.hypot(dx, dy);
+  const halfWidth = link.width_m * scale / 2;
+  const count = link.kind === "stairs" ? link.step_count : 0;
+  const name = link.kind === "stairs" ? "계단" : "경사로";
+  const label = [target, count ? `${count}단` : name, `폭 ${link.width_m.toFixed(2)} m`].join(" · ");
+  const lines = count ? Array.from({ length: count - 1 }, (_, i) => {
+    const offset = (i + 1) * length / count;
+    return `M${offset},${-halfWidth}v${2 * halfWidth}`;
+  }).join(" ") : "";
+  return <g role="img" aria-label={label} pointerEvents="none">
+    <title>{label}</title>
+    <g transform={`translate(${x} ${y}) rotate(${Math.atan2(dy, dx) * 180 / Math.PI})`}>
+      <rect y={-halfWidth} width={length} height={halfWidth * 2} fill="#e9efdf" stroke="#577052" />
+      <path d={lines} fill="none" stroke="#9aac8b" />
+      <path d={`M0,0H${length}m-6,-4 6,4 -6,4`} fill="none" stroke="#325c3f" strokeWidth="2" />
+    </g>
+    <text x={x + dx / 2} y={y + dy / 2 + halfWidth + 16} textAnchor="middle" fontSize="12"
+      stroke="#fafbf7" strokeWidth="3" paintOrder="stroke" fill="#304b38">{label}</text>
+  </g>;
+}
+
 export default function PlanCanvas({
   floor,
+  version,
   editor,
   dxf,
   imageUrl,
   tool,
+  draft, setDraft, closeDraft,
   selection,
   readOnly,
   measuredRefs,
@@ -56,10 +84,12 @@ export default function PlanCanvas({
   onSpan,
 }: {
   floor: Floor;
+  version: VersionOut;
   editor: EditorState;
   dxf: DxfPreview | null;
   imageUrl: string | null;
   tool: Tool;
+  draft: Point[]; setDraft: (points: Point[]) => void; closeDraft: (points: Point[]) => void;
   selection: Selection;
   readOnly: boolean;
   measuredRefs: Set<string>;
@@ -72,13 +102,16 @@ export default function PlanCanvas({
   const svg = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ width: 800, height: 600 });
   const [view, setView] = useState<View | null>(null);
-  const [draft, setDraft] = useState<Point[]>([]);
+  const dragOrigin = useRef<Point | null>(null);
+  const hasDragged = useRef(false);
   const [first, setFirst] = useState<Point | null>(null);
   const [cursor, setCursor] = useState<Point | null>(null);
   const [drag, setDrag] = useState<Drag>(null);
   const [snapped, setSnapped] = useState(false);
 
   const spaces = floor.spaces as Space[];
+  const connections = useMemo(() => version.vertical_links.filter(link => link.from_pos && link.to_pos &&
+    (link.from_floor === floor.id || link.to_floor === floor.id)), [version.vertical_links, floor.id]);
   const underlay = editor.underlay ?? null;
   const [scaleX, scaleY] = underlayScale(editor.calibrations ?? []);
   const imageSize = underlay && underlay.image_size[0] > 0 ? (underlay.image_size as Point) : null;
@@ -91,6 +124,8 @@ export default function PlanCanvas({
 
   const contentBounds = useMemo((): [number, number, number, number] => {
     const points: Point[] = spaces.flatMap((s) => s.boundary as Point[]);
+    points.push(...draft);
+    for (const link of connections) points.push(link.from_pos!, link.to_pos!);
     if (imageSize) points.push([0, 0], [imageSize[0] * scaleX, imageSize[1] * scaleY]);
     if (dxf) for (const polygon of dxf.polygons) points.push(...(polygon as Point[]));
     if (dxf) for (const l of dxf.lines) points.push([l[0], l[1]], [l[2], l[3]]);
@@ -98,12 +133,12 @@ export default function PlanCanvas({
     const xs = points.map((p) => p[0]);
     const ys = points.map((p) => p[1]);
     return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-  }, [spaces, imageSize, scaleX, scaleY, dxf]);
+  }, [spaces, imageSize, scaleX, scaleY, dxf, draft, connections]);
 
   const fit = useCallback(() => {
     const [x0, y0, x1, y1] = contentBounds;
     const margin = 56;
-    const scale = Math.min((size.width - margin * 2) / Math.max(x1 - x0, 1), (size.height - margin * 2) / Math.max(y1 - y0, 1));
+    const scale = Math.min(Math.max(1, size.width - margin * 2) / Math.max(x1 - x0, 1), Math.max(1, size.height - margin * 2) / Math.max(y1 - y0, 1));
     setView({
       scale,
       ox: (size.width - (x1 - x0) * scale) / 2 - x0 * scale,
@@ -127,6 +162,16 @@ export default function PlanCanvas({
     fittedFor.current = key;
     fit();
   }, [hasContent, underlay?.asset_id, scaleX, scaleY, size, fit]);
+
+  const lastDraft = useRef<Point | undefined>(undefined);
+  useEffect(() => {
+    const last = draft.at(-1);
+    if (last === lastDraft.current || !view) return;
+    lastDraft.current = last;
+    if (!last) return;
+    const [x, y] = toScreen(last);
+    if (x < 16 || x > size.width - 16 || y < 16 || y > size.height - 16) fit();
+  }, [draft, view, toScreen, size, fit]);
 
   useEffect(() => {
     const element = svg.current;
@@ -152,35 +197,15 @@ export default function PlanCanvas({
     setDraft([]);
     setFirst(null);
     setDrag(null);
-  }, []);
+  }, [setDraft]);
 
   useEffect(() => resetDraft(), [tool, resetDraft]);
 
   const source = imageSize || dxf ? ("drawing" as const) : ("estimated" as const);
 
-  const closeDraft = useCallback(
-    (points: Point[]) => {
-      if (points.length < 3) return;
-      const id = newId("sp");
-      const space: Space = {
-        id,
-        name: `공간 ${spaces.length + 1}`,
-        kind: "hall",
-        boundary: ensureCcw(points.map(roundPoint)),
-        ceiling_m: 3.0,
-        clear_height_m: 2.8,
-        source,
-      };
-      onFloor({ ...floor, spaces: [...spaces, space] }, true);
-      onSelect({ kind: "space", id });
-      setDraft([]);
-    },
-    [floor, spaces, source, onFloor, onSelect],
-  );
-
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
+      if (event.defaultPrevented || event.target instanceof HTMLElement && event.target.closest("input,select,textarea,button,form,summary,a")) return;
       if (event.key === "Escape") resetDraft();
       if (event.key === "Enter" && draft.length >= 3) closeDraft(draft);
     };
@@ -389,7 +414,8 @@ export default function PlanCanvas({
       setView((v) => (v ? { ...v, ox: drag.ox + x - drag.x, oy: drag.oy + y - drag.y } : v));
     } else if (drag.type === "rect") {
       setDrag({ ...drag, b: point });
-    } else {
+    } else if (dragOrigin.current && (hasDragged.current || dist(dragOrigin.current, [x, y]) >= 3)) {
+      hasDragged.current = true;
       applyDrag(raw, false);
     }
   }
@@ -399,8 +425,10 @@ export default function PlanCanvas({
       finishRect(drag.a, drag.b);
     } else if (drag && drag.type !== "pan") {
       const [x, y] = pointerXY(event);
-      applyDrag(toWorld(x, y), true);
+      if (hasDragged.current || dragOrigin.current && dist(dragOrigin.current, [x, y]) >= 3) applyDrag(toWorld(x, y), true);
     }
+    dragOrigin.current = null;
+    hasDragged.current = false;
     setDrag(null);
   }
 
@@ -409,6 +437,8 @@ export default function PlanCanvas({
     event.stopPropagation();
     onSelect(nextSelection);
     if (!readOnly && nextDrag) {
+      dragOrigin.current = pointerXY(event);
+      hasDragged.current = false;
       svg.current?.setPointerCapture(event.pointerId);
       setDrag(nextDrag);
     }
@@ -419,7 +449,7 @@ export default function PlanCanvas({
 
   const grid = useMemo((): ReactNode => {
     if (!view) return null;
-    const step = view.scale < 8 ? 10 : view.scale < 20 ? 5 : 1;
+    const step = view.scale < 1 ? 10 ** Math.ceil(Math.log10(12 / view.scale)) : view.scale < 8 ? 10 : view.scale < 20 ? 5 : 1;
     const [x0, y1] = [(0 - view.ox) / view.scale, view.oy / view.scale];
     const [x1, y0] = [(size.width - view.ox) / view.scale, (view.oy - size.height) / view.scale];
     const lines: ReactNode[] = [];
@@ -460,8 +490,13 @@ export default function PlanCanvas({
         className={`plan-svg tool-${tool}`}
         onPointerDown={handleDown}
         onPointerMove={handleMove}
+        onPointerLeave={() => setCursor(null)}
         onPointerUp={handleUp}
-        onDoubleClick={() => tool === "space" && draft.length >= 3 && closeDraft(draft.slice(0, -1))}
+        onDoubleClick={() => {
+          if (tool !== "space" || draft.length < 3) return;
+          const duplicate = dist(draft[draft.length - 1], draft[draft.length - 2]) < .0005;
+          closeDraft(duplicate ? draft.slice(0, -1) : draft);
+        }}
       >
         {view && (
           <>
@@ -538,14 +573,15 @@ export default function PlanCanvas({
               );
             })}
 
-            {(floor.floor_zones ?? []).map((zone) => (
+            {(floor.floor_zones ?? []).map((zone) => <g key={zone.id}>
               <path
                 key={zone.id}
                 d={polygonPath(zone.boundary as Point[], toScreen)}
                 className={isSelected("zone", zone.id) ? "zone selected" : "zone"}
                 onPointerDown={(e) => startDrag(e, null, { kind: "zone", id: zone.id })}
               />
-            ))}
+              {zone.survey && <SurveyContours survey={zone.survey} project={toScreen}/>}
+            </g>)}
             {(floor.no_go_zones ?? []).map((zone) => (
               <path
                 key={zone.id}
@@ -643,7 +679,17 @@ export default function PlanCanvas({
               <line key={i} x1={toScreen(a)[0]} y1={toScreen(a)[1]} x2={toScreen(b)[0]} y2={toScreen(b)[1]} className="span" />
             ))}
 
-            {draft.length > 0 && <path d={`${draft.map((p, i) => `${i ? "L" : "M"}${toScreen(p).join(" ")}`).join(" ")}`} className="draft" />}
+            {connections.map(link => {
+              const from = version.floors.find(f => f.id === link.from_floor)?.name;
+              const to = version.floors.find(f => f.id === link.to_floor)?.name;
+              return <ConnectionMark key={link.id} link={link} target={`${from} → ${to}`} toScreen={toScreen} scale={view.scale} />;
+            })}
+            {draft.length > 0 && <g pointerEvents="none">
+              {draft.length > 2 && <line x1={toScreen(draft[0])[0]} y1={toScreen(draft[0])[1]}
+                x2={toScreen(draft[draft.length - 1])[0]} y2={toScreen(draft[draft.length - 1])[1]} stroke="#758678" strokeDasharray="4 5" />}
+              <path d={draft.map((p, i) => `${i ? "L" : "M"}${toScreen(p).join(" ")}`).join(" ")} className="draft" />
+              {draft.map((p, i) => <circle key={i} cx={toScreen(p)[0]} cy={toScreen(p)[1]} r={i ? 3 : 5} fill="#355f4a" />)}
+            </g>}
             {drag?.type === "rect" && <path d={polygonPath(rectPoints(drag.a, drag.b), toScreen)} className="draft" />}
             {previewFrom && cursor && (
               <>

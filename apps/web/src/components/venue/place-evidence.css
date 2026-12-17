@@ -1,0 +1,34 @@
+.place-evidence { color:var(--ui-ink); font-size:.9rem; line-height:1.55; overflow-wrap:anywhere; }
+.place-unseen {
+  display:flex; flex-wrap:wrap; align-items:center; gap:0 1.1rem; padding:.35rem .8rem;
+  color:var(--ui-muted); font-size:.87rem; font-variant-numeric:tabular-nums; line-height:1.5;
+  background:var(--ui-paper); word-break:keep-all; overflow-wrap:anywhere;
+}
+.pl-panel .place-unseen { margin-top:.65rem; border-radius:8px; }
+.place-unseen label {
+  display:inline-flex; align-items:center; min-height:44px; gap:.45rem;
+  font-weight:600; color:var(--ui-ink); cursor:pointer;
+}
+.place-unseen input { width:18px; height:18px; margin:0; accent-color:var(--ui-accent); }
+.place-unseen input:focus-visible { outline:2px solid var(--ui-accent); outline-offset:3px; }
+.place-unseen i {
+  width:21px; height:16px; border-radius:3px; border:1px solid #bf986c;
+  background:repeating-linear-gradient(135deg,#fbe7ca 0 4px,#aa7840 4px 6px);
+}
+.place-unseen span { flex:1 1 250px; padding-block:.3rem; }
+.ed-body .place-evidence { padding:0 .8rem; word-break:keep-all; }
+.place-evidence summary { cursor:pointer; padding:.7rem 0; min-height:44px; font-weight:600; }
+.place-evidence ul { margin:.6rem 0; padding-left:1.25rem; }
+.place-evidence li { padding-block:.35rem; }
+.place-evidence li a { display:inline-block; max-width:100%; min-height:26px; text-decoration:underline; text-underline-offset:3px; color:var(--ui-accent); }
+.place-evidence a:focus-visible,.place-evidence summary:focus-visible { outline:2px solid var(--ui-accent); outline-offset:3px; }
+.place-evidence p { margin:0 0 .5rem; }
+.place-coverage dl { display:flex; flex-wrap:wrap; gap:.55rem 1.6rem; margin:.15rem 0 .8rem; }
+.place-coverage dt { color:var(--ui-muted); font-size:.83rem; }
+.place-coverage dd { margin:0; font-size:1.06rem; font-variant-numeric:tabular-nums; font-weight:650; color:var(--ui-ink); }
+.place-coverage + p,.place-openings { padding-top:.55rem; border-top:1px solid var(--ui-line); }
+.place-openings ul { margin:.25rem 0 .5rem; font-variant-numeric:tabular-nums; }
+.place-openings li { padding-block:.12rem; }
+@media(max-width:520px) {
+  .place-coverage dl { gap:.45rem 1rem; }
+}

@@ -5,14 +5,24 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-from shapely import make_valid, set_precision
+import shapely
+from shapely import STRtree, make_valid, prepare, set_precision
 from shapely.geometry import MultiPolygon, Polygon
 from shapely.geometry import Point as ShapelyPoint
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
-from .geometry import door_frame, footprint_polygon, hex_slots, queue_positions, service_spots
-from .schema import LayoutDoc, OpenService, Point, VenueGeometry
+from .door_sweep import DoorSweep, measure_door_sweeps
+from .geometry import (
+    door_frame,
+    footprint_polygon,
+    hex_slots,
+    queue_positions,
+    service_spots,
+    structural_walls,
+    support_height,
+)
+from .schema import ClosedDoorPanel, LayoutDoc, OpenService, Point, VenueGeometry
 
 BODY_RADIUS_M = 0.2
 APRON_DEPTH_M = 2.0
@@ -57,6 +67,8 @@ class CompiledSpace:
     walls: BaseGeometry | None
     issues: tuple[Issue, ...]
     door_passages: tuple[Polygon, ...] = ()
+    closed_doors: tuple[ClosedDoorPanel, ...] = ()
+    door_sweeps: tuple[DoorSweep, ...] = ()
 
     @property
     def errors(self) -> tuple[Issue, ...]:
@@ -86,8 +98,13 @@ def _polygons(geometry: BaseGeometry) -> list[Polygon]:
 def _clean(geometry: BaseGeometry) -> list[Polygon]:
     """유효화, 1mm 격자 스냅, 슬리버 제거 후 큰 것부터 돌려줍니다."""
     snapped = set_precision(make_valid(geometry), 0.001)
-    opened = snapped.buffer(-SLIVER_M, join_style="mitre").buffer(SLIVER_M, join_style="mitre")
-    return sorted(_polygons(set_precision(opened, 0.001)), key=lambda p: -p.area)
+    # Offset the snapped coordinates in floating precision. GEOS's grid-based
+    # buffer can collapse an entire oblique room for a millimetre-scale inset.
+    opened = set_precision(snapped, 0).buffer(-SLIVER_M, join_style="mitre").buffer(SLIVER_M, join_style="mitre")
+    # Keep millimetre coordinates in the result, but let downstream pedestrian
+    # clearance, portals and obstacle intersections operate in floating precision.
+    cleaned = set_precision(set_precision(opened, 0.001), 0)
+    return sorted(_polygons(cleaned), key=lambda p: -p.area)
 
 
 def _spawn_points(frame, width: float) -> tuple[Point, ...]:
@@ -129,7 +146,7 @@ def _exit_zones(frame, width: float) -> tuple[Polygon, ...]:
     return tuple(zones)
 
 
-def compile_space(venue: VenueGeometry, layout: LayoutDoc | None = None) -> CompiledSpace:
+def compile_space(venue: VenueGeometry, layout: LayoutDoc | None = None, *, require_portals: bool = True) -> CompiledSpace:
     issues: list[Issue] = []
     floor = venue.floors[0]
     if not floor.spaces:
@@ -149,8 +166,11 @@ def compile_space(venue: VenueGeometry, layout: LayoutDoc | None = None) -> Comp
     states = {d.opening_id: d for d in layout.door_states} if layout else {}
     boundaries = {s.id: s.boundary for s in floor.spaces}
     connectors: list[Polygon] = []
-    door_swings: list[tuple[str, Polygon]] = []
+    door_fronts: list[tuple[Polygon, float, float]] = []
     pending_portals: list[tuple[object, Polygon, object]] = []
+    closed_doors: list[ClosedDoorPanel] = []
+    closed_strips: list[Polygon] = []
+    thickness = floor.wall_thickness_m or WALL_RENDER_THICKNESS_M
     for opening in floor.openings:
         if opening.kind != "door":
             continue
@@ -162,11 +182,12 @@ def compile_space(venue: VenueGeometry, layout: LayoutDoc | None = None) -> Comp
             issues.append(Issue("G-02", "error", "문이 경계 변을 벗어납니다", opening.id))
             continue
         state = states.get(opening.id)
-        if not (state.passable if state else opening.passable):
+        if not opening.allows_passage(state):
+            closed_doors.append(frame.closed_panel(opening))
+            closed_strips.append(frame.strip(-0.025, 0.025))
             continue
-        leaf = opening.width_m / opening.swing.leaves if opening.swing else 0.0
-        inward = leaf if opening.swing is not None and opening.swing.direction == "into_space" else 0.0
-        door_swings.append((opening.id, frame.strip(-max(inward, DOOR_FRONT_CLEAR_M), 0.0)))
+        sill = opening.sill_m or 0
+        door_fronts.append((frame.strip(-DOOR_FRONT_CLEAR_M, 0.0), sill, sill + opening.height_m))
         if opening.connects_to == "outside":
             connector = frame.strip(-0.01, APRON_DEPTH_M)
             pending_portals.append((opening, frame.strip(0.0, APRON_DEPTH_M), frame))
@@ -175,8 +196,8 @@ def compile_space(venue: VenueGeometry, layout: LayoutDoc | None = None) -> Comp
             if gap > MAX_WALL_GAP_M:
                 issues.append(Issue("G-02", "error", f"연결 공간과 {gap:.2f}m 떨어져 있습니다", opening.id))
                 continue
-            connector = frame.strip(-0.01, gap + 0.01)
-            door_swings.append((opening.id, frame.strip(gap, gap + DOOR_FRONT_CLEAR_M)))
+            connector = frame.strip(-thickness / 2 - 0.01, max(gap, thickness) + 0.01)
+            door_fronts.append((frame.strip(gap, gap + DOOR_FRONT_CLEAR_M), sill, sill + opening.height_m))
         else:
             issues.append(Issue("G-02", "error", f"연결 대상을 찾을 수 없습니다: {opening.connects_to}", opening.id))
             continue
@@ -185,25 +206,26 @@ def compile_space(venue: VenueGeometry, layout: LayoutDoc | None = None) -> Comp
     solids: list[Polygon] = [footprint_polygon(c.footprint) for c in floor.columns]
     solids += [footprint_polygon(f.footprint) for f in floor.fixed_objects if f.mobility != "movable"]
     solids += [Polygon(z.boundary) for z in floor.no_go_zones]
-    solids += [Polygon(z.boundary) for z in floor.floor_zones if not z.walkable]
-    fixed_solid = unary_union(solids) if solids else Polygon()
+    platforms = {z.id: Polygon(z.boundary) for z in floor.floor_zones if not z.walkable}
+    fixed_solid = unary_union([*solids, *platforms.values()]) if solids or platforms else Polygon()
 
     placed = {o.id: footprint_polygon(o.footprint) for o in (layout.objects if layout else [])}
     blocking = [placed[o.id] for o in (layout.objects if layout else []) if o.blocks_walking]
     hall = unary_union(list(spaces.values()))
 
-    base = unary_union([*spaces.values(), *connectors]).difference(fixed_solid)
-    components = _clean(base.difference(unary_union(blocking)) if blocking else base)
+    wall_band = unary_union(list(structural_walls(floor, spaces, thickness).values()))
+    walls = wall_band.difference(unary_union(connectors))
+    base = unary_union([*spaces.values(), *connectors]).difference(fixed_solid).difference(walls)
+    if closed_strips:
+        base = base.difference(unary_union(closed_strips))
+    # Furniture is usually in disjoint groups, including when a few pieces overlap.
+    union_obstacles = getattr(shapely, "disjoint_subset_union_all", unary_union) if shapely.geos_version >= (3, 12, 0) else unary_union
+    components = _clean(base.difference(union_obstacles(blocking)) if blocking else base)
 
     portals: list[Portal] = []
     for opening, apron, frame in pending_portals:
         state = states.get(opening.id)
-        roles = set(opening.roles)
-        is_entry = bool(roles & {"main_entrance", "entrance"})
-        is_exit = "exit" in roles
-        if state is not None and state.use is not None:
-            is_entry = "entry" in state.use
-            is_exit = "exit" in state.use
+        is_entry, is_exit = opening.entry_exit(state)
         portals.append(
             Portal(
                 opening_id=opening.id,
@@ -212,28 +234,41 @@ def compile_space(venue: VenueGeometry, layout: LayoutDoc | None = None) -> Comp
                 exit_zones=_exit_zones(frame, opening.width_m),
                 is_entry=is_entry,
                 is_exit=is_exit,
-                is_emergency="emergency_exit" in roles,
+                is_emergency="emergency_exit" in opening.roles,
             )
         )
 
     entries = [p for p in portals if p.is_entry]
-    if not entries:
+    sweeps = tuple(measure_door_sweeps(floor, layout)) if layout is not None else ()
+    active_doors = {o.id for o in floor.openings if o.allows_passage(states.get(o.id))}
+    for sweep in sweeps:
+        if sweep.opening_id not in active_doors:
+            continue
+        contacts = sorted((hit for leaf in sweep.leaves for hit in leaf.contacts), key=lambda hit: hit.angle_deg)
+        if contacts:
+            first = contacts[0]
+            issues.append(Issue("L-03", "error", f"{sweep.opening_id} 문짝이 {first.angle_deg:g}°에서 {first.label}에 닿습니다",
+                                first.ref if first.kind == "object" else sweep.opening_id))
+    if require_portals and not entries:
         issues.append(Issue("G-06", "error", "건물 밖으로 통하는 입구가 없습니다"))
-    if not [p for p in portals if p.is_exit]:
+    if require_portals and not any(p.is_exit for p in portals):
         issues.append(Issue("G-06", "error", "건물 밖으로 통하는 출구가 없습니다"))
-    walls = unary_union([s.buffer(WALL_RENDER_THICKNESS_M, join_style="mitre") for s in spaces.values()])
-    walls = walls.difference(hall).difference(unary_union(connectors)) if connectors else walls.difference(hall)
-    if not components or not entries:
-        return CompiledSpace(None, None, tuple(portals), walls, tuple(issues))
+    if not components or (require_portals and not entries):
+        if not components and not require_portals:
+            issues.append(Issue("G-03", "error", "도면에 걸을 수 있는 공간이 없습니다"))
+        return CompiledSpace(None, None, tuple(portals), walls, tuple(issues), closed_doors=tuple(closed_doors), door_sweeps=sweeps)
 
-    entry_point = ShapelyPoint(entries[0].apron.representative_point())
-    main = next((c for c in components if c.covers(entry_point)), None)
+    main = components[0]
+    if entries:
+        entry_point = entries[0].apron.representative_point()
+        main = next((c for c in components if c.covers(entry_point)), None)
     if main is None:
         issues.append(Issue("L-05", "error", "입구가 보행 영역에 연결되지 않습니다", entries[0].opening_id))
-        return CompiledSpace(None, None, tuple(portals), walls, tuple(issues))
+        return CompiledSpace(None, None, tuple(portals), walls, tuple(issues), closed_doors=tuple(closed_doors), door_sweeps=sweeps)
     if len(components) > 1:
         lost = sum(c.area for c in components if c is not main)
-        issues.append(Issue("G-03", "warning", f"입구에서 도달할 수 없는 구역 {lost:.1f}㎡가 있습니다"))
+        origin = "입구" if entries else "기본 시작 구역"
+        issues.append(Issue("G-03", "warning", f"{origin}에서 도달할 수 없는 구역 {lost:.1f}㎡가 있습니다"))
 
     for portal in portals:
         if not main.covers(ShapelyPoint(portal.apron.representative_point())):
@@ -242,30 +277,64 @@ def compile_space(venue: VenueGeometry, layout: LayoutDoc | None = None) -> Comp
 
     clear = main.buffer(-BODY_RADIUS_M, join_style="mitre")
     if layout is not None:
-        issues += _check_layout(layout, placed, hall, fixed_solid, door_swings, main, clear)
+        # A display mounted on a closed platform may occupy that platform, but still cannot intersect a column.
+        supports = {o.support_zone_id for o in layout.objects if o.support_zone_id in platforms}
+        other_solids = {key: unary_union([*solids, *(p for k, p in platforms.items() if k != key)]) for key in supports}
+        levels = {z.id: z for z in floor.floor_zones}
+        intervals = {}
+        for obj in layout.objects:
+            base_m = support_height(levels.get(obj.support_zone_id), obj.footprint) + obj.mount_offset_m
+            intervals[obj.id] = (base_m, base_m + obj.height_m)
+        issues += _check_layout(layout, placed, hall, fixed_solid, door_fronts, main, clear, other_solids, intervals)
 
-    return CompiledSpace(main, clear, tuple(portals), walls, tuple(issues), tuple(connectors))
+    return CompiledSpace(main, clear, tuple(portals), walls, tuple(issues), tuple(connectors), tuple(closed_doors), sweeps)
 
 
-def _check_layout(layout, placed, hall, fixed_solid, door_swings, main, clear) -> list[Issue]:
+def _check_layout(layout, placed, hall, fixed_solid, door_fronts, main, clear, other_solids, intervals) -> list[Issue]:
     issues: list[Issue] = []
     ids = list(placed)
-    labels = {o.id: o.label for o in layout.objects}
+    neighbors = STRtree(list(placed.values()))
+    items = {o.id: o for o in layout.objects}
+    # A thin floor textile can extend under furniture. A raised platform,
+    # an uploaded mesh or two rugs occupying the same area still collide.
+    rugs = {o.id for o in layout.objects if o.model_preset == "woven_rug" and o.type == "prop"
+            and not o.model_asset_id and not o.blocks_walking and not o.service
+            and not o.seat_count and not o.mount_offset_m and 0 < o.height_m <= .025}
+    prepare(main)
+    prepare(hall)
+    shapes = neighbors.geometries
+    inside_hall = shapely.contains(hall, shapes)
+    solids = [other_solids.get(items[name].support_zone_id, fixed_solid) for name in ids]
+    hits_fixed = shapely.intersects(solids, shapes)
+    touches_walkable = {ids[i] for i in shapely.intersects(main, shapes).nonzero()[0]}
+    at_doors = set()
+    for front, bottom, top in door_fronts:
+        for i in neighbors.query(front, predicate="intersects"):
+            low, high = intervals[ids[i]]
+            if low < top and bottom < high:
+                at_doors.add(ids[i])
     for i, a in enumerate(ids):
-        if not hall.contains(placed[a]):
-            issues.append(Issue("L-01", "error", f"{labels[a]}이(가) 공간 밖에 있습니다", a))
-        if placed[a].intersects(fixed_solid):
-            issues.append(Issue("L-02", "error", f"{labels[a]}이(가) 기둥이나 고정 시설과 겹칩니다", a))
-        for b in ids[i + 1 :]:
-            if placed[a].intersects(placed[b]):
-                issues.append(Issue("L-02", "error", f"{labels[a]}이(가) {labels[b]}와 겹칩니다", a))
-        if any(placed[a].intersects(swing) for _, swing in door_swings):
-            issues.append(Issue("L-03", "error", f"{labels[a]}이(가) 문 앞이나 회전 영역을 차지합니다", a))
+        item = items[a]
+        if not inside_hall[i]:
+            issues.append(Issue("L-01", "error", f"{item.label}이(가) 공간 밖에 있습니다", a))
+        if hits_fixed[i]:
+            issues.append(Issue("L-02", "error", f"{item.label}이(가) 기둥이나 고정 시설과 겹칩니다", a))
+        for j in sorted(neighbors.query(placed[a], predicate="intersects")):
+            if j > i:
+                b = ids[j]
+                if (a in rugs) != (b in rugs) and intervals[a][0] == intervals[b][0]:
+                    continue
+                if intervals[a][0] < intervals[b][1] and intervals[b][0] < intervals[a][1]:
+                    issues.append(Issue("L-02", "error", f"{item.label}이(가) {items[b].label}와 겹칩니다", a))
+        if a in at_doors:
+            issues.append(Issue("L-03", "error", f"{item.label}이(가) 문 앞 {DOOR_FRONT_CLEAR_M:g}m 통행 공간을 차지합니다", a))
 
     for obj in layout.objects:
         service = obj.service
         if service is None:
-            if obj.blocks_walking and not placed[obj.id].buffer(0.3).intersects(main):
+            if obj.support_zone_id in other_solids and not obj.seat_count:
+                continue
+            if obj.blocks_walking and obj.id not in touches_walkable and main.distance(placed[obj.id]) > 0.3:
                 issues.append(Issue("L-05", "error", f"{obj.label}에 입구에서 접근할 수 없습니다", obj.id))
             continue
         if isinstance(service, OpenService):

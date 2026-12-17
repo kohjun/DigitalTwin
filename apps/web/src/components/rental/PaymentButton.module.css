@@ -1,0 +1,25 @@
+.checkout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: #4d3c2a;
+  font-size: 14px;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+.checkout p { flex-basis: 100%; margin: 0; }
+.checkout button {
+  padding: 10px 16px;
+  min-height: 42px;
+  border-radius: 9px;
+  color: #302a24;
+  background: #e6d4b9;
+  border: 1px solid #ddc6a5;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.checkout button.secondary { background: #fff; }
+.checkout button:hover { border-color: #947451; }
+.checkout button:disabled { cursor: wait; opacity: .65; }

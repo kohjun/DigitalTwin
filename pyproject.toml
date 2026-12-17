@@ -5,6 +5,9 @@ description = "AI Event Digital Twin workspace root"
 requires-python = ">=3.13,<3.14"
 dependencies = ["edt-domain", "edt-sim", "edt-agent", "edt-api", "edt-worker"]
 
+[project.optional-dependencies]
+mcp = ["mcp>=1.26,<2", "httpx>=0.28,<1"]
+
 [tool.uv]
 package = false
 

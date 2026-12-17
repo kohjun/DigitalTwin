@@ -4,16 +4,11 @@ import json
 from pathlib import Path
 
 import pytest
-from alembic import command
-from alembic.config import Config
 from edt_api.main import create_app
 from edt_api.settings import Settings
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
 
 ROOT = Path(__file__).parents[3]
-ADMIN_URL = "postgresql+psycopg://edt:edt@127.0.0.1:5445/postgres"
-TEST_URL = "postgresql+psycopg://edt:edt@127.0.0.1:5445/digitaltwin_walkthrough_test"
 SAMPLE = json.loads((ROOT / "fixtures" / "venues" / "sample_hall" / "venue.json").read_text(encoding="utf-8"))
 MEASURES = {"space/sp_hall/edge/0": 20.0, "space/sp_hall/edge/1": 15.0}
 EVENT = {"name": "둘러보기 시험", "event_type": "festival", "event_date": "2026-12-20", "starts_at": "14:00", "ends_at": "18:00", "expected_participants": 100}
@@ -21,16 +16,8 @@ UNKNOWN = "00000000-0000-0000-0000-000000000000"
 
 
 @pytest.fixture(scope="module")
-def client(tmp_path_factory):
-    admin = create_engine(ADMIN_URL, isolation_level="AUTOCOMMIT")
-    with admin.connect() as connection:
-        connection.execute(text("DROP DATABASE IF EXISTS digitaltwin_walkthrough_test WITH (FORCE)"))
-        connection.execute(text("CREATE DATABASE digitaltwin_walkthrough_test"))
-    admin.dispose()
-    config = Config(str(ROOT / "apps" / "api" / "alembic.ini"))
-    config.set_main_option("sqlalchemy.url", TEST_URL)
-    command.upgrade(config, "head")
-    app = create_app(Settings(database_url=TEST_URL, storage_dir=tmp_path_factory.mktemp("storage")))
+def client(database_url, tmp_path_factory):
+    app = create_app(Settings(database_url=database_url, storage_dir=tmp_path_factory.mktemp("storage")))
     with TestClient(app) as test_client:
         yield test_client
     app.state.engine.dispose()

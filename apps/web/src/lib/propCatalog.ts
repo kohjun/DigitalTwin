@@ -93,9 +93,10 @@ export async function loadPropCatalog(forceReload = false): Promise<PropCatalogI
 }
 
 /** React 훅: 시뮬레이터·둘러보기 뷰어 어디서나 외부 정규화 GLB 카탈로그를 공유 조회합니다. */
-export function usePropCatalog(): PropCatalogIndex {
+export function usePropCatalog(pinned?: PropCatalogIndex): PropCatalogIndex {
   const [catalog, setCatalog] = useState<PropCatalogIndex>(EMPTY_INDEX);
   useEffect(() => {
+    if (pinned) return;
     let alive = true;
     void loadPropCatalog().then((idx) => {
       if (alive) setCatalog(idx);
@@ -103,18 +104,22 @@ export function usePropCatalog(): PropCatalogIndex {
     return () => {
       alive = false;
     };
-  }, []);
-  return catalog;
+  }, [pinned]);
+  return pinned ?? catalog;
 }
 
 /** 특정 오브젝트(objectId / model_preset / type)에 등록된 정규화 GLB 항목을 찾습니다. */
 export function matchCatalogProp(
   catalog: PropCatalogIndex,
-  query: { objectId?: string | null; preset?: string | null; type?: string | null },
+  query: { objectId?: string | null; sourceId?: string | null; preset?: string | null; type?: string | null },
 ): PropCatalogEntry | null {
   if (query.objectId) {
     const byObj = catalog.byObjectId.get(query.objectId);
     if (byObj) return byObj;
+  }
+  if (query.sourceId) {
+    const entry = catalog.byObjectId.get(query.sourceId);
+    if (entry) return entry;
   }
   if (query.preset) {
     const byPreset = catalog.byPreset.get(query.preset);

@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from "react";
 
 type Tone = "success" | "danger" | "info";
-type Action = { label: string; onClick: () => void };
+type Action = { label: string; onClick: () => void; scope?: string };
 type Options = { sub?: ReactNode; action?: Action; duration?: number };
 type Item = { id: number; tone: Tone; message: string; sub?: ReactNode; action?: Action; duration: number | null; count: number };
 
@@ -14,6 +14,7 @@ const DEFAULT_MS = { success: 4000, info: 4000 };
 const WITH_ACTION_MS = 8000;
 
 type ToastApi = {
+  dismissActions: (scope: string) => void;
   success: (message: string, options?: Options) => void;
   info: (message: string, options?: Options) => void;
   error: (message: string, options?: Options) => void;
@@ -96,6 +97,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const api = useMemo<ToastApi>(
     () => ({
+      dismissActions: (scope) => setItems(current => current.filter(t => t.action?.scope !== scope)),
       success: (message, options) => push("success", message, options),
       info: (message, options) => push("info", message, options),
       error: (message, options) => push("danger", message, options),

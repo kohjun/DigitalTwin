@@ -1,0 +1,81 @@
+{
+	# Request URLs may contain one-time credentials, including on upstream failures.
+	log default {
+		exclude http.log.access http.log.error
+	}
+}
+
+https://{$GROUNDPLAN_HOST:localhost} {
+	encode zstd gzip
+	log_skip
+	header {
+		>Cache-Control "private, no-store"
+		>Referrer-Policy "no-referrer"
+		>X-Robots-Tag "noindex, nofollow"
+	}
+
+	@entry {
+		method GET HEAD
+		path /account /favicon.ico /fonts/PretendardVariable.woff2
+	}
+	@bundles {
+		method GET HEAD
+		path_regexp ^/_next/static/(?:[^./]+/)*[^./][^/]*\.(?:js|css|woff2?)$
+	}
+	@identity {
+		method GET
+		path /api/v1/account
+	}
+	@credentials {
+		method POST
+		path /api/v1/account/login /api/v1/account/register /api/v1/account/logout /api/v1/account/reset-password /api/v1/account/email-code
+	}
+	@api path /api /api/*
+	@callback path /billing/return/*
+	@internal path /v1/beta/access /v1/openapi.json /v1/docs /v1/docs/* /v1/redoc
+
+	route {
+		handle @entry {
+			reverse_proxy web:4310
+		}
+		handle @bundles {
+			reverse_proxy web:4310
+		}
+		handle @identity {
+			uri strip_prefix /api
+			reverse_proxy api:4320
+		}
+		handle @credentials {
+			uri strip_prefix /api
+			reverse_proxy api:4320
+		}
+		handle @api {
+			route {
+				forward_auth api:4320 {
+					uri /v1/beta/access
+				}
+				uri strip_prefix /api
+				respond @internal 404
+				reverse_proxy /v1/* api:4320
+				respond 404
+			}
+		}
+		handle {
+			route {
+				uri @callback query {
+					-authKey
+					-customerKey
+					-message
+				}
+				forward_auth api:4320 {
+					uri /v1/beta/access
+					@signedOut status 401
+					handle_response @signedOut {
+						redir * /account 303
+					}
+				}
+				reverse_proxy web:4310
+			}
+		}
+	}
+}

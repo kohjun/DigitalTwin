@@ -1,0 +1,5 @@
+.measured-plan figcaption { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .35rem 1rem; }
+.measured-plan-key, .measured-plan-key span { display: inline-flex; align-items: center; gap: .35rem; }
+.measured-plan-key { gap: .75rem; }
+.measured-plan-key span::before { content: ""; width: 1rem; border-top: 2px dashed #165f66; }
+.measured-plan-key span + span::before { border-top: 3px solid #a34a25; }

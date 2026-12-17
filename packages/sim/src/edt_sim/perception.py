@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 import numpy as np
 import shapely
-from edt_domain.geometry import footprint_polygon
+from edt_domain.geometry import footprint_polygon, installation_base
 from edt_domain.schema import LayoutDoc, VenueGeometry
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import nearest_points, unary_union
@@ -52,7 +52,8 @@ class VisibilityIndex:
                 blockers.append(footprint_polygon(item.footprint))
                 owners.append(None)
         for item in layout.objects:
-            if item.height_m >= eye_height_m:
+            base = installation_base(floor, item)
+            if base <= eye_height_m <= base + item.height_m:
                 blockers.append(shapes[item.id])
                 owners.append(item.id)
         tree = shapely.STRtree(blockers) if blockers else None

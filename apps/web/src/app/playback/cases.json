@@ -1,0 +1,8 @@
+{
+  "joinus": {
+    "title": "조인어스 파티룸",
+    "publicPath": "/cases/joinus",
+    "tourObjectIds": ["reception_1", "food_bar", "stage_main", "table_1", "booth_holdem", "photo_zone_1"],
+    "presetDefaults": { "food_bar": "bar_counter_oak" }
+  }
+}

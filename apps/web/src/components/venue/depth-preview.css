@@ -1,0 +1,54 @@
+.depth-preview {
+  min-inline-size: 0;
+  margin: 0;
+  border: 1px solid var(--ui-line);
+  border-radius: .85rem;
+  background: var(--ui-paper);
+  overflow: hidden;
+}
+.depth-preview__stage {
+  display: grid;
+  place-items: center;
+  min-height: 9rem;
+  background: var(--ui-paper);
+  color: var(--ui-ink);
+}
+.depth-preview__stage :is(canvas,img) {
+  width: 100%;
+  min-width: 0;
+  max-height: min(48svh, 28rem);
+  object-fit: contain;
+}
+.depth-preview__stage canvas {
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.depth-preview__stage canvas:active { cursor: grabbing; }
+.depth-preview figcaption {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .2rem;
+  padding: .35rem .65rem;
+  color: var(--ui-muted);
+  font: 550 .86rem/1.5 var(--font-sans, sans-serif);
+}
+.depth-preview figcaption div { display: flex; gap: 2px; margin-inline-start: auto; }
+.depth-preview button {
+  display: grid;
+  place-items: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  border: 0;
+  border-radius: .65rem;
+  background: var(--brand-50);
+  color: var(--ui-ink);
+  cursor: pointer;
+}
+.depth-preview button svg { width: 18px; height: 18px; }
+.depth-preview button:hover { background: var(--ui-action); }
+.depth-preview button:focus-visible { outline: 3px solid var(--ui-accent); outline-offset: -3px; }
+.depth-preview button:active { background: var(--ui-action); color: var(--ui-on-action); }

@@ -1,0 +1,97 @@
+.guide {
+  color: var(--ui-ink);
+  max-width: 960px;
+  margin: auto;
+  line-height: 1.55;
+  font-size: 16px;
+}
+.guide :is(button,label) {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 640;
+  border: none;
+  background: none;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  cursor: pointer;
+  border-radius: 24px;
+  padding: 8px 16px;
+}
+.guide :is(button:focus-visible,label:focus-within) {outline:3px solid var(--ui-accent);outline-offset:3px}
+.guide button:disabled {opacity:.48;cursor:default}
+.guide .back {padding-left:0;color:var(--ui-accent)}
+.guide h1 {font-size:clamp(26px,3.4vw,40px);margin:8px 0 18px;letter-spacing:-.05em;line-height:1.2;scroll-margin:16px}
+.guide h3 {font-size:clamp(20px,2.2vw,25px);line-height:1.35;letter-spacing:-.045em;margin:5px 0 10px}
+.guide p {margin:0 0 14px;color:var(--ui-muted)}
+.tabs,.actions {display:flex;gap:8px;flex-wrap:wrap}
+.guide .actions {margin:18px 0 8px}
+.guide .tabs button,.guide .actions button,.guide .open {border:1px solid var(--ui-line);background:var(--ui-paper)}
+.guide .tabs [aria-pressed=true],.guide .primary,.guide .camera {background:var(--ui-action);color:var(--ui-on-action);border-color:var(--ui-action)}
+.grid {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:clamp(18px,3vw,38px);margin-top:22px}
+.grid figure {margin:0}
+.grid figure svg {display:block;width:100%;max-height:355px}
+.grid figcaption,.grid small {display:block;font-size:14px;color:var(--ui-muted);line-height:1.5}
+.grid figcaption {text-align:center;margin-top:10px}
+.grid ol {padding-left:1.35em;margin:14px 0;line-height:1.55}
+.grid ol li {padding:4px 0 4px 3px}
+.grid ol li::marker {font-weight:bold;color:var(--ui-accent)}
+.actions label {position:relative;overflow:hidden;flex:1}
+.actions input {position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}
+.grid video {display:block;width:100%;height:clamp(280px,55vh,530px);object-fit:contain;background:var(--ui-paper);border-radius:14px}
+.report label {cursor:auto;padding:0}
+.report progress {display:block;width:100%;accent-color:var(--ui-accent);margin:8px 0 20px}
+.report ul {list-style:none;margin:12px 0 16px;padding:0;font-size:14px}
+.report li {display:grid;grid-template-columns:18px 4.5em 1fr;gap:8px;padding:8px 0;border-bottom:1px solid var(--ui-line)}
+.report li svg {margin-top:2px;color:#377448}
+.report li[data-ok=false],.report li[data-ok=false] svg,.report [role=alert] {color:#933d1c}
+.frames {display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.frames button {flex-direction:column;border-radius:8px;padding:0;gap:3px}
+.frames img {width:100%;height:100px;object-fit:contain;background:var(--ui-paper);border-radius:8px}
+.frames button[aria-pressed=true] img {outline:3px solid var(--ui-accent);outline-offset:2px}
+.frames {margin-block:16px 12px}
+.guide .report a {font-weight:650;text-decoration:underline;text-underline-offset:3px}
+.save {display:inline-flex;align-items:center;min-height:44px;font-size:14px}
+.guide .primary {width:100%}
+.report p {font-size:14px}
+.grid > div {min-width:0}
+.collection {margin-top:14px;border:1px solid var(--ui-line);border-radius:14px;background:var(--ui-paper);padding:0 14px;font-size:14px;overflow-wrap:anywhere}
+.collection summary {cursor:pointer;min-height:46px;padding:12px 0;font-size:15px;font-weight:700}
+.collection summary span {float:right;color:var(--ui-muted);font-weight:550;font-variant-numeric:tabular-nums}
+.collection form {padding-block:12px;border-block:1px solid var(--ui-line)}
+.times,.controls {display:flex;gap:10px}
+.times > div,.controls button {flex:1;min-width:0}
+.guide .times label {display:block;min-height:0;padding:10px 0 4px;font-size:14px}
+.times input {display:block;width:100%;min-width:0;box-sizing:border-box;color:inherit;font:inherit;font-size:16px;padding:8px 10px;background:var(--ui-paper);border:1px solid var(--ui-line);border-radius:8px;min-height:44px}
+.times input:user-invalid {border-color:#a13b23}
+.collection [role=alert] {color:#933d1c}
+.guide .collection button {padding:6px 8px;font-size:14px}
+.guide .times button {width:100%;color:var(--ui-accent);text-decoration:underline;text-underline-offset:3px}
+.collection .controls button {background:var(--brand-50)}
+.guide .collection button[type=submit],.guide .collection .download {background:var(--ui-action);color:var(--ui-on-action)}
+.collection .download {display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:22px;margin:12px 0;font-weight:650}
+.collection ol {margin:6px 0 10px;padding:0;list-style:none}
+.collection ol li {display:flex;gap:6px;align-items:center;padding:0;border-bottom:1px solid var(--ui-line)}
+.collection li button:first-child {display:grid;flex:1;min-width:0;gap:1px;text-align:left;justify-content:stretch;border-radius:6px}
+.collection li button:first-child:hover {background:var(--brand-50)}
+.collection li span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ui-muted);font-weight:450}
+.collection .save {text-decoration:underline;text-underline-offset:3px;font-weight:650}
+@media(max-width:720px){
+  .guide .grid {display:block;margin-top:14px}
+  .grid figure svg {max-height:210px}
+  .grid figcaption {font-size:12px;margin:6px 0 16px}
+  .guide h1 {margin:2px 0 14px}
+  .guide .tabs button {flex:1;padding-inline:4px}
+  .guide .actions label {padding-inline:8px}
+  .guide .actions {margin-top:12px}
+  .tips {font-size:15px}
+  .grid ol {margin:8px 0}
+  .grid ol li {padding-block:2px}
+  .grid video {height:clamp(195px,32svh,320px)}
+  .report {margin-top:16px}
+  .report li {font-size:13px;gap:5px}
+  .frames img {height:86px}
+}

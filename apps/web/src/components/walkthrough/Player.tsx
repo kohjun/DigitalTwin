@@ -9,16 +9,22 @@
  *
  * - 1인칭: 눈높이 1.65 m. 마우스로 좌우·상하(피치 ±77°), WASD·방향키로 시선 기준 이동.
  * - 3인칭: 마우스로 아바타 주위 궤도(피치 -69°~+20°), WASD·방향키로 카메라 방위 기준 이동, 아바타는 이동 방향을 봅니다.
- *   카메라는 아바타 가슴(1.5 m)에서 2.5–3.0 m 뒤(휠). wall·col·ceiling 메시에 광선 5개를 쏘는 스프링 암으로 벽 뒤로
+ *   카메라는 아바타 가슴에서 2.5–3.0 m 뒤(휠). wall·col·ceiling 메시에 광선 5개를 쏘는 스프링 암으로 벽 뒤로
  *   빠지지 않게 당기고, 많이 막히면 위로 올려 내려다봅니다.
  */
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useImperativeHandle, useMemo, useRef, type Ref } from "react";
 import * as THREE from "three";
-import { DEFAULT_RADIUS, isInside, moveCircle, teleport, type CollisionWorld, type Vec2 } from "./collision";
+import { DEFAULT_RADIUS, buildingSurface, floorLevelAt, isInside, moveCircle, teleport, type BuildingNavigation, type CollisionWorld, type Vec2 } from "./collision";
 import { attachKeyboard, axis, pressed } from "./input";
 import { requestLook } from "./pointerLock";
+import type { TravelDirection } from "./TouchMovement";
+import type { TourStop } from "@/lib/api";
+import { createWatercolorStandardMaterial } from "@/lib/watercolorMaterial";
+import { createHumanFabric } from "../three/humanFabric";
+import { humanProfiles, type HumanKind } from "../three/humanProfiles";
+import { createPlayerRig } from "./playerRig";
 import { AVATAR_HEIGHT_M, EYE_HEIGHT_M, STATIC_LAYER, boundsCenter, headingToYaw, type Mode, type WalkthroughDoc } from "./types";
 
 const PIVOT_HEIGHT_M = 1.5;
@@ -44,7 +50,8 @@ const RAY_OFFSETS = [
 const CRANE_STEPS = [0.35, 0.7, 1.0];
 
 export interface PlayerApi {
-  teleport: (pos: Vec2, heading: number, pitch?: number) => boolean;
+  pose: () => Omit<TourStop, "label">;
+  teleport: (pos: Vec2, heading: number, pitch?: number, arrivalMode?: "fp") => boolean;
   respawn: () => void;
 }
 
@@ -64,11 +71,18 @@ export interface PlayerStatus {
 export const EMPTY_STATUS: PlayerStatus = { x: 0, y: 0, heading: 0, arm: 0, fps: 0, calls: 0, triangles: 0, dpr: 1, width: 0, height: 0 };
 
 interface PlayerProps {
+  kind: HumanKind;
+  navigation?: BuildingNavigation;
+  initialFloor?: string;
+  onFloorChange: (id: string) => void;
+  onPassageChange: (id: string | null) => void;
+  start?: TourStop;
   mode: Mode;
   world: CollisionWorld;
   walk: WalkthroughDoc;
   colliders: THREE.Mesh[];
   status: { current: PlayerStatus };
+  touch: ReadonlyMap<number, TravelDirection>;
   /** 마우스 감도 배율 */
   sensitivity: number;
   ref?: Ref<PlayerApi>;
@@ -94,16 +108,24 @@ function spawnOf(world: CollisionWorld, walk: WalkthroughDoc): { pos: Vec2; head
   return { pos: mean, heading: Math.PI / 2 };
 }
 
-export function Player({ mode, world, walk, colliders, status, sensitivity, ref }: PlayerProps) {
+export function Player({ mode, kind, world, walk, start, colliders, status, sensitivity, touch, ref, navigation, initialFloor, onFloorChange, onPassageChange }: PlayerProps) {
   const { camera, gl } = useThree();
+  const currentFloor = useRef(initialFloor);
+  const passage = useRef<string | null>(null);
   const sens = useRef(sensitivity);
   sens.current = sensitivity;
-  const spawn = useMemo(() => spawnOf(world, walk), [world, walk]);
+  const spawn = useMemo(() => {
+    if (start) {
+      const pos = teleport(world, { x: start.pos[0], y: start.pos[1] });
+      if (pos) return { pos, heading: start.heading_deg * Math.PI / 180, pitch: start.pitch_deg * Math.PI / 180 };
+    }
+    return { ...spawnOf(world, walk), pitch: -0.05 };
+  }, [world, walk, start]);
   const s = useRef({
     x: spawn.pos.x,
     y: spawn.pos.y,
     heading: spawn.heading,
-    pitch: -0.05,
+    pitch: spawn.pitch,
     camHeading: spawn.heading,
     camPitch: -0.3,
     avatarHeading: spawn.heading,
@@ -114,7 +136,9 @@ export function Player({ mode, world, walk, colliders, status, sensitivity, ref 
     crane: 0,
     fps: 0,
   });
-  const avatar = useRef<THREE.Group>(null);
+  // Only the visible model and orbit pivot vary. Keep collision, authored stops and first-person eye level unchanged.
+  const avatar = useMemo(() => createAvatar(kind), [kind]);
+  useEffect(() => () => avatar.dispose(), [avatar]);
   const raycaster = useMemo(() => {
     const r = new THREE.Raycaster();
     r.layers.set(STATIC_LAYER);
@@ -125,17 +149,29 @@ export function Player({ mode, world, walk, colliders, status, sensitivity, ref 
   useImperativeHandle(
     ref,
     () => ({
-      teleport: (pos, heading, pitch = 0) => {
-        const p = teleport(world, pos, DEFAULT_RADIUS);
+      pose: () => ({
+        pos: [s.current.x, s.current.y],
+        heading_deg: wrap(s.current.heading) * (180 / Math.PI),
+        pitch_deg: s.current.pitch * (180 / Math.PI),
+      }),
+      teleport: (pos, heading, pitch = 0, arrivalMode) => {
+        const currentWorld = currentFloor.current && navigation?.get(currentFloor.current)?.world;
+        const p = teleport(currentWorld || world, pos, DEFAULT_RADIUS);
         if (!p) return false;
         Object.assign(s.current, { x: p.x, y: p.y, heading, pitch, camHeading: heading, avatarHeading: heading, vx: 0, vy: 0 });
+        // An authored arrival supplies its own viewing angles for the destination camera.
+        if (arrivalMode) prevMode.current = arrivalMode;
         return true;
       },
       respawn: () => {
-        Object.assign(s.current, { x: spawn.pos.x, y: spawn.pos.y, heading: spawn.heading, pitch: -0.05, camHeading: spawn.heading, camPitch: -0.3, avatarHeading: spawn.heading, vx: 0, vy: 0 });
+        if (initialFloor && currentFloor.current !== initialFloor) {
+          currentFloor.current = initialFloor;
+          onFloorChange(initialFloor);
+        }
+        Object.assign(s.current, { x: spawn.pos.x, y: spawn.pos.y, heading: spawn.heading, pitch: spawn.pitch, camHeading: spawn.heading, camPitch: -0.3, avatarHeading: spawn.heading, vx: 0, vy: 0 });
       },
     }),
-    [world, spawn],
+    [world, spawn, initialFloor, navigation, onFloorChange],
   );
 
   useEffect(() => attachKeyboard(), []);
@@ -158,6 +194,7 @@ export function Player({ mode, world, walk, colliders, status, sensitivity, ref 
     const st = s.current;
     if (mode === "tp" && prevMode.current === "fp") {
       st.camHeading = st.heading;
+      st.avatarHeading = st.heading;
       st.camPitch = -0.3;
     } else if (mode === "fp" && prevMode.current === "tp") {
       st.heading = st.camHeading;
@@ -178,7 +215,7 @@ export function Player({ mode, world, walk, colliders, status, sensitivity, ref 
     if (mode === "dollhouse") return;
     const el = gl.domElement;
     let dragging = -1;
-    let press = { t: 0, moved: 0 };
+    let press = { t: 0, moved: 0, x: 0, y: 0 };
     const rotate = (dx: number, dy: number) => {
       const st = s.current;
       if (mode === "fp") {
@@ -193,7 +230,7 @@ export function Player({ mode, world, walk, colliders, status, sensitivity, ref 
     const down = (e: PointerEvent) => {
       if (locked() || (e.button !== 0 && e.button !== 2)) return;
       dragging = e.pointerId;
-      press = { t: performance.now(), moved: 0 };
+      press = { t: performance.now(), moved: 0, x: e.clientX, y: e.clientY };
       try {
         el.setPointerCapture(e.pointerId);
       } catch {
@@ -202,16 +239,19 @@ export function Player({ mode, world, walk, colliders, status, sensitivity, ref 
     };
     const drag = (e: PointerEvent) => {
       if (locked() || dragging !== e.pointerId) return;
-      press.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
+      const dx = e.clientX - press.x, dy = e.clientY - press.y;
+      press.x = e.clientX;
+      press.y = e.clientY;
+      press.moved += Math.abs(dx) + Math.abs(dy);
       const k = DRAG_SENS * sens.current;
-      rotate(e.movementX * k, e.movementY * k);
+      rotate(dx * k, dy * k);
     };
     const up = (e: PointerEvent) => {
       if (dragging !== e.pointerId) return;
       dragging = -1;
       if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
       const click = e.button === 0 && press.moved <= CLICK_MAX_PX && performance.now() - press.t <= CLICK_MAX_MS;
-      if (click) void requestLook(el);
+      if (click && e.pointerType === "mouse" && e.type === "pointerup") void requestLook(el);
     };
     // 포인터 락 중 이동은 mousemove(movementX/Y)로 받습니다. 락 대상이 캔버스라 이벤트도 캔버스로 옵니다
     const look = (e: MouseEvent) => {
@@ -261,11 +301,7 @@ export function Player({ mode, world, walk, colliders, status, sensitivity, ref 
       fw.frames = 0;
     }
     state.camera.layers.enable(STATIC_LAYER);
-    if (avatar.current) {
-      avatar.current.visible = mode !== "fp";
-      avatar.current.position.set(st.x, 0, -st.y);
-      avatar.current.rotation.y = headingToYaw(st.avatarHeading);
-    }
+    avatar.group.visible = mode !== "fp";
     const canvasEl = state.gl.domElement;
     status.current = {
       x: st.x,
@@ -278,12 +314,23 @@ export function Player({ mode, world, walk, colliders, status, sensitivity, ref 
       width: canvasEl.width,
       height: canvasEl.height,
     };
-    if (mode === "dollhouse") return;
+    if (mode === "dollhouse") {
+      const base = navigation && currentFloor.current ? buildingSurface(navigation, currentFloor.current, st).height : floorLevelAt(walk.walk_levels, st);
+      avatar.group.position.set(st.x, base, -st.y);
+      avatar.pose(st.avatarHeading, 0, 0, 0, now, 1);
+      return;
+    }
 
     // 이동(1인칭은 시선, 3인칭은 카메라 방위 기준). 회전은 마우스로만 합니다
     const basis = mode === "fp" ? st.heading : st.camHeading;
-    const fwd = axis(["KeyW", "ArrowUp"], ["KeyS", "ArrowDown"]);
-    const strafe = axis(["KeyD", "ArrowRight"], ["KeyA", "ArrowLeft"]);
+    let fwd = axis(["KeyW", "ArrowUp"], ["KeyS", "ArrowDown"]);
+    let strafe = axis(["KeyD", "ArrowRight"], ["KeyA", "ArrowLeft"]);
+    for (const direction of touch.values()) {
+      if (direction === "forward") fwd++;
+      if (direction === "back") fwd--;
+      if (direction === "right") strafe++;
+      if (direction === "left") strafe--;
+    }
     let wx = Math.cos(basis) * fwd + Math.sin(basis) * strafe;
     let wy = Math.sin(basis) * fwd - Math.cos(basis) * strafe;
     const wl = Math.hypot(wx, wy);
@@ -292,11 +339,13 @@ export function Player({ mode, world, walk, colliders, status, sensitivity, ref 
       wy /= wl;
     }
     const speed = pressed.has("ShiftLeft") || pressed.has("ShiftRight") ? RUN : WALK;
+    const previous = { x: st.x, y: st.y };
     const k = 1 - Math.exp(-dt * 12);
     st.vx += (wx * speed - st.vx) * k;
     st.vy += (wy * speed - st.vy) * k;
     if (Math.hypot(st.vx, st.vy) > 1e-3) {
-      const r = moveCircle(world, { x: st.x, y: st.y }, { x: st.vx * dt, y: st.vy * dt });
+      const currentWorld = currentFloor.current && navigation?.get(currentFloor.current)?.world;
+      const r = moveCircle(currentWorld || world, previous, { x: st.vx * dt, y: st.vy * dt });
       if (r.hit && dt > 0) {
         st.vx = (r.x - st.x) / dt;
         st.vy = (r.y - st.y) / dt;
@@ -310,8 +359,18 @@ export function Player({ mode, world, walk, colliders, status, sensitivity, ref 
     }
 
     const cam = state.camera;
+    const surface = navigation && currentFloor.current ? buildingSurface(navigation, currentFloor.current, st, previous) : undefined;
+    if (surface && passage.current !== surface.passage) {
+      passage.current = surface.passage;
+      onPassageChange(surface.passage);
+    }
+    if (surface && surface.floorId !== currentFloor.current) {
+      currentFloor.current = surface.floorId;
+      onFloorChange(surface.floorId);
+    }
+    const ground = surface?.height ?? floorLevelAt(walk.walk_levels, st);
     if (mode === "fp") {
-      cam.position.set(st.x, EYE_HEIGHT_M, -st.y);
+      cam.position.set(st.x, ground + EYE_HEIGHT_M, -st.y);
       cam.rotation.set(st.pitch, headingToYaw(st.heading), 0, "YXZ");
       return;
     }
@@ -319,7 +378,7 @@ export function Player({ mode, world, walk, colliders, status, sensitivity, ref 
     // 3인칭 스프링 암: 광선 5개(중심·좌우·상하)로 벽·기둥·천장까지 거리를 재서 암을 줄이고,
     // 좁은 복도처럼 뒤가 막혀 암이 많이 줄면 카메라를 더 내려다보는 각도로 올려(크레인) 가장 긴 암을 고릅니다.
     const { pivot, look, right, end, dir } = tmp;
-    pivot.set(st.x, PIVOT_HEIGHT_M, -st.y);
+    pivot.set(st.x, ground + avatar.pivotHeight, -st.y);
     right.set(Math.sin(st.camHeading), 0, Math.cos(st.camHeading));
     const armFor = (pitch: number) => {
       look.set(Math.cos(pitch) * Math.cos(st.camHeading), Math.sin(pitch), -Math.cos(pitch) * Math.sin(st.camHeading));
@@ -355,14 +414,12 @@ export function Player({ mode, world, walk, colliders, status, sensitivity, ref 
     st.arm = allowed < st.arm ? allowed : st.arm + (allowed - st.arm) * (1 - Math.exp(-dt * 4));
     cam.position.copy(pivot).addScaledVector(look, -st.arm);
     cam.rotation.set(pitch, headingToYaw(st.camHeading), 0, "YXZ");
-    const fade = clamp((st.arm - 0.45) / 0.6, 0.2, 1);
-    avatar.current?.traverse((o) => {
-      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-      if (m && "opacity" in m && o.userData.fade) m.opacity = fade;
-    });
+    avatar.group.position.set(st.x, ground, -st.y);
+    avatar.pose(st.avatarHeading, st.camHeading - st.avatarHeading, Math.hypot(st.x - previous.x, st.y - previous.y),
+      dt, now, clamp((st.arm - 0.45) / 0.6, 0.2, 1));
   });
 
-  return <Avatar ref={avatar} />;
+  return <primitive object={avatar.group} />;
 }
 
 function blobTexture(): THREE.Texture {
@@ -379,29 +436,40 @@ function blobTexture(): THREE.Texture {
   return new THREE.CanvasTexture(c);
 }
 
-/** 1.75 m 마네킹(몸통 캡슐 + 머리 + 앞쪽 표시)과 발밑 원형 그림자. 레이어 1이라 가구 접촉 그림자에는 찍히지 않습니다 */
-function Avatar({ ref }: { ref: Ref<THREE.Group> }) {
-  const blob = useMemo(blobTexture, []);
-  useEffect(() => () => blob.dispose(), [blob]);
-  const setLayer = (o: THREE.Object3D | null) => o?.layers.set(STATIC_LAYER);
-  return (
-    <group ref={ref}>
-      <mesh ref={setLayer} position={[0, 0.72, 0]} userData={{ fade: true }}>
-        <capsuleGeometry args={[0.2, 0.98, 8, 16]} />
-        <meshStandardMaterial color="#d9d3c7" roughness={0.55} transparent />
-      </mesh>
-      <mesh ref={setLayer} position={[0, AVATAR_HEIGHT_M - 0.125, 0]} userData={{ fade: true }}>
-        <sphereGeometry args={[0.125, 24, 16]} />
-        <meshStandardMaterial color="#e6dfd3" roughness={0.5} transparent />
-      </mesh>
-      <mesh ref={setLayer} position={[0, AVATAR_HEIGHT_M - 0.12, -0.1]} userData={{ fade: true }}>
-        <boxGeometry args={[0.16, 0.05, 0.06]} />
-        <meshStandardMaterial color="#2457c5" emissive="#2457c5" emissiveIntensity={0.6} transparent />
-      </mesh>
-      <mesh ref={setLayer} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]} renderOrder={1}>
-        <circleGeometry args={[0.42, 32]} />
-        <meshBasicMaterial map={blob} transparent depthWrite={false} toneMapped={false} />
-      </mesh>
-    </group>
-  );
+/** 1인칭에서는 숨기고, 벽에 가까워질 때는 스프링 암 길이에 맞춰 투명하게 만듭니다. */
+function createAvatar(kind: HumanKind) {
+  const group = new THREE.Group();
+  const fabric = createHumanFabric();
+  const cloth = createWatercolorStandardMaterial({
+    vertexColors: true, transparent: true, map: fabric.map, normalMap: fabric.normalMap,
+    roughnessMap: fabric.roughnessMap, normalScale: new THREE.Vector2(.45, .45),
+  }, { inkRim: .31, poolStrength: .19, washNoise: .08 });
+  const skin = createWatercolorStandardMaterial({ vertexColors: true, transparent: true },
+    { inkRim: .22, poolStrength: .14, washNoise: .045 });
+  const height = humanProfiles[kind].height;
+  const size = height / AVATAR_HEIGHT_M;
+  const rig = createPlayerRig([cloth, skin], height, kind);
+  rig.mesh.layers.set(STATIC_LAYER);
+  const blob = blobTexture();
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(.42 * size, 32),
+    new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, toneMapped: false }));
+  shadow.layers.set(STATIC_LAYER);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = .006;
+  shadow.renderOrder = 1;
+  group.add(rig.mesh, shadow);
+
+  function pose(heading: number, lookAngle: number, distance: number, dt: number, now: number, fade: number) {
+    // 카메라는 -Z, 인체 모델은 +Z가 정면입니다.
+    group.rotation.y = headingToYaw(heading) + Math.PI;
+    cloth.opacity = skin.opacity = fade;
+    shadow.material.opacity = .82 * fade;
+    // 충돌 계산 후 실제 이동 거리만큼 보행 주기를 진행합니다.
+    rig.pose(lookAngle, distance, dt > 0 ? distance / dt : 0, now);
+  }
+  return { group, pose, pivotHeight: PIVOT_HEIGHT_M * size, dispose() {
+    rig.dispose();
+    cloth.dispose(); skin.dispose(); fabric.dispose();
+    shadow.material.dispose(); shadow.geometry.dispose(); blob.dispose();
+  } };
 }

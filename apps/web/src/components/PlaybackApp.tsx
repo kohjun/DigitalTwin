@@ -2,13 +2,10 @@
 
 import {
   Activity,
-  AlertTriangle,
   Armchair,
   ArrowLeft,
   Bell,
   Box,
-  Camera,
-  ChevronDown,
   CircleAlert,
   Clock,
   Crosshair,
@@ -21,7 +18,8 @@ import {
   Map as MapIcon,
   MapPin,
   Minus,
-  Music,
+  MousePointer2,
+  SlidersHorizontal,
   Plus,
   Radio,
   Sparkles,
@@ -32,7 +30,7 @@ import {
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useId, useRef, useState, type ComponentProps, type Ref } from "react";
 import VenueCanvas, { objectFootprint, polygonCenter } from "@/components/VenueCanvas";
 import type {
   CameraGoal,
@@ -45,13 +43,14 @@ import type {
 } from "@/components/VenueCanvas";
 import { CatalogIcon } from "@/components/event/CatalogIcon";
 import { Button, cx } from "@/components/ui/Button";
-import { CanvasOverlay, ControlHint, DensityLegend, PlaybackBar } from "@/components/ui/Canvas";
+import { CanvasOverlay, DensityLegend, PlaybackBar } from "@/components/ui/Canvas";
 import { DensityBadge, densityLevel } from "@/components/ui/Data";
 import { Disclaimer, EmptyState, PageSkeleton } from "@/components/ui/Notice";
 import { SegmentedToggle } from "@/components/ui/Toggle";
 import { fmtDuration, fmtNum, fmtPercent } from "@/lib/format";
 import { DensityField, STATE_META, Trajectory, formatClock } from "@/lib/playback";
-import type { AgentJourney, AgentSample, Manifest, SceneObject } from "@/lib/playback";
+import { eventScenes, type EventScene } from "@/lib/eventScenes";
+import type { AgentJourney, AgentSample, Manifest, SceneObject, StationSummary } from "@/lib/playback";
 import {
   EventBehaviorIndex,
   HOLDING_LABEL,
@@ -60,12 +59,12 @@ import {
   type TimelineEvent,
 } from "@/lib/simEvents";
 
-const SPEEDS = [1, 5, 15, 30, 60, 120];
-const LEGEND_ORDER = ["walking", "deciding", "to_service", "queued", "in_service", "lingering", "exiting"];
-const SEEK_STEP_S = 60;
+import "./playback-controls.css";
 
-// GSAP 단일 컷 자동 투어 순서: 접수대 → 바·케이터링 → 무대·DJ 존 → 파티 테이블 → 홀덤룸 → 포토존
-const STORY_TOUR_ORDER = ["reception_1", "food_bar", "stage_main", "table_1", "booth_holdem", "photo_zone_1"];
+const SPEEDS = [1, 5, 15, 30, 60, 120];
+const LEGEND_ORDER = ["walking", "deciding", "to_service", "queued", "in_service", "lingering",
+  "to_seat", "seated", "standing", "circulating", "talking", "exiting"];
+const SEEK_STEP_S = 60;
 
 const SPRING_PANEL = { type: "spring" as const, stiffness: 390, damping: 30, mass: 0.85 };
 const SPRING_POP = { type: "spring" as const, stiffness: 500, damping: 32, mass: 0.7 };
@@ -129,6 +128,23 @@ const JOURNEY_STEPS = [
   { id: "exit", label: "퇴장", icon: LogOut },
 ] as const;
 
+const EVENT_STEPS = [
+  { id: "enter", label: "입장", icon: DoorOpen },
+  { id: "queue", label: "접수", icon: Clock },
+  { id: "move", label: "자리 이동", icon: Footprints },
+  { id: "service", label: "본행사", icon: Armchair },
+  { id: "exit", label: "퇴장", icon: LogOut },
+] as const;
+
+function eventStep(state: string, visited: Set<string>) {
+  if (state === "exiting" || state === "gone") return 4;
+  if (["seated", "standing", "talking", "circulating"].includes(state)
+      || visited.has("seated") || visited.has("standing")) return 3;
+  if (state === "to_seat" || (state === "walking" && visited.has("in_service"))) return 2;
+  if (["queued", "to_service", "in_service"].includes(state)) return 1;
+  return 0;
+}
+
 function stepStateOf(
   stepId: (typeof JOURNEY_STEPS)[number]["id"],
   currentState: string,
@@ -152,39 +168,176 @@ function stepStateOf(
   return order.indexOf(stepId) < order.indexOf(activeStep) ? "done" : "todo";
 }
 
-function eventIcon(kind: TimelineEvent["kind"]) {
-  switch (kind) {
-    case "bottleneck":
-    case "peak":
-      return <AlertTriangle className="et-ico et-ico--sm" aria-hidden="true" />;
-    case "program":
-      return <Music className="et-ico et-ico--sm" aria-hidden="true" />;
-    case "photo":
-      return <Camera className="et-ico et-ico--sm" aria-hidden="true" />;
-    case "checkin":
-      return <DoorOpen className="et-ico et-ico--sm" aria-hidden="true" />;
-    default:
-      return <Bell className="et-ico et-ico--sm" aria-hidden="true" />;
-  }
+const KpiCards = memo(function KpiCards({ summary, inside, entered, exited, nowPeak, queuedNow, inServiceNow }: {
+  summary: Manifest["summary"]; inside: number; entered: number; exited: number; nowPeak: number | null; queuedNow: number; inServiceNow: number;
+}) {
+  return (
+    <div className="sim-kpis">
+      <div className="sim-kpi">
+        <span className="sim-kpi__ico">
+          <Users className="et-ico et-ico--sm" aria-hidden="true" />
+        </span>
+        <div>
+          <div className="sim-kpi__label">장내 현재 인원</div>
+          <div className="sim-kpi__val et-num">
+            {inside}
+            <small> / {summary.participants}명</small>
+          </div>
+          <div className="sim-kpi__sub et-num">누적 입장 {entered}명 · 퇴장 {exited}명</div>
+        </div>
+      </div>
+
+      <div className="sim-kpi">
+        <span className={cx("sim-kpi__ico", nowPeak != null && nowPeak >= 1.6 && "sim-kpi__ico--amber")}>
+          <Activity className="et-ico et-ico--sm" aria-hidden="true" />
+        </span>
+        <div>
+          <div className="sim-kpi__label">{nowPeak != null ? "실시간 최고 밀도" : "전체 실행 최고 밀도"}</div>
+          <div className="sim-kpi__val et-num">
+            {nowPeak != null ? fmtNum(nowPeak, 2) : summary.peak_density_pm2 != null ? fmtNum(summary.peak_density_pm2, 2) : "–"}
+            <small> 명/㎡</small>
+          </div>
+          <div className="sim-kpi__sub">
+            {nowPeak == null ? "시간별 밀도 자료 없음" : nowPeak > 0 ? <DensityBadge level={densityLevel(nowPeak)} /> : "여유로운 흐름"}
+          </div>
+        </div>
+      </div>
+
+      <div className="sim-kpi">
+        <span className={cx("sim-kpi__ico", queuedNow >= 3 && "sim-kpi__ico--amber")}>
+          <Clock className="et-ico et-ico--sm" aria-hidden="true" />
+        </span>
+        <div>
+          <div className="sim-kpi__label">대기 · 체험 현황</div>
+          <div className="sim-kpi__val et-num">
+            {queuedNow}
+            <small>명 대기</small>
+          </div>
+          <div className="sim-kpi__sub et-num">
+            체험·체류 {inServiceNow}명 · 평균 대기 {summary.wait_mean_s != null ? fmtDuration(summary.wait_mean_s) : "–"}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+});
+
+function PerformanceBadge({ ref }: { ref: Ref<(stats: RenderPerfStats) => void> }) {
+  const [stats, setStats] = useState<RenderPerfStats | null>(null);
+  useImperativeHandle(ref, () => setStats, []);
+  return stats && <div className="sim-perf-pill et-num" title="현재 기기의 초당 프레임 수와 드로우콜">
+    <span className={cx("sim-perf-dot", stats.fps >= 60 ? "is-good" : "is-warn")} />
+    {stats.fps} FPS · {stats.drawCalls} calls · Ink &amp; Wash
+  </div>;
 }
 
-function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; runUrl: string; title: string; backHref?: string }) {
+function PlaybackTimeline({ ref, clockStart, duration, scenes, onScene, ...controls }: Omit<ComponentProps<typeof PlaybackBar>, "time" | "end" | "progress" | "ticks"> & {
+  ref: Ref<(seconds: number) => void>; clockStart: string; duration: number;
+  scenes: EventScene[]; onScene: (scene: EventScene) => void;
+}) {
+  const [seconds, setSeconds] = useState(0);
+  useImperativeHandle(ref, () => setSeconds, []);
+  const ticks = useMemo(() => Array.from({ length: 5 }, (_, i) => hhmm(clockStart, duration * i / 4)), [clockStart, duration]);
+  const active = scenes.findLast(s => seconds >= s.second);
+  return <>
+    {scenes.length > 0 && <nav className="replay-scenes" data-mixed={scenes.some(s => s.members || s.focus?.solo)} aria-label="행사 장면">
+      {scenes.map(scene => <button type="button" key={scene.label} onClick={() => onScene(scene)}
+        aria-current={scene === active ? "step" : undefined}
+        title={formatClock(clockStart, scene.second)}>{scene.label}</button>)}
+    </nav>}
+    <PlaybackBar {...controls} time={hhmm(clockStart, seconds)} end={hhmm(clockStart, duration)}
+      progress={duration > 0 ? seconds / duration : 0} ticks={ticks} />
+  </>;
+}
+
+function stationPanelChanged(previous: Record<string, StationLiveActivity>, next: Record<string, StationLiveActivity>,
+  selectedId: string | null, hoveredId: string | null) {
+  const ids = Object.keys(next);
+  return ids.length !== Object.keys(previous).length || ids.some(id => {
+    const a = previous[id], b = next[id];
+    if (!a || a.activeCount !== b.activeCount || a.queuedCount !== b.queuedCount || a.alert !== b.alert || a.tag !== b.tag) return true;
+    return (id === selectedId || id === hoveredId)
+      && (Math.round(a.progress * 100) !== Math.round(b.progress * 100) || (a.progress > 0) !== (b.progress > 0));
+  });
+}
+
+const EventFeedItems = memo(function EventFeedItems({ events, reached, current, jump }: {
+  events: TimelineEvent[]; reached: number; current?: string; jump: (event: TimelineEvent) => void;
+}) {
+  return events.map((event, index) => <button key={event.id} type="button"
+    className={cx("sim-ev", `is-${event.severity}`, index < reached && "is-reached", current === event.id && "is-current")}
+    onClick={() => jump(event)}>
+    <span className="sim-ev__clock et-num">{event.clock}</span>
+    <span className="sim-ev__body"><strong>{event.title}</strong><small>{event.detail}</small></span>
+  </button>);
+});
+
+const FacilityRow = memo(function FacilityRow({ id, facility, active, queued, alert, selected, choose }: {
+  id: string; facility: StationSummary; active: number; queued: number; alert: boolean; selected: boolean;
+  choose: (target: SelectionTarget) => void;
+}) {
+  const dot = alert ? "is-amber" : active + queued > 0 ? "is-blue" : facility.queue_peak >= 5 ? "is-ochre" : "is-muted";
+  return <tr className={cx("sim-fleet__row", selected && "is-selected")}>
+    <td><button className="replay-facility" type="button" onClick={() => choose({ kind: "object", id })}>
+      <span className={cx("sim-dot", dot)} aria-hidden="true" />{facility.label}
+    </button></td>
+    <td className="n et-num">{queued > 0 ? <span className="sim-amber-txt">{active}+{queued}</span> : `${active}명`}</td>
+    <td className="n et-num">{facility.served}명</td>
+    <td className="n et-num">{facility.wait_mean_s == null ? "–" : fmtDuration(facility.wait_mean_s)}</td>
+  </tr>;
+});
+
+const ParticipantCounts = memo(function ParticipantCounts({ values, names }: { values: number[]; names: string[] }) {
+  const max = Math.max(1, ...LEGEND_ORDER.map(name => values[names.indexOf(name)] ?? 0));
+  return <ul className="sim-states__list">{LEGEND_ORDER.filter(name => names.includes(name)).map(name => {
+    const value = values[names.indexOf(name)] ?? 0;
+    const { hex, label } = STATE_META[name];
+    return <li key={name}>
+      <span className="pb-dot" style={{ background: hex }} aria-hidden="true" /><span>{label}</span>
+      <strong className="et-num">{value}명</strong>
+      <span className="sim-bar" aria-hidden="true"><i style={{ width: `${value / max * 100}%`, background: hex }} /></span>
+    </li>;
+  })}</ul>;
+});
+
+function Player({ joinusFurniture, onClose, manifest, runUrl, title, backHref, tourObjectIds }: { joinusFurniture?:React.ReactNode; manifest: Manifest; runUrl: string; title: string; onClose?:()=>void; backHref?: string; tourObjectIds?: string[] }) {
   const trajectory = useMemo(() => new Trajectory(manifest, runUrl), [manifest, runUrl]);
+  const scenes = useMemo(() => manifest.event ? eventScenes(manifest.event) : [], [manifest.event]);
   const [eventIndex, setEventIndex] = useState<EventBehaviorIndex>(() => new EventBehaviorIndex(manifest, trajectory));
   const [density, setDensity] = useState<DensityField | null>(null);
   const [densityLoaded, setDensityLoaded] = useState(!manifest.density);
-  const [showDensity, setShowDensity] = useState(!manifest.bundle_slug);
-  const [showMiniPins, setShowMiniPins] = useState(true);
+  const [showDensity, setShowDensity] = useState(false);
+  const [showMiniPins, setShowMiniPins] = useState(false);
   const [showCeiling, setShowCeiling] = useState(false);
   const [showRoomProps, setShowRoomProps] = useState(false);
-  const [perfStats, setPerfStats] = useState<RenderPerfStats | null>(null);
+  const perfBadge = useRef<((stats: RenderPerfStats) => void) | null>(null);
+  const reportPerf = useCallback((stats: RenderPerfStats) => perfBadge.current?.(stats), []);
   const [bakedMeta, setBakedMeta] = useState({ hasBaked: Boolean(manifest.bundle_slug), hasRoomProps: false });
 
-  const [hintOpen, setHintOpen] = useState(false);
+  const menuGroup = useId();
+  const menuBar = useRef<HTMLElement>(null);
+  const places = useRef<HTMLDetailsElement>(null);
+  const viewTools = useRef<HTMLDetailsElement>(null);
+  const operations = useRef<HTMLDetailsElement>(null);
+  const help = useRef<HTMLDetailsElement>(null);
+  const [explored, setExplored] = useState(false);
+  const closeMenus = useCallback(() => {
+    const open = menuBar.current?.querySelector<HTMLDetailsElement>(".replay-menu[open]");
+    if (!open) return false;
+    if (open.contains(document.activeElement)) open.querySelector("summary")?.focus();
+    open.open = false;
+    return true;
+  }, []);
+  useEffect(() => {
+    const dismiss = (event: PointerEvent) => {
+      if (event.target instanceof Element && !menuBar.current?.contains(event.target)) closeMenus();
+    };
+    document.addEventListener("pointerdown", dismiss, true);
+    return () => document.removeEventListener("pointerdown", dismiss, true);
+  }, [closeMenus]);
   const [feedOpen, setFeedOpen] = useState(true);
-  const [fleetOpen, setFleetOpen] = useState(true);
+  const [fleetOpen, setFleetOpen] = useState(false);
   const [fleetTab, setFleetTab] = useState<"all" | "queue" | "open">("all");
-  const [switcherOpen, setSwitcherOpen] = useState(false);
   const [activeStopId, setActiveStopId] = useState("home");
   const [selected, setSelected] = useState<SelectionTarget>(null);
   const [hovered, setHovered] = useState<HoverTarget>(null);
@@ -192,7 +345,6 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
   const [autoTour, setAutoTour] = useState(false);
   const [directorMode, setDirectorMode] = useState(false);
   const [cursor, setCursor] = useState<CursorOverlay>(null);
-  const [dismissedToastId, setDismissedToastId] = useState<string | null>(null);
   const [cancelGlideSeq, setCancelGlideSeq] = useState(0);
 
   const waitReadyPromise = useMemo(() => trajectory.preloadAll(), [trajectory]);
@@ -212,18 +364,14 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
     [bounds],
   );
   const venueSpan = useMemo(() => Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]) + 3, [bounds]);
-  const homeDist = venueSpan * 0.96;
+  const [homeDist, setHomeDist] = useState(venueSpan);
 
   const [cameraGoal, setCameraGoal] = useState<CameraGoal | null>(null);
   const cameraSeq = useRef(0);
-  const currentDistRef = useRef(homeDist);
-  const currentTargetRef = useRef<[number, number]>(venueCenter);
 
   const glideTo = useCallback((target: [number, number], distance: number, instant = false) => {
-    currentTargetRef.current = target;
-    currentDistRef.current = distance;
     cameraSeq.current += 1;
-    setCameraGoal({ target, distance, instant, seq: cameraSeq.current });
+    setCameraGoal({ kind: "focus", target, distance, instant, seq: cameraSeq.current });
   }, []);
 
   const cancelActiveGlide = useCallback(() => {
@@ -264,11 +412,17 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
   const clock = useRef<PlaybackClock>({ seconds: 0, playing: true, speed: 30 });
   const counts = useRef(new Uint16Array(manifest.state_names.length));
   const [view, setView] = useState<ViewMode>("perspective");
-  const [seconds, setSeconds] = useState(0);
+  const timelineTime = useRef<((seconds: number) => void) | null>(null);
+  const [reached, setReached] = useState(0);
+  const [recentEvent, setRecentEvent] = useState<TimelineEvent | null>(null);
+  const [densityFrame, setDensityFrame] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(30);
   const [liveCounts, setLiveCounts] = useState<number[]>(() => Array.from(counts.current));
   const [liveStations, setLiveStations] = useState<Record<string, StationLiveActivity>>({});
+  const latestStations = useRef(liveStations);
+  const selectedStationId = selected?.kind === "object" ? selected.id : null;
+  const hoveredStationId = hovered?.kind === "object" ? hovered.id : null;
   const [selectedAgentLive, setSelectedAgentLive] = useState<AgentLiveState | null>(null);
   const [hoveredAgentLive, setHoveredAgentLive] = useState<AgentLiveState | null>(null);
   const [djActive, setDjActive] = useState(false);
@@ -321,15 +475,34 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
     [trajectory],
   );
 
+  const displayTime = useCallback((seconds: number) => {
+    timelineTime.current?.(seconds);
+    setDensityFrame(density?.frameIndex(seconds) ?? 0);
+    const events = eventIndex.timelineEvents;
+    const future = events.findIndex(event => event.timeS > seconds);
+    const passed = future < 0 ? events.length : future;
+    const last = events[passed - 1];
+    setReached(passed);
+    setRecentEvent(last && seconds - last.timeS <= 300 ? last : null);
+  }, [density, eventIndex]);
+
+  useEffect(() => { displayTime(clock.current.seconds); }, [displayTime]);
+
+  useEffect(() => {
+    setLiveStations(latestStations.current);
+  }, [selectedStationId, hoveredStationId]);
+
   const handleLiveSnapshot = useCallback((snap: LiveHudSnapshot) => {
-    setSeconds(snap.seconds);
+    displayTime(snap.seconds);
     setPlaying(snap.playing);
-    setLiveCounts(snap.counts);
-    setLiveStations(snap.stations);
+    setLiveCounts(before => before.length === snap.counts.length && before.every((value, i) => value === snap.counts[i]) ? before : snap.counts);
+    latestStations.current = snap.stations;
+    setLiveStations(before => stationPanelChanged(before, snap.stations, selectedStationId, hoveredStationId) ? snap.stations : before);
     setSelectedAgentLive(snap.selectedAgentLive);
     setHoveredAgentLive(snap.hoveredAgentLive);
     setDjActive(snap.djActive);
-  }, []);
+    if (selected?.kind === "agent") refreshSelectedAgent(selected, snap.seconds);
+  }, [displayTime, selected, selectedStationId, hoveredStationId, refreshSelectedAgent]);
 
   useEffect(() => {
     if (selected?.kind !== "agent") {
@@ -337,8 +510,8 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
       setSelectedJourney(null);
       return;
     }
-    refreshSelectedAgent(selected, seconds);
-  }, [selected, seconds, refreshSelectedAgent]);
+    refreshSelectedAgent(selected, clock.current.seconds);
+  }, [selected, refreshSelectedAgent]);
 
   const duration = trajectory.durationSeconds;
 
@@ -353,28 +526,66 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
     (value: number, keepCamera = false) => {
       const next = Math.max(0, Math.min(duration, value));
       clock.current.seconds = next;
-      setSeconds(next);
+      displayTime(next);
       if (!keepCamera) cancelActiveGlide();
       refreshSelectedAgent(selected, next);
     },
-    [duration, selected, refreshSelectedAgent, cancelActiveGlide],
+    [duration, selected, refreshSelectedAgent, cancelActiveGlide, displayTime],
   );
 
+  function showScene({ second, focus, members }: EventScene) {
+    closeMenus();
+    setExplored(true);
+    setAutoTour(false);
+    setFollowAgent(false);
+    setHovered(null);
+    setSelected(null);
+    seek(second);
+    // Watch a conversation at normal speed, even when the overview was accelerated.
+    const rate = focus || members ? 1 : 5;
+    setSpeed(rate);
+    clock.current.speed = rate;
+    const subjects = members ?? (focus ? [focus.agent, focus.partner] : []);
+    const people = subjects.flatMap(id => {
+      const person = id != null ? trajectory.sampleAgent(id, second) : null;
+      return person?.visible ? [person] : [];
+    });
+    if (people.length) {
+      const x = people.reduce((total, p) => total + p.x, 0) / people.length;
+      const y = people.reduce((total, p) => total + p.y, 0) / people.length;
+      const span = Math.max(...people.map(p => Math.hypot(p.x - x, p.y - y)));
+      const distance = focus?.solo ? 8 : Math.max(4.8, 3.6 + 2.8 * span);
+      // Keep the outer group members clear of the controls in portrait view.
+      const margin = members ? Math.max(1, window.innerHeight / window.innerWidth * .58) : 1;
+      glideTo([x, y], distance * margin, true);
+    } else {
+      setCameraGoal({ kind: "home", seq: ++cameraSeq.current });
+    }
+  }
+
   const pickStop = useCallback(
-    (stop: SiteStop) => {
+    (stop: SiteStop, manual = true) => {
       setActiveStopId(stop.id);
-      setSwitcherOpen(false);
+      if (manual) {
+        closeMenus();
+        setAutoTour(false);
+        setExplored(true);
+      }
       setFollowAgent(false);
       setHovered(null);
-      if (stop.objectId) setSelected({ kind: "object", id: stop.objectId });
+      if (manual && stop.objectId) setSelected({ kind: "object", id: stop.objectId });
       else setSelected(null);
-      glideTo(stop.target, stop.distance);
+      if (stop.kind === "home") setCameraGoal({ kind: "home", seq: ++cameraSeq.current });
+      else glideTo(stop.target, stop.distance);
     },
-    [glideTo],
+    [glideTo, closeMenus],
   );
 
   const handleSelect = useCallback(
     (target: SelectionTarget) => {
+      closeMenus();
+      setAutoTour(false);
+      if (target) setExplored(true);
       setSelected(target);
       setHovered(null);
       if (target?.kind === "object") {
@@ -392,16 +603,20 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
         setFollowAgent(false);
       }
     },
-    [stops, glideTo, refreshSelectedAgent, cancelActiveGlide],
+    [stops, glideTo, refreshSelectedAgent, cancelActiveGlide, closeMenus],
   );
 
   const handleUserOrbitStart = useCallback(() => {
+    setExplored(true);
     setFollowAgent(false);
     setAutoTour(false);
   }, []);
 
   const jumpToEvent = useCallback(
     (ev: TimelineEvent) => {
+      closeMenus();
+      setExplored(true);
+      setAutoTour(false);
       seek(ev.timeS, true);
       if (ev.stationId) {
         const stop = stops.find((s) => s.objectId === ev.stationId);
@@ -413,7 +628,7 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
         }
       }
     },
-    [seek, stops, glideTo],
+    [seek, stops, glideTo, closeMenus],
   );
 
   const findActiveAgent = useCallback(
@@ -460,20 +675,20 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
   useEffect(() => {
     if (!autoTour || directorMode) return;
     const orderedStops: SiteStop[] = [];
-    for (const id of STORY_TOUR_ORDER) {
+    for (const id of manifest.tour_object_ids ?? tourObjectIds ?? []) {
       const found = stops.find((s) => s.objectId === id);
       if (found) orderedStops.push(found);
     }
     const tourList = orderedStops.length > 0 ? [stops[0], ...orderedStops] : stops.slice(0, 6);
     let step = 0;
     const runStep = () => {
-      pickStop(tourList[step]);
+      pickStop(tourList[step], false);
       step = (step + 1) % tourList.length;
     };
     runStep();
     const id = window.setInterval(runStep, 4200);
     return () => window.clearInterval(id);
-  }, [autoTour, directorMode, stops, pickStop]);
+  }, [autoTour, directorMode, stops, pickStop, manifest.tour_object_ids, tourObjectIds]);
 
   useEffect(() => {
     const api = {
@@ -509,12 +724,16 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
         clock.current.playing = false;
         clock.current.seconds = pose.simSeconds;
         await trajectory.ensureReady(pose.simSeconds);
-        setSeconds(pose.simSeconds);
+        displayTime(pose.simSeconds);
         if (pose.showDensity !== undefined) setShowDensity(pose.showDensity);
         if (pose.showLabels !== undefined) setShowMiniPins(pose.showLabels);
         if (pose.showCeiling !== undefined) setShowCeiling(pose.showCeiling);
-        if (pose.dropdownOpen !== undefined) setSwitcherOpen(pose.dropdownOpen);
-        if (pose.fleetTab !== undefined) setFleetTab(pose.fleetTab);
+        if (pose.dropdownOpen !== undefined && places.current) places.current.open = pose.dropdownOpen;
+        if (pose.fleetTab !== undefined) {
+          setFleetTab(pose.fleetTab);
+          setFleetOpen(true);
+          if (operations.current) operations.current.open = true;
+        }
         if (pose.cursor !== undefined) setCursor(pose.cursor);
         if (pose.selected !== undefined) {
           setSelected(pose.selected);
@@ -543,29 +762,38 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
     trajectory,
     refreshSelectedAgent,
     glideTo,
+    displayTime,
   ]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
+      if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+      if (event.key === "Escape") {
+        if (!closeMenus()) {
+          setSelected(null);
+          setFollowAgent(false);
+          setAutoTour(false);
+        }
+        return;
+      }
+      if (event.target instanceof Element && event.target.closest("input, select, textarea, button, a, summary, [contenteditable]")) return;
       if (event.key === " ") {
         event.preventDefault();
-        togglePlaying();
-      } else if (event.key === "ArrowRight") seek(clock.current.seconds + SEEK_STEP_S);
-      else if (event.key === "ArrowLeft") seek(clock.current.seconds - SEEK_STEP_S);
-      else if (event.key === "Escape") {
-        setSelected(null);
-        setFollowAgent(false);
-        setSwitcherOpen(false);
+        if (!event.repeat) togglePlaying();
+      } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+        event.preventDefault();
+        seek(clock.current.seconds + (event.key === "ArrowRight" ? SEEK_STEP_S : -SEEK_STEP_S));
       } else if (event.key.toLowerCase() === "h") {
         pickStop(stops[0]);
-      } else if (event.key === "?") {
-        setHintOpen((v) => !v);
+      } else if (event.key === "?" && viewTools.current && help.current) {
+        viewTools.current.open = true;
+        help.current.open = true;
+        help.current.querySelector("summary")?.focus();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [togglePlaying, seek, pickStop, stops]);
+  }, [togglePlaying, seek, pickStop, stops, closeMenus]);
 
   const summary = manifest.summary;
   const inside = liveCounts.reduce((sum, value, i) => (STATE_META[manifest.state_names[i]]?.visible ? sum + value : sum), 0);
@@ -574,22 +802,13 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
   const inServiceNow =
     (liveCounts[manifest.state_names.indexOf("in_service")] ?? 0) +
     (liveCounts[manifest.state_names.indexOf("lingering")] ?? 0);
-  const nowPeak = density ? density.frameMax(density.frameIndex(seconds)) : null;
+  const nowPeak = useMemo(() => density?.frameMax(densityFrame) ?? null, [density, densityFrame]);
   const peakAt = summary.peak_density_time_s != null && duration > 0 ? Math.min(1, summary.peak_density_time_s / duration) : null;
-  const ticks = Array.from({ length: 5 }, (_, i) => hhmm(manifest.clock_start, (duration * i) / 4));
-  const maxCount = Math.max(1, ...LEGEND_ORDER.map((name) => liveCounts[manifest.state_names.indexOf(name)] ?? 0));
 
   const selectedObject: SceneObject | null =
     selected?.kind === "object" ? manifest.scene.objects.find((o) => o.id === selected.id) ?? null : null;
   const selectedStation = selectedObject ? summary.stations[selectedObject.id] ?? null : null;
   const selectedStationLive = selectedObject ? liveStations[selectedObject.id] ?? null : null;
-
-  const activeToast = useMemo(() => {
-    const passed = eventIndex.timelineEvents.filter((ev) => ev.timeS <= seconds && seconds - ev.timeS <= 300);
-    if (passed.length === 0) return null;
-    const latest = passed[passed.length - 1];
-    return latest.id === dismissedToastId ? null : latest;
-  }, [eventIndex.timelineEvents, seconds, dismissedToastId]);
 
   const stationRows = useMemo(() => {
     const entries = Object.entries(summary.stations);
@@ -601,8 +820,10 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
   const activeStop = stops.find((s) => s.id === activeStopId) ?? stops[0];
 
   const zoomBy = (factor: number) => {
-    const nextDist = Math.max(5.5, Math.min(homeDist * 1.6, currentDistRef.current * factor));
-    glideTo(currentTargetRef.current, nextDist);
+    setExplored(true);
+    setFollowAgent(false);
+    setAutoTour(false);
+    setCameraGoal({ kind: "zoom", factor, seq: ++cameraSeq.current });
   };
 
   const hoveredStationObj = hovered?.kind === "object" ? manifest.scene.objects.find((o) => o.id === hovered.id) ?? null : null;
@@ -626,124 +847,192 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
     : "overview";
 
   return (
-    <div className={cx("pb-shell sim-shell sim-paper", directorMode && "is-director")}>
-      {/* Top Architectural Tracing-Paper Operations Bar */}
-      <header className="sim-topbar">
+    <div className={cx("pb-shell sim-shell sim-paper replay-game", directorMode && "is-director")}>
+      <header className="sim-topbar replay-topbar" ref={menuBar}>
         <div className="sim-topbar__left">
           {backHref ? (
             <a href={backHref} className="sim-icon-btn" aria-label="결과로">
               <ArrowLeft className="et-ico" aria-hidden="true" />
             </a>
           ) : (
-            <button type="button" className="sim-icon-btn" aria-label="뒤로" onClick={() => window.history.back()}>
+            <button type="button" className="sim-icon-btn" aria-label="뒤로" onClick={onClose??(()=>window.history.back())}>
               <ArrowLeft className="et-ico" aria-hidden="true" />
             </button>
           )}
-          <div className="ed-title sim-title-box">
-            <span className="sim-topbar__sub">
-              <span className="sim-live-dot" />
-              INK &amp; WASH · {summary.participants}명
-              {(manifest.scene.staff?.length ?? 0) > 0 && ` / 스태프 ${manifest.scene.staff?.length}`}
-              {djActive && (
-                <span className="sim-dj-pill">
-                  <Radio className="et-ico et-ico--sm" aria-hidden="true" /> DJ LIVE
-                </span>
-              )}
-            </span>
-            <h1 className="sim-topbar__title">{title}</h1>
+          <div className="replay-title">
+            <h1>{title}</h1>
+            <span><Users size={13} aria-hidden="true" /> 장내 {inside}명</span>
           </div>
-
-          {/* Site / Station Switcher Dropdown (GSAP Glide) */}
-          <div className="sim-switcher">
-            <button
-              type="button"
-              className="sim-switcher__btn"
-              aria-expanded={switcherOpen}
-              onClick={() => setSwitcherOpen((v) => !v)}
-            >
-              <MapPin className="et-ico et-ico--sm sim-accent" aria-hidden="true" />
-              <span>{activeStop?.label ?? "전체 공간 보기"}</span>
-              <ChevronDown className="et-ico et-ico--sm" aria-hidden="true" />
-            </button>
-            <AnimatePresence>
-              {switcherOpen && (
-                <motion.div
-                  className="sim-switcher__menu"
-                  role="menu"
-                  initial={{ opacity: 0, y: -6, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -6, scale: 0.98 }}
-                  transition={SPRING_POP}
-                >
-                  <div className="sim-switcher__cap">GSAP 글라이드 · 구역 / 스테이션 이동</div>
-                  {stops.map((stop) => {
-                    const stAct = stop.objectId ? liveStations[stop.objectId] : undefined;
-                    return (
-                      <button
-                        key={stop.id}
-                        type="button"
-                        role="menuitem"
-                        className={cx("sim-switcher__item", activeStopId === stop.id && "is-active")}
-                        onClick={() => pickStop(stop)}
+        </div>
+        <nav className="replay-actions" aria-label="재생 도구">
+          <details name={menuGroup} className="replay-menu" ref={places}>
+            <summary><MapPin aria-hidden="true" />장소</summary>
+            <section className="replay-panel replay-places" aria-label="장소 이동">
+              <header className="replay-panel__head"><h2>장소 이동</h2>
+                <button type="button" aria-label="장소 목록 닫기" onClick={closeMenus}><X aria-hidden="true" /></button>
+              </header>
+              {stops.map(stop => <button key={stop.id} type="button"
+                className="replay-place" aria-pressed={activeStop.id === stop.id} onClick={() => pickStop(stop)}>
+                {stop.kind === "home" ? <Home size={17} aria-hidden="true" /> : <MapPin size={17} aria-hidden="true" />}
+                <span>{stop.label}</span>
+              </button>)}
+            </section>
+          </details>
+          <details name={menuGroup} className="replay-menu" ref={viewTools}>
+            <summary><SlidersHorizontal aria-hidden="true" />보기</summary>
+            <section className="replay-panel replay-settings" aria-label="보기 설정">
+              <header className="replay-panel__head"><h2>보기 설정</h2>
+                <button type="button" aria-label="보기 설정 닫기" onClick={closeMenus}><X aria-hidden="true" /></button>
+              </header>
+              <div className="replay-settings__controls">
+                <SegmentedToggle<ViewMode>
+                  label="시점"
+                  value={view}
+                  onChange={setView}
+                  options={[
+                    { value: "perspective", label: "3D", icon: <Box className="et-ico et-ico--sm" /> },
+                    { value: "top", label: "평면", icon: <MapIcon className="et-ico et-ico--sm" /> },
+                  ]}
+                />
+                {bakedMeta.hasBaked && (
+                  <button type="button" className="sim-chip" aria-pressed={showCeiling} title="벽과 기둥의 전체 높이 및 천장 표시" onClick={() => setShowCeiling((v) => !v)}>
+                    천장·벽
+                  </button>
+                )}
+                {!joinusFurniture && bakedMeta.hasRoomProps && (
+                  <button type="button" className="sim-chip" aria-pressed={showRoomProps} onClick={() => setShowRoomProps((v) => !v)}>
+                    <Armchair className="et-ico et-ico--sm" aria-hidden="true" /> 기존 가구
+                  </button>
+                )}
+                {density && (
+                  <button type="button" className="sim-chip" aria-pressed={showDensity} onClick={() => setShowDensity(!showDensity)}>
+                    <Layers className="et-ico et-ico--sm" aria-hidden="true" /> 혼잡도
+                  </button>
+                )}
+                <button type="button" className="sim-chip" aria-pressed={showMiniPins} onClick={() => setShowMiniPins(!showMiniPins)}>
+                  <Tag className="et-ico et-ico--sm" aria-hidden="true" /> 장소 이름
+                </button>
+                {!directorMode && (
+                  <button
+                    type="button"
+                    className={cx("sim-chip sim-chip--accent", autoTour && "is-on")}
+                    aria-pressed={autoTour}
+                    onClick={() => { setAutoTour((v) => !v); closeMenus(); }}
+                  >
+                    <Film className="et-ico et-ico--sm" aria-hidden="true" /> {autoTour ? "투어 중지" : "자동 투어"}
+                  </button>
+                )}
+              </div>
+              <details ref={help} className="replay-secondary"><summary>조작 방법</summary>
+                <p>화면을 끌어 시점을 바꾸고, 사람이나 시설을 누르면 자세히 볼 수 있습니다.</p>
+                <p><kbd>Space</kbd> 재생·정지　<kbd>←</kbd> <kbd>→</kbd> 1분 이동　<kbd>H</kbd> 전체 보기</p>
+              </details>
+              {!directorMode && <PerformanceBadge ref={perfBadge} />}
+            </section>
+          </details>
+          <details name={menuGroup} className="replay-menu" ref={operations}>
+            <summary><Activity aria-hidden="true" />현황</summary>
+            <section className="replay-panel replay-stats" aria-label="운영 현황">
+              <header className="replay-panel__head"><h2>운영 현황</h2>
+                <button type="button" aria-label="현황 닫기" onClick={closeMenus}><X aria-hidden="true" /></button>
+              </header>
+              <KpiCards summary={summary} inside={inside} entered={entered} exited={liveCounts[manifest.state_names.indexOf("gone")] ?? 0}
+                nowPeak={nowPeak} queuedNow={queuedNow} inServiceNow={inServiceNow} />
+              {eventIndex.timelineEvents.length > 0 && (
+                <div className={cx("sim-panel sim-feed", !feedOpen && "is-collapsed")}>
+                  <div className="sim-panel__head">
+                    <button type="button" className="sim-panel__toggle" aria-expanded={feedOpen} onClick={() => setFeedOpen((v) => !v)}>
+                      <Bell className="et-ico et-ico--sm sim-accent" aria-hidden="true" />
+                      <strong>주요 장면</strong>
+                      <span className="sim-count-pill et-num">{eventIndex.timelineEvents.length}</span>
+                    </button>
+                  </div>
+                  <AnimatePresence initial={false}>
+                    {feedOpen && (
+                      <motion.div
+                        className="sim-feed__list"
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={SPRING_PANEL}
                       >
-                        <span className={cx("sim-switcher__ico", stAct?.alert && "is-alert")}>
-                          {stop.kind === "home" ? <Home className="et-ico et-ico--sm" /> : <MapPin className="et-ico et-ico--sm" />}
-                        </span>
-                        <span className="sim-switcher__txt">
-                          <strong>{stop.label}</strong>
-                          <small>{stAct?.tag ? stAct.tag : stop.sub}</small>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </motion.div>
+                        <EventFeedItems events={eventIndex.timelineEvents} reached={reached}
+                          current={recentEvent?.id} jump={jumpToEvent} />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
               )}
-            </AnimatePresence>
-          </div>
-        </div>
 
-        <div className="sim-topbar__right">
-          <SegmentedToggle<ViewMode>
-            label="시점"
-            value={view}
-            onChange={setView}
-            options={[
-              { value: "perspective", label: "3D", icon: <Box className="et-ico et-ico--sm" /> },
-              { value: "top", label: "평면", icon: <MapIcon className="et-ico et-ico--sm" /> },
-            ]}
-          />
-          {bakedMeta.hasBaked && (
-            <button type="button" className="sim-chip" aria-pressed={showCeiling} onClick={() => setShowCeiling((v) => !v)}>
-              천장
-            </button>
-          )}
-          {bakedMeta.hasRoomProps && (
-            <button type="button" className="sim-chip" aria-pressed={showRoomProps} onClick={() => setShowRoomProps((v) => !v)}>
-              <Armchair className="et-ico et-ico--sm" aria-hidden="true" /> 기존 가구
-            </button>
-          )}
-          {density && (
-            <button type="button" className="sim-chip" aria-pressed={showDensity} onClick={() => setShowDensity(!showDensity)}>
-              <Layers className="et-ico et-ico--sm" aria-hidden="true" /> 혼잡도
-            </button>
-          )}
-          <button type="button" className="sim-chip" aria-pressed={showMiniPins} onClick={() => setShowMiniPins(!showMiniPins)}>
-            <Tag className="et-ico et-ico--sm" aria-hidden="true" /> 미니핀
-          </button>
-          {!directorMode && (
-            <button
-              type="button"
-              className={cx("sim-chip sim-chip--accent", autoTour && "is-on")}
-              onClick={() => setAutoTour((v) => !v)}
-            >
-              <Film className="et-ico et-ico--sm" aria-hidden="true" /> {autoTour ? "투어 중지" : "자동 투어"}
-            </button>
-          )}
-        </div>
+              {Object.keys(summary.stations).length > 0 && (
+                <div className={cx("sim-panel sim-fleet", !fleetOpen && "is-collapsed")}>
+                  <div className="sim-panel__head">
+                    <button type="button" className="sim-panel__toggle" aria-expanded={fleetOpen} onClick={() => setFleetOpen((v) => !v)}>
+                      <strong>시설 운영 현황</strong>
+                      <span className="sim-count-pill et-num">{Object.keys(summary.stations).length}</span>
+                    </button>
+                    {fleetOpen && (
+                      <div className="sim-seg" role="group" aria-label="시설 필터">
+                        {(
+                          [
+                            ["all", "전체"],
+                            ["queue", "대기열"],
+                            ["open", "오픈"],
+                          ] as const
+                        ).map(([id, lbl]) => (
+                          <button
+                            key={id}
+                            type="button"
+                            aria-pressed={fleetTab === id}
+                            className={cx("sim-seg__btn", fleetTab === id && "is-active")}
+                            onClick={() => setFleetTab(id)}
+                          >
+                            {lbl}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  {fleetOpen && (
+                    <div className="sim-fleet__body">
+                      <table className="sim-table">
+                        <thead>
+                          <tr>
+                            <th>시설</th>
+                            <th className="n">현재</th>
+                            <th className="n">누적</th>
+                            <th className="n">평균 대기</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {stationRows.map(([id, st]) => {
+                            const act = liveStations[id];
+                            return <FacilityRow key={id} id={id} facility={st} active={act?.activeCount ?? 0} queued={act?.queuedCount ?? 0}
+                              alert={Boolean(act?.alert)} selected={selected?.kind === "object" && selected.id === id} choose={handleSelect} />;
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+              <details className="replay-secondary">
+                <summary>참가자 행동</summary>
+                <ParticipantCounts values={liveCounts} names={manifest.state_names} />
+              </details>
+              <Button size="sm" variant="primary" disabled={!inside} icon={<Crosshair className="et-ico et-ico--sm" />} onClick={() => focusNextActiveAgent()}>
+                참가자 1명 추적
+              </Button>
+              {djActive && <p className="replay-dj"><Radio size={14} aria-hidden="true" /> DJ 공연 중</p>}
+              <Disclaimer inline />
+            </section>
+          </details>
+        </nav>
       </header>
 
-      <section className="pb-stage et-canvas" aria-label="건축 수채화 3D 라이브 행사 시뮬레이터">
+      <section className="pb-stage et-canvas" aria-label="3D 행사 시뮬레이션">
         <VenueCanvas
+          roomContents={joinusFurniture}
           manifest={manifest}
           trajectory={trajectory}
           eventIndex={eventIndex}
@@ -763,226 +1052,14 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
           onSelect={handleSelect}
           onHover={setHovered}
           onUserOrbitStart={handleUserOrbitStart}
+          onHomeDistance={setHomeDist}
           onLiveSnapshot={handleLiveSnapshot}
           onBakedMeta={setBakedMeta}
-          onPerfStats={setPerfStats}
+          onPerfStats={reportPerf}
         />
 
-        {/* Top-Left 3 Live KPI Cards (Tracing-Paper Cards) */}
-        <div className="sim-kpis">
-          <div className="sim-kpi">
-            <span className="sim-kpi__ico">
-              <Users className="et-ico et-ico--sm" aria-hidden="true" />
-            </span>
-            <div>
-              <div className="sim-kpi__label">장내 현재 인원</div>
-              <div className="sim-kpi__val et-num">
-                {inside}
-                <small> / {summary.participants}명</small>
-              </div>
-              <div className="sim-kpi__sub et-num">누적 입장 {entered}명 · 퇴장 {summary.exited}명</div>
-            </div>
-          </div>
-
-          <div className="sim-kpi">
-            <span className={cx("sim-kpi__ico", nowPeak != null && nowPeak >= 1.6 && "sim-kpi__ico--amber")}>
-              <Activity className="et-ico et-ico--sm" aria-hidden="true" />
-            </span>
-            <div>
-              <div className="sim-kpi__label">실시간 최고 밀도</div>
-              <div className="sim-kpi__val et-num">
-                {nowPeak != null ? fmtNum(nowPeak, 2) : fmtNum(summary.peak_density_pm2 ?? 0, 2)}
-                <small> 명/㎡</small>
-              </div>
-              <div className="sim-kpi__sub">
-                {nowPeak != null && nowPeak > 0 ? <DensityBadge level={densityLevel(nowPeak)} /> : "여유로운 흐름"}
-              </div>
-            </div>
-          </div>
-
-          <div className="sim-kpi">
-            <span className={cx("sim-kpi__ico", queuedNow >= 3 && "sim-kpi__ico--amber")}>
-              <Clock className="et-ico et-ico--sm" aria-hidden="true" />
-            </span>
-            <div>
-              <div className="sim-kpi__label">대기 · 체험 현황</div>
-              <div className="sim-kpi__val et-num">
-                {queuedNow}
-                <small>명 대기</small>
-              </div>
-              <div className="sim-kpi__sub et-num">
-                체험·체류 {inServiceNow}명 · 평균 대기 {summary.wait_mean_s != null ? fmtDuration(summary.wait_mean_s) : "–"}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Top-Center Live Event Notification Toast Banner (motion spring + AnimatePresence) */}
-        <div className="sim-toast-slot">
-          <AnimatePresence mode="popLayout">
-            {activeToast && (
-              <motion.div
-                key={activeToast.id}
-                className={cx("sim-toast", `is-${activeToast.severity}`)}
-                role="status"
-                aria-live="polite"
-                initial={{ opacity: 0, y: -14, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -10, scale: 0.96 }}
-                transition={SPRING_PANEL}
-              >
-                <span className="sim-toast__ico">{eventIcon(activeToast.kind)}</span>
-                <div className="sim-toast__body">
-                  <div className="sim-toast__top">
-                    <span className="sim-toast__clock et-num">{activeToast.clock}</span>
-                    <strong>{activeToast.title}</strong>
-                  </div>
-                  <p>{activeToast.detail}</p>
-                </div>
-                {activeToast.stationId && (
-                  <button type="button" className="sim-toast__go" onClick={() => jumpToEvent(activeToast)}>
-                    현장 이동
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="sim-toast__close"
-                  aria-label="알림 닫기"
-                  onClick={() => setDismissedToastId(activeToast.id)}
-                >
-                  <X className="et-ico et-ico--sm" />
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-
-        {/* Unified Left Dock: Live Event Feed + Station Status Table */}
-        <div className="sim-left-dock">
-          {eventIndex.timelineEvents.length > 0 && (
-            <div className={cx("sim-panel sim-feed", !feedOpen && "is-collapsed")}>
-              <div className="sim-panel__head">
-                <button type="button" className="sim-panel__toggle" onClick={() => setFeedOpen((v) => !v)}>
-                  <Bell className="et-ico et-ico--sm sim-accent" aria-hidden="true" />
-                  <strong>실시간 이벤트 피드</strong>
-                  <span className="sim-count-pill et-num">{eventIndex.timelineEvents.length}</span>
-                </button>
-              </div>
-              <AnimatePresence initial={false}>
-                {feedOpen && (
-                  <motion.div
-                    className="sim-feed__list"
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={SPRING_PANEL}
-                  >
-                    {eventIndex.timelineEvents.map((ev) => {
-                      const reached = ev.timeS <= seconds;
-                      const isCurrent = activeToast?.id === ev.id;
-                      return (
-                        <motion.button
-                          key={ev.id}
-                          layout
-                          type="button"
-                          className={cx("sim-ev", `is-${ev.severity}`, reached && "is-reached", isCurrent && "is-current")}
-                          whileHover={{ x: 2 }}
-                          transition={SPRING_POP}
-                          onClick={() => jumpToEvent(ev)}
-                        >
-                          <span className="sim-ev__clock et-num">{ev.clock}</span>
-                          <span className="sim-ev__body">
-                            <strong>{ev.title}</strong>
-                            <small>{ev.detail}</small>
-                          </span>
-                        </motion.button>
-                      );
-                    })}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          )}
-
-          {Object.keys(summary.stations).length > 0 && (
-            <div className={cx("sim-panel sim-fleet", !fleetOpen && "is-collapsed")}>
-              <div className="sim-panel__head">
-                <button type="button" className="sim-panel__toggle" onClick={() => setFleetOpen((v) => !v)}>
-                  <strong>시설 운영 현황</strong>
-                  <span className="sim-count-pill et-num">{Object.keys(summary.stations).length}</span>
-                </button>
-                {fleetOpen && (
-                  <div className="sim-seg" role="tablist" aria-label="시설 필터">
-                    {(
-                      [
-                        ["all", "전체"],
-                        ["queue", "대기열"],
-                        ["open", "오픈"],
-                      ] as const
-                    ).map(([id, lbl]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        role="tab"
-                        aria-selected={fleetTab === id}
-                        className={cx("sim-seg__btn", fleetTab === id && "is-active")}
-                        onClick={() => setFleetTab(id)}
-                      >
-                        {lbl}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              {fleetOpen && (
-                <div className="sim-fleet__body">
-                  <table className="sim-table">
-                    <thead>
-                      <tr>
-                        <th>시설</th>
-                        <th className="n">현재</th>
-                        <th className="n">누적</th>
-                        <th className="n">평균 대기</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {stationRows.map(([id, st]) => {
-                        const isSel = selected?.kind === "object" && selected.id === id;
-                        const act = liveStations[id];
-                        const liveNow = (act?.activeCount ?? 0) + (act?.queuedCount ?? 0);
-                        const busy = Boolean(act?.alert) || st.queue_peak >= 5;
-                        return (
-                          <tr
-                            key={id}
-                            className={cx("sim-fleet__row", isSel && "is-selected")}
-                            onClick={() => handleSelect({ kind: "object", id })}
-                          >
-                            <td>
-                              <span className={cx("sim-dot", act?.alert ? "is-amber" : liveNow > 0 ? "is-blue" : busy ? "is-ochre" : "is-muted")} aria-hidden="true" />
-                              {st.label}
-                            </td>
-                            <td className="n et-num">
-                              {act?.queuedCount ? (
-                                <span className="sim-amber-txt">{act.activeCount}+{act.queuedCount}</span>
-                              ) : (
-                                `${act?.activeCount ?? 0}명`
-                              )}
-                            </td>
-                            <td className="n et-num">{st.served}명</td>
-                            <td className="n et-num">{st.wait_mean_s == null ? "–" : fmtDuration(st.wait_mean_s)}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
         {/* Right Detail Card + Live Action & Journey Tracker (motion spring transitions) */}
-        <aside className="sim-detail" aria-label="선택 상세 및 상태">
+        {selected && <aside className="sim-detail" aria-label="선택 상세 및 상태">
           <AnimatePresence mode="wait">
             <motion.div
               key={detailKey}
@@ -1010,7 +1087,7 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
                   {selectedAgentLive && selectedAgentLive.progress > 0 && (
                     <div className="sim-util">
                       <div className="sim-util__head">
-                        <span>현재 작업 진행률</span>
+                        <span>{selectedAgentLive.chat || selectedAgentLive.action === "group_talk" || selectedAgentLive.action === "talking" ? "대화 진행률" : "현재 작업 진행률"}</span>
                         <strong className="et-num">{Math.round(selectedAgentLive.progress * 100)}%</strong>
                       </div>
                       <div className="sim-util__bar">
@@ -1045,13 +1122,14 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
                   )}
 
                   <div className="sim-tracker" aria-label="참가자 여정 단계">
-                    {JOURNEY_STEPS.map((st) => {
+                    {(manifest.event ? EVENT_STEPS : JOURNEY_STEPS).map((st, i) => {
                       const Icon = st.icon;
-                      const mode = stepStateOf(
-                        st.id,
-                        selectedSample?.stateName ?? "outside",
-                        selectedJourney?.visitedStates ?? new Set(),
-                      );
+                      const current = selectedSample?.stateName ?? "outside";
+                      const visited = selectedJourney?.visitedStates ?? new Set<string>();
+                      const step = eventStep(current, visited);
+                      const mode = manifest.event
+                        ? (i === step ? "active" : i < step ? "done" : "todo")
+                        : stepStateOf(st.id, current, visited);
                       return (
                         <div key={st.id} className={cx("sim-step", `is-${mode}`)}>
                           <span className="sim-step__dot">
@@ -1139,7 +1217,7 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
                     </>
                   ) : (
                     <p className="sim-muted-p">
-                      건축 수채화 공간에 배치된 인터랙티브 가구·소품입니다(높이 {selectedObject.height_m.toFixed(2)}m).
+                      높이 {selectedObject.height_m.toFixed(2)}m
                     </p>
                   )}
 
@@ -1152,42 +1230,10 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
                     </Button>
                   </div>
                 </>
-              ) : (
-                <>
-                  <div className="sim-card__head">
-                    <span className="sim-badge-ico">
-                      <Activity className="et-ico et-ico--sm" aria-hidden="true" />
-                    </span>
-                    <div className="sim-card__title">
-                      <strong>실시간 참가자 행동 분포</strong>
-                      <small>아바타·시설에 마우스를 올리면 상세 표시</small>
-                    </div>
-                  </div>
-                  <ul className="sim-states__list">
-                    {LEGEND_ORDER.map((name) => {
-                      const value = liveCounts[manifest.state_names.indexOf(name)] ?? 0;
-                      return (
-                        <li key={name}>
-                          <span className="pb-dot" style={{ background: STATE_META[name].hex }} aria-hidden="true" />
-                          <span>{STATE_META[name].label}</span>
-                          <strong className="et-num">{value}명</strong>
-                          <span className="sim-bar" aria-hidden="true">
-                            <i style={{ width: `${(value / maxCount) * 100}%`, background: STATE_META[name].hex }} />
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  <div className="sim-card__acts">
-                    <Button size="sm" variant="primary" icon={<Crosshair className="et-ico et-ico--sm" />} onClick={() => focusNextActiveAgent()}>
-                      참가자 1명 추적
-                    </Button>
-                  </div>
-                </>
-              )}
+              ) : null}
             </motion.div>
           </AnimatePresence>
-        </aside>
+        </aside>}
 
         {/* Instant Zero-Click Floating Hover Tooltip (motion spring + AnimatePresence) */}
         <AnimatePresence>
@@ -1227,7 +1273,7 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
                       <dd className="et-num">{fmtDuration(hoveredAgentLive.waitAccumS)}</dd>
                     </div>
                   </dl>
-                  <div className="sim-tooltip__hint">클릭해 이동 동선과 카메라 추적 고정</div>
+                  <div className="sim-tooltip__hint">눌러서 동선 추적</div>
                 </>
               ) : hovered.kind === "object" && hoveredStationObj ? (
                 <>
@@ -1260,7 +1306,7 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
                       </div>
                     )}
                   </dl>
-                  <div className="sim-tooltip__hint">클릭해 GSAP 카메라 글라이드 및 상세 보기</div>
+                  <div className="sim-tooltip__hint">눌러서 시설 보기</div>
                 </>
               ) : null}
             </motion.div>
@@ -1280,40 +1326,17 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
           </button>
         </div>
 
-        {/* 실시간 FPS · 드로우콜 미니 텔레메트리 */}
-        {!directorMode && perfStats && (
-          <div className="sim-perf-pill et-num" title="실시간 WebGL 렌더 텔레메트리 (60 FPS 건축 수채화)">
-            <span className={cx("sim-perf-dot", perfStats.fps >= 45 ? "is-good" : "is-warn")} />
-            {perfStats.fps} FPS · {perfStats.drawCalls} calls · Ink &amp; Wash
-          </div>
-        )}
-
         {density && showDensity && (
           <CanvasOverlay position="br" className="pb-legend sim-legend">
             <DensityLegend note="0.5m 격자 · 30초 평균" />
           </CanvasOverlay>
         )}
 
-        {hintOpen && (
-          <CanvasOverlay position="bl" className="pb-hint">
-            <ControlHint
-              items={[
-                { keys: ["호버"], label: "참가자·시설 실시간 툴팁" },
-                { keys: ["클릭"], label: "GSAP 글라이드 · 동선 추적" },
-                { keys: ["Space"], label: "재생/일시정지" },
-                { keys: ["H"], label: "전체 보기" },
-              ]}
-              onClose={() => setHintOpen(false)}
-            />
-          </CanvasOverlay>
-        )}
-
         {/* Timeline Scrubber */}
         <CanvasOverlay position="bc" className="pb-bar-wrap">
-          <PlaybackBar
-            time={hhmm(manifest.clock_start, seconds)}
-            end={hhmm(manifest.clock_start, duration)}
-            progress={duration > 0 ? seconds / duration : 0}
+          {!manifest.event && !explored && !selected && !directorMode && <p className="replay-gesture"><MousePointer2 size={14} aria-hidden="true" /> 화면을 끌어 시점 변경 · 사람을 눌러 추적</p>}
+          <PlaybackTimeline ref={timelineTime} clockStart={manifest.clock_start} duration={duration}
+            scenes={scenes} onScene={showScene}
             playing={playing}
             onToggle={togglePlaying}
             onRestart={() => seek(0)}
@@ -1325,7 +1348,6 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
               setSpeed(value);
             }}
             peakAt={peakAt}
-            ticks={ticks}
           />
         </CanvasOverlay>
 
@@ -1333,32 +1355,36 @@ function Player({ manifest, runUrl, title, backHref }: { manifest: Manifest; run
           <div className={cx("sim-cursor", cursor.clicking && "is-clicking")} style={{ left: cursor.x, top: cursor.y }} aria-hidden="true">
             {cursor.clicking && <span className="sim-cursor__ripple" />}
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <path d="M4 3L19.5 11.2L12.6 13.1L9.6 19.8L4 3Z" fill="#242933" stroke="#faf6ee" strokeWidth="1.8" strokeLinejoin="round" />
+              <path d="M4 3L19.5 11.2L12.6 13.1L9.6 19.8L4 3Z" fill="var(--ui-ink)" stroke="var(--ui-paper)" strokeWidth="1.8" strokeLinejoin="round" />
             </svg>
           </div>
         )}
       </section>
 
-      {!directorMode && (
-        <div className="pb-foot sim-foot">
-          <Disclaimer inline extra="건축 수채화(Ink & Wash) 3D 씬 위에 5대 구역 상호작용, GSAP 글라이드, Motion 트레이싱지 HUD를 통합한 60 FPS 시뮬레이터입니다." />
-        </div>
-      )}
     </div>
   );
 }
 
 export default function PlaybackApp({
+  joinusFurniture,
   runUrl,
   title = "샘플 시뮬레이션",
   backHref,
+  onClose,
+  tourObjectIds,
+  presetDefaults,
   missingHint = "샘플 실행 파일을 찾을 수 없습니다.",
 }: {
+  joinusFurniture?:React.ReactNode;
   runUrl: string;
   title?: string;
   backHref?: string;
+  onClose?:()=>void;
+  tourObjectIds?: string[];
+  presetDefaults?: Record<string, string>;
   missingHint?: string;
 }) {
+  const joinus=!!joinusFurniture;
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -1371,14 +1397,26 @@ export default function PlaybackApp({
         if (!response.ok) throw new Error(response.status === 404 ? missingHint : `데이터를 불러오지 못했습니다 (${response.status})`);
         return response.json() as Promise<Manifest>;
       })
-      .then((loaded) => active && setManifest(loaded))
+      .then((loaded) => {
+        if (!active) return;
+        if (joinus) {
+          // Only replace the unioned collision proxies. Keep both simulated service stations.
+          const objects=loaded.scene.objects.filter(o=>!o.id.startsWith("furniture_"));
+          setManifest({...loaded,bundle_slug:"joinus",scene:{...loaded.scene,objects}});
+          return;
+        }
+        if (!presetDefaults) { setManifest(loaded); return; }
+        const objects = loaded.scene.objects.map((o) => !o.model_preset && !o.model_asset_id && Object.hasOwn(presetDefaults, o.id)
+          ? { ...o, model_preset: presetDefaults[o.id] } : o);
+        setManifest({ ...loaded, scene: { ...loaded.scene, objects } });
+      })
       .catch((caught: unknown) => active && setError(caught instanceof Error ? caught.message : "재생 파일을 열지 못했습니다."));
     return () => {
       active = false;
     };
-  }, [runUrl, missingHint]);
+  }, [runUrl, missingHint, presetDefaults, joinus]);
 
-  if (error) return <EmptyState tone="error" icon={<CircleAlert className="et-ico" />} title="3D 재생을 열지 못했습니다" text={error} />;
+  if (error) return <EmptyState action={onClose?<button className="et-btn" onClick={onClose}>편집으로</button>:undefined} tone="error" icon={<CircleAlert className="et-ico" />} title="3D 재생을 열지 못했습니다" text={error} />;
   if (!manifest) return <PageSkeleton />;
-  return <Player manifest={manifest} runUrl={runUrl} title={title} backHref={backHref} />;
+  return <Player joinusFurniture={joinusFurniture} onClose={onClose} manifest={manifest} runUrl={runUrl} title={title} backHref={backHref} tourObjectIds={tourObjectIds} />;
 }

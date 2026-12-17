@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -23,6 +23,7 @@ class DemandPlanRow(_Row, Base):
 
 class SimulationBatch(_Row, Base):
     __tablename__ = "simulation_batch"
+    __table_args__ = (Index("ix_simulation_batch_created_at", "created_at"),)
 
     layout_revision_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("layout_revision.id"), index=True)
     layout_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("layout.id", ondelete="CASCADE"), index=True)

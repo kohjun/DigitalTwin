@@ -3,12 +3,14 @@
 import { OrbitControls } from "@react-three/drei";
 import { Canvas, useLoader, useThree } from "@react-three/fiber";
 import dynamic from "next/dynamic";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ComponentRef } from "react";
 import * as THREE from "three";
 import { isolate } from "@/components/walkthrough/isolate";
 import { escapeMayClose } from "@/components/walkthrough/pointerLock";
-import { token } from "@/lib/tokens";
+import { applyWatercolorToObject } from "@/lib/watercolorMaterial";
+import { ClosedDoors } from "@/components/three/ClosedDoors";
+import type { ClosedDoorPanel } from "@/lib/api";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 // 둘러보기(1·3인칭·전체 보기)는 고를 때만 불러옵니다. GLB는 isolate()로 복제해 쓰므로 아래 모델 확인과 서로 영향이 없습니다.
@@ -33,6 +35,7 @@ function Model({ url }: { url: string }) {
   }, [gltf]);
 
   useEffect(() => () => iso.dispose(), [iso]);
+  useLayoutEffect(() => applyWatercolorToObject(iso.root).dispose, [iso]);
 
   useEffect(() => {
     const box = new THREE.Box3().setFromObject(iso.root);
@@ -53,7 +56,9 @@ function Model({ url }: { url: string }) {
 }
 
 /** versionId를 주면 "모델 확인 / 둘러보기" 전환이 생깁니다(기본은 모델 확인). */
-export default function GlbPreview({ url, versionId, onClose }: { url: string; versionId?: string; onClose: () => void }) {
+export default function GlbPreview({ url, versionId, floorId, doors, onClose }: {
+  url: string; versionId?: string; floorId?: string; doors?: ClosedDoorPanel[]; onClose: () => void;
+}) {
   const [view, setView] = useState<View>("model");
   return (
     <div className="et-scrim" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
@@ -70,23 +75,21 @@ export default function GlbPreview({ url, versionId, onClose }: { url: string; v
             </button>
           </div>
         )}
-        <span className="et-caption et-muted" style={{ flex: 1 }}>
-          {view === "model" ? "천장은 숨겨서 표시합니다. 실제 공간 사진과 비교해 보세요." : "1인칭·3인칭으로 걸어 보거나 전체 보기로 돌려 보세요. 화면을 클릭하면 마우스로 시점을 돌립니다."}
-        </span>
-        <button type="button" className="et-btn et-btn--secondary et-btn--sm" onClick={onClose} autoFocus>
+        <button type="button" className="et-btn et-btn--secondary et-btn--sm" style={{ marginInlineStart: "auto" }} onClick={onClose} autoFocus>
           닫기
         </button>
       </header>
       <div className="gp-modal__body">
         {view === "walk" && versionId ? (
-          <VenueWalkthrough versionId={versionId} glbUrl={url} />
+          <VenueWalkthrough versionId={versionId} floorId={floorId} glbUrl={url} />
         ) : (
-          <Canvas camera={{ fov: 42, near: 0.1, far: 800, position: [10, 20, 30] }} dpr={[1, 2]}>
-            <color attach="background" args={[token("canvas-bg")]} />
+          <Canvas gl={{ antialias: false }} onCreated={({ gl }) => { gl.toneMapping = THREE.NeutralToneMapping; }} camera={{ fov: 42, near: 0.1, far: 800, position: [10, 20, 30] }} dpr={[1, 1.5]}>
+            <color attach="background" args={["#ffffff"]} />
             <ambientLight intensity={1.2} />
             <directionalLight position={[12, 30, 18]} intensity={1.8} />
             <Suspense fallback={null}>
               <Model url={url} />
+              <ClosedDoors panels={doors} />
             </Suspense>
           </Canvas>
         )}

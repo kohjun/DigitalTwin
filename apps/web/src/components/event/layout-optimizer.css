@@ -1,0 +1,82 @@
+.lo-shell {
+  --lo-ink:var(--ui-ink);
+  --lo-muted:var(--ui-muted);
+  --lo-line:var(--ui-line);
+  --lo-surface:var(--ui-paper);
+  --lo-accent:var(--ui-action);
+  block-size:100dvh; overflow-y:auto; overscroll-behavior:contain;
+  background:var(--lo-surface); color:var(--lo-ink);
+  font:400 15px/1.45 var(--ui-font);
+  letter-spacing:-.02em; font-variant-numeric:tabular-nums;
+  word-break:keep-all; overflow-wrap:anywhere;
+}
+.lo-shell .et-topbar { position:sticky; inset-block-start:0; z-index:4; background:#FFFFFF; border-block-end:1px solid var(--lo-line); box-shadow:none; }
+.lo-shell .et-topbar__title { font-size:20px; margin:0; }
+.lo-shell :is(.et-topbar__sub,small,.lo-foot,.lo-rev) { font-size:13px; color:var(--lo-muted); }
+.lo-rev { margin-inline-start:auto; flex:none; }
+.lo-shell .et-btn { background:#FFFFFF; color:var(--lo-ink); border:1px solid var(--lo-line); border-radius:6px; box-shadow:none; font-size:13px; font-weight:600; }
+.lo-shell .et-btn--primary { background:var(--lo-accent); border-color:var(--lo-accent); color:var(--ui-on-action); font-weight:700; }
+.lo-shell .et-btn:hover:not(:disabled) { border-color:var(--lo-ink); box-shadow:none; }
+.lo-shell :is(input,select,button) { font-variant-numeric:tabular-nums; }
+.lo-shell :focus-visible { outline:2px solid var(--ui-accent); outline-offset:2px; }
+.lo-work { display:grid; grid-template-columns: minmax(17rem,19rem) minmax(0,1fr); gap:16px; max-inline-size:1640px; padding:16px; margin:auto; align-items:start; }
+.lo-form,.lo-options article,.lo-base { background:#FFFFFF; border:1px solid var(--lo-line); border-radius:8px; padding:14px; min-inline-size:0; }
+.lo-form fieldset { padding:0; margin:0; border:0; min-inline-size:0; display:grid; gap:10px; }
+.lo-form legend { padding:0 0 12px; font-size:20px; font-weight:700; }
+.lo-form label { display:grid; gap:4px; font-weight:600; font-size:13px; min-inline-size:0; }
+.lo-form :is(input,select) { inline-size:100%; min-inline-size:0; min-block-size:36px; font:inherit; font-weight:400; font-variant-numeric:tabular-nums; color:inherit; border:1px solid var(--lo-line); border-radius:6px; background:#FFFFFF; padding:6px 8px; }
+.lo-form input::placeholder { font-size:13px; color:var(--lo-muted); }
+.lo-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.lo-form summary { font-size:13px; font-weight:600; cursor:pointer; padding-block:4px; }
+.lo-form details[open] summary { margin-block-end:8px; }
+.lo-alert,.lo-warn { color:var(--lo-ink); background:var(--lo-surface); border-inline-start:3px solid #F59E0B; padding:8px 12px; }
+.lo-alert { position:sticky; inset-block-start:60px; z-index:3; margin:8px 16px; border-inline-start-color:#EF4444; background:#FFFFFF; }
+.lo-alert a { display:flex; align-items:center; min-height:44px; color:var(--lo-ink); font-weight:600; text-underline-offset:3px; }
+#design-output { min-inline-size:0; scroll-margin-block-start:76px; }
+.lo-intro { padding:0 0 12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+.lo-intro > div { flex:1 1 18rem; }
+.lo-intro h2 { font-size:20px; margin:0; letter-spacing:-.02em; }
+.lo-intro p { margin:4px 0 0; font-size:13px; color:var(--lo-muted); }
+.lo-base .candidate-plan svg { height:clamp(260px,46dvh,560px); }
+.lo-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:10px; }
+.lo-options article { display:flex; flex-direction:column; gap:10px; }
+.lo-options .lo-winner { border-color:var(--ui-accent); }
+.lo-work h3 { display:flex; gap:8px; align-items:center; margin:0; font-size:15px; }
+.lo-base h3 { margin-block-end:12px; }
+.lo-options h3 span { color:var(--lo-muted); font-size:13px; font-weight:400; }
+.lo-options em { margin-inline-start:auto; font-style:normal; font-size:13px; flex:none; border-block-end:2px solid var(--ui-accent); }
+.lo-options :is(p,dl,dd) { margin:0; font-size:13px; }
+.lo-options dl:not(.lo-kpi) div,.lo-controls { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:8px; }
+.lo-options dl:not(.lo-kpi) div { padding-block:5px; border-block-end:1px solid var(--lo-line); }
+.lo-options dt { color:var(--lo-muted); }
+.lo-options dd { font-weight:600; }
+.lo-options .lo-kpi { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px; border-block:1px solid var(--lo-line); padding-block:8px; }
+.lo-kpi div:last-child { text-align:end; }
+.lo-options .lo-kpi dd { font-size:20px; font-weight:700; line-height:1.3; }
+.lo-score { font-size:20px; font-weight:700; }
+.lo-controls { margin-block-start:auto; }
+.lo-controls a { font-size:13px; color:var(--lo-ink); text-decoration:underline; }
+.lo-controls:empty { display:none; }
+.lo-rank { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; margin-block-end:12px; }
+.lo-rank [role=group] { display:flex; gap:3px; }
+.lo-rank button { flex:1; padding:7px 12px; font-size:13px; color:var(--lo-muted); font-weight:600; border:1px solid var(--lo-line); cursor:pointer; background:#FFFFFF; border-radius:6px; }
+.lo-rank [aria-pressed=true] { background:var(--lo-accent); border-color:var(--ui-accent); color:var(--ui-on-action); }
+.lo-shell .candidate-plan svg { background:var(--lo-surface); }
+.lo-shell .lo-options .candidate-plan svg { height:clamp(11rem,17vw,15rem); }
+.lo-shell .candidate-plan polygon.room { fill:#FFFFFF; stroke:var(--lo-ink); }
+.lo-shell .candidate-plan .existing { --plan-fill:#E2E8F0; --plan-stroke:#475569; }
+.lo-shell .candidate-plan .changed { --plan-fill:#FFFFFF; --plan-stroke:var(--ui-accent); }
+.lo-shell .candidate-plan .fixed { --plan-fill:#475569; --plan-stroke:#0F172A; }
+.lo-shell .candidate-plan .previous { --plan-stroke:#475569; }
+.lo-shell .candidate-plan .restricted { --plan-fill:#F8FAFC; --plan-stroke:#EF4444; }
+.lo-shell .candidate-plan .open-door { --plan-stroke:#10B981; }
+.lo-shell .candidate-plan .closed-door { --plan-stroke:#EF4444; }
+.lo-shell .candidate-plan figcaption { color:var(--lo-muted); }
+@media(max-width:760px) {
+  .lo-work { grid-template-columns:minmax(0,1fr); gap:14px; padding:10px; }
+  .lo-form :is(input,select) { font-size:15px; min-block-size:44px; }
+  .lo-alert { margin:8px 10px; }
+  .lo-intro .et-btn,.lo-rank [role=group] { inline-size:100%; }
+  .lo-shell .et-btn,.lo-rank button { min-block-size:44px; }
+  .lo-rank button { padding-inline:6px; }
+}

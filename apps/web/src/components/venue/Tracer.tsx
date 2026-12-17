@@ -41,7 +41,7 @@ import { Term } from "@/components/feedback/Tooltip";
 import { Button, IconButton, LinkButton, cx } from "@/components/ui/Button";
 import { CanvasOverlay, ControlHint } from "@/components/ui/Canvas";
 import type { HintItem } from "@/components/ui/Canvas";
-import { Badge, Progress } from "@/components/ui/Data";
+import { Badge } from "@/components/ui/Data";
 import { Checkbox } from "@/components/ui/Form";
 import { Banner, EmptyState, PageSkeleton } from "@/components/ui/Notice";
 import { SidePanel } from "@/components/ui/Surface";
@@ -50,15 +50,20 @@ import { fmtNum } from "@/lib/format";
 import GlbPreview from "@/components/venue/GlbPreview";
 import { NumberField } from "@/components/venue/Fields";
 import Inspector from "@/components/venue/Inspector";
+import BoundarySketch from "@/components/venue/BoundarySketch";
+import SiteSurveyImport from "@/components/venue/SiteSurveyImport";
 import PlanCanvas from "@/components/venue/PlanCanvas";
-import { TapeStart } from "@/components/venue/TapeStart";
+import { PlanFloors } from "@/components/venue/PlanFloors";
+import { PlanConnections } from "@/components/venue/PlanConnections";
+import { TapeStart, DrawingReview } from "@/components/venue/TapeStart";
 import type { TapeResult } from "@/components/venue/TapeStart";
 import { UploadGuide } from "@/components/venue/UploadGuide";
 import { resolveVenueBundle } from "@/components/walkthrough/source";
 import type { ResolvedVenueBundle } from "@/components/walkthrough/source";
 import { ApiError, api } from "@/lib/api";
-import type { DxfPreview, EditorState, Floor, Geometry, Measurement, Point, ReportOut, VenueOut, VersionOut } from "@/lib/api";
-import { calibrationScales, dist, ensureCcw, newId, rectPoints } from "@/lib/plan-geometry";
+import type { ClosedDoorPanel, DxfPreview, EditorState, Floor, Geometry, Measurement, Point, ReportOut, VenueOut, VersionOut } from "@/lib/api";
+import { cadUnits } from "@/lib/installation";
+import { calibrationScales, dist, ensureCcw, newId, rectPoints, ringProblem, roundPoint, signedArea } from "@/lib/plan-geometry";
 import type { Selection, Tool } from "@/lib/plan-types";
 
 type Doc = { geometry: Geometry; editor: EditorState };
@@ -72,7 +77,7 @@ const TOOLS: readonly (readonly [Tool, string, LucideIcon])[] = [
   ["window", "창문", PanelTop],
   ["column", "기둥", Grid2x2],
   ["fixed", "고정 시설", Landmark],
-  ["zone", "바닥 단차", LayoutPanelLeft],
+  ["zone", "바닥 단차·경사", LayoutPanelLeft],
   ["nogo", "금지 구역", SquareDashed],
   ["safety", "안전 시설", ShieldAlert],
   ["span", "통로 실측", Waypoints],
@@ -99,6 +104,7 @@ const SAVE_LABEL = { saved: "저장됨", dirty: "저장 대기", saving: "저장
 type PlanMeta = {
   image_size?: [number, number];
   dxf_key?: string;
+  cad_reference?: Floor["cad_reference"];
   outline_key?: string;
   pdf_kind?: "vector" | "raster";
   scale_denominator?: number;
@@ -132,6 +138,8 @@ function PlanNotice({ meta, onGuide, onImport, busy, readOnly }: { meta: PlanMet
         {detail}
         {!meta.dxf_key && size && size[0] > 0 ? ` · ${size[0]}×${size[1]}px` : ""}
       </div>
+      {meta.cad_reference && <div className="et-caption">도면 원점의 원본 CAD 좌표 · X {meta.cad_reference.origin[0]} · Y {meta.cad_reference.origin[1]} {cadUnits[meta.cad_reference.unit_code]}</div>}
+      {meta.dxf_key && meta.cad_reference === null && <div className="et-caption">원본 좌표 내보내기에는 단위가 지정된 XY 평면 DXF가 필요합니다.</div>}
       {warnings.map((w) => (
         <Banner key={w.code} tone="warning" compact action={<LinkButton onClick={onGuide}>업로드 주의사항</LinkButton>}>
           {w.message}
@@ -169,7 +177,7 @@ function message(caught: unknown, fallback: string): string {
   return caught instanceof ApiError ? caught.message : fallback;
 }
 
-export default function Tracer({ versionId }: { versionId: string }) {
+export default function Tracer({ versionId, floorId }: { versionId: string; floorId?: string }) {
   const router = useRouter();
   const [version, setVersion] = useState<VersionOut | null>(null);
   const [venue, setVenue] = useState<VenueOut | null>(null);
@@ -178,8 +186,29 @@ export default function Tracer({ versionId }: { versionId: string }) {
   const [report, setReport] = useState<ReportOut | null>(null);
   const [dxf, setDxf] = useState<DxfPreview | null>(null);
   const [tool, setTool] = useState<Tool>("select");
+  const [boundary, setBoundary] = useState<Point[]>([]);
+  const [boundaryKind, setBoundaryKind] = useState("hall");
+  const [siteImportOpen, setSiteImportOpen] = useState(false);
+  const [boundaryError, setBoundaryError] = useState("");
+  const editBoundary = useCallback((points: Point[]) => {
+    if (points.some(point => point.some(value => !Number.isSafeInteger(Math.round(value * 1000))))) {
+      setBoundaryError("프로젝트 원점에서 밀리미터 단위로 표현할 수 있는 좌표를 입력하세요."); return;
+    }
+    setBoundary(points); setBoundaryError("");
+  }, []);
   const [selection, setSelection] = useState<Selection>(null);
   const [tab, setTab] = useState<"props" | "review">("props");
+  const [returnDesign, setReturnDesign] = useState<{id:string;view:string;version:string}>();
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    if (query.get("tab") !== "review") return;
+    setTab("review");
+    const id = query.get("design");
+    const view = query.get("view");
+    if (id && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) {
+      setReturnDesign({id,view:view==="top" || view==="perspective" ? view : "render",version:versionId});
+    }
+  }, [versionId]);
   const [saveState, setSaveState] = useState<keyof typeof SAVE_LABEL>("saved");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -187,7 +216,7 @@ export default function Tracer({ versionId }: { versionId: string }) {
   const [hintOpen, setHintOpen] = useState(true);
   const toast = useToast();
   const confirm = useConfirm();
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ url: string; doors?: ClosedDoorPanel[] } | null>(null);
   const [pendingCal, setPendingCal] = useState<[Point, Point] | null>(null);
   const [pendingSpan, setPendingSpan] = useState<[Point, Point] | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -210,8 +239,12 @@ export default function Tracer({ versionId }: { versionId: string }) {
     let active = true;
     (async () => {
       try {
-        const loaded = await api.getVersion(versionId);
+        const loaded = await api.getVersion(versionId, floorId);
         const loadedVenue = await api.getVenue(loaded.venue_id);
+        if (!active) return;
+        const underlay = loaded.editor.underlay;
+        const asset = underlay && loadedVenue.assets.find((a) => a.id === underlay.asset_id);
+        const preview = asset && (asset.meta.dxf_key || asset.meta.outline_key) ? await api.dxf(asset.id) : null;
         if (!active) return;
         const initial = { geometry: loaded.geometry, editor: loaded.editor };
         docRef.current = initial;
@@ -221,14 +254,12 @@ export default function Tracer({ versionId }: { versionId: string }) {
         setVenue(loadedVenue);
         setMeasurements(loaded.measurements);
         setReport(loaded.report);
-        const underlay = loaded.editor.underlay;
-        const asset = underlay && loadedVenue.assets.find((a) => a.id === underlay.asset_id);
-        if (asset && "dxf_key" in asset.meta) setDxf(await api.dxf(asset.id));
-        api
-          .venueWalkthrough(loaded.id)
-          .then((w) => resolveVenueBundle(loaded.id, w.walkthrough.geometry_sha256))
-          .then((resolved) => active && setBundle(resolved))
-          .catch(() => active && setBundle(null));
+        setDxf(preview);
+        setBundle(null);
+        if (loaded.report.compiled_ok && loaded.geometry.floors[0]?.spaces.length) {
+          resolveVenueBundle(loaded.id, async () => (await api.venueWalkthrough(loaded.id, floorId)).walkthrough.geometry_sha256)
+            .then(resolved => active && setBundle(resolved));
+        }
       } catch (caught) {
         if (active) setLoadError(message(caught, "공간을 불러오지 못했습니다. API 서버를 확인하세요."));
       }
@@ -236,7 +267,7 @@ export default function Tracer({ versionId }: { versionId: string }) {
     return () => {
       active = false;
     };
-  }, [versionId]);
+  }, [versionId, floorId]);
 
   const absorb = useCallback((next: VersionOut) => {
     revision.current = next.revision;
@@ -244,31 +275,34 @@ export default function Tracer({ versionId }: { versionId: string }) {
     setReport(next.report);
   }, []);
 
-  const flush = useCallback(async () => {
+  const flush = useCallback(async (): Promise<boolean> => {
     if (timer.current !== null) {
       window.clearTimeout(timer.current);
       timer.current = null;
     }
     if (inFlight.current) {
       dirty.current = true;
-      return;
+      return false;
     }
     const current = docRef.current;
-    if (!current) return;
+    if (!current) return false;
     inFlight.current = true;
     dirty.current = false;
     setSaveState("saving");
     try {
-      absorb(await api.saveGeometry(versionId, revision.current, current.geometry, current.editor));
+      const selectedFloor = current.geometry.floors[0];
+      const scoped = { ...current.geometry, floors: [selectedFloor], vertical_links: [] };
+      absorb(await api.saveGeometry(versionId, revision.current, scoped, current.editor, floorId ?? selectedFloor.id));
       setSaveState("saved");
     } catch (caught) {
       setSaveState("failed");
       toast.error(message(caught, "저장하지 못했습니다."), { action: { label: "다시 시도", onClick: () => void flushRef.current() } });
+      return false;
     } finally {
       inFlight.current = false;
     }
-    if (dirty.current) await flush();
-  }, [absorb, versionId, toast]);
+    return dirty.current ? flush() : true;
+  }, [absorb, versionId, floorId, toast]);
   const flushRef = useRef(flush);
   flushRef.current = flush;
 
@@ -299,10 +333,11 @@ export default function Tracer({ versionId }: { versionId: string }) {
   );
 
   const changeFloor = useCallback(
-    (next: Floor, commit = true) => {
+    (next: Floor, commit = true, reference?: EditorState["survey_reference"]) => {
       const current = docRef.current;
       if (!current) return;
-      change({ ...current, geometry: { ...current.geometry, floors: [next, ...current.geometry.floors.slice(1)] } }, commit);
+      const editor = reference ? { ...current.editor, survey_reference: reference } : current.editor;
+      change({ editor, geometry: { ...current.geometry, floors: [next, ...current.geometry.floors.slice(1)] } }, commit);
     },
     [change],
   );
@@ -352,12 +387,12 @@ export default function Tracer({ versionId }: { versionId: string }) {
       setMeasurements(next);
       try {
         await flush();
-        absorb(await api.saveMeasurements(versionId, next));
+        absorb(await api.saveMeasurements(versionId, next, floorId));
       } catch (caught) {
         toast.error(message(caught, "실측값을 저장하지 못했습니다."));
       }
     },
-    [absorb, flush, versionId, toast],
+    [absorb, flush, versionId, floorId, toast],
   );
 
   const setMeasure = useCallback(
@@ -443,17 +478,35 @@ export default function Tracer({ versionId }: { versionId: string }) {
     setTab("props");
   }
 
+  function finishBoundary(points: Point[]) {
+    if (!floor || readOnly) return;
+    const ring = points.map(roundPoint);
+    if (ring.length > 2 && dist(ring[0], ring[ring.length - 1]) === 0) ring.pop();
+    const issue = ringProblem(ring);
+    if (issue) { setBoundaryError(issue); return; }
+    const id = newId("sp");
+    const ordered = signedArea(ring) < 0 ? [ring[0], ...ring.slice(1).reverse()] : ring;
+    changeFloor({ ...floor, spaces: [...floor.spaces, { id, name: `공간 ${floor.spaces.length + 1}`, kind: boundaryKind,
+      boundary: ordered, ceiling_m: 3, clear_height_m: 2.8, source: doc?.editor.underlay || dxf ? "drawing" : "estimated" }] });
+    editBoundary([]); setSelection({ kind: "space", id }); setTool("select"); setTab("props");
+  }
+
+  function selectTool(next: Tool) {
+    setTool(next);
+    if (next === "space") { setTab("props"); setPanelCollapsed(false); }
+  }
+
   async function importDraft() {
     const assetId = docRef.current?.editor.underlay?.asset_id;
     if (!assetId || !floor) return;
     const run = async () => {
       await flush();
-      const next = await api.importDraft(versionId, revision.current, assetId);
+      const next = await api.importDraft(versionId, revision.current, assetId, floorId);
       const current = docRef.current;
       if (current) {
         undoStack.current = [];
         redoStack.current = [];
-        const updated = { geometry: next.geometry, editor: current.editor };
+        const updated = { geometry: next.geometry, editor: next.editor };
         docRef.current = updated;
         setDoc(updated);
       }
@@ -466,7 +519,7 @@ export default function Tracer({ versionId }: { versionId: string }) {
         title: "지금 그린 내용을 도면 초안으로 바꿀까요?",
         tone: "danger",
         confirmLabel: "초안으로 바꾸기",
-        body: <>공간 {floor.spaces.length}개와 실측값 {measurements.length}개가 도면에서 읽은 초안으로 바뀝니다. 되돌릴 수 없습니다.</>,
+        body: <>공간 {floor.spaces.length}개와 대조 치수 {measurements.length}개 · 도면 기준 {measurements.filter(m=>m.method==="drawing").length}개가 도면에서 읽은 초안으로 바뀝니다. 되돌릴 수 없습니다.</>,
         action: run,
       });
       if (!result.confirmed) return;
@@ -509,10 +562,11 @@ export default function Tracer({ versionId }: { versionId: string }) {
   async function compile() {
     setBusy(true);
     try {
-      await flush();
-      const result = await api.compile(versionId);
+      if (!readOnly && saveState !== "saved" && !(await flush())) return;
+      const result = await api.compile(versionId, floorId, true);
       setReport(result.report);
-      if (result.artifacts[0]) setPreviewUrl(api.artifactUrl(result.artifacts[0].id));
+      setVersion(current => current && { ...current, unbuilt_floor_ids: result.unbuilt_floor_ids });
+      if (result.artifacts[0]) setPreview({ url: api.artifactUrl(result.artifacts[0].id), doors: result.closed_doors });
       else toast.error("구조 오류를 먼저 해결해야 3D 모델을 만들 수 있습니다.");
     } catch (caught) {
       toast.error(message(caught, "3D 모델을 만들지 못했습니다."));
@@ -524,25 +578,25 @@ export default function Tracer({ versionId }: { versionId: string }) {
   async function approve() {
     if (!venue || !version) return;
     const result = await confirm({
-      title: `${venue.name} v${version.number}을(를) 승인할까요?`,
+      title: "이 공간을 승인할까요?",
       tone: "primary",
       confirmLabel: "공간 승인",
       body: (
         <>
-          승인하면 이 버전은 더 이상 고칠 수 없고, 행사 배치에 쓸 수 있게 됩니다. 고칠 일이 생기면 수정용 새 버전을 만들어야 합니다.
-          <ul>
-            <li>공간 {docRef.current?.geometry.floors[0]?.spaces.length ?? 0}개</li>
-            <li>실측값 {measurements.length}개</li>
-          </ul>
+          <p>{venue.name} v{version.number}의 도면이 고정됩니다. 이후 도면 수정은 새 버전에서 합니다.</p>
+          <p>{report?.quality.tier === "basic"
+            ? "배치용 승인입니다. 대기·혼잡을 계산하려면 취소하고 남은 검수를 마치세요."
+            : version.floors.length > 1 ? "모든 층이 군중 분석 조건을 충족해야 대기·혼잡을 계산할 수 있습니다." : "이 공간으로 행사를 만들고 대기·혼잡을 계산할 수 있습니다."}</p>
+          {measurements.some(m=>m.method==="drawing") && <small>현재 층 치수 {measurements.length}개 중 도면 기준 {measurements.filter(m=>m.method==="drawing").length}개</small>}
         </>
       ),
       action: async () => {
-        await flush();
-        absorb(await api.approve(versionId));
+        if (saveState !== "saved" && !(await flush())) throw new Error("도면을 저장한 뒤 승인하세요.");
+        absorb(await api.approve(versionId, floorId));
         setTool("select");
       },
     });
-    if (result.confirmed) toast.success("승인했습니다", { sub: "이 버전은 이제 변경되지 않습니다." });
+    if (result.confirmed) toast.success("공간을 승인했습니다");
   }
 
   async function newVersion() {
@@ -558,22 +612,60 @@ export default function Tracer({ versionId }: { versionId: string }) {
     }
   }
 
-  async function open3DStudio() {
-    if (!version) return;
-    if (version.status !== "approved") {
-      setTab("review");
-      toast.info("먼저 공간을 승인하면 3D 공간 꾸미기·배치를 시작할 수 있습니다", {
-        sub: "오른쪽 검수 탭에서 3D 모델 생성·확인 후 승인하세요.",
-      });
-      return;
-    }
+  async function returnToEvent() {
+    if (!returnDesign || returnDesign.version !== versionId || version?.status !== "approved") return;
     setStudioBusy(true);
     try {
-      const studio = await api.openStudio(version.id);
+      const source = await api.getLayout(returnDesign.id);
+      if (source.event || source.venue_version_id !== versionId || source.layout.id !== returnDesign.id) {
+        toast.error("현재 공간 버전과 연결된 원본 설계가 아닙니다.");
+        return;
+      }
+      router.push("/layouts/"+source.layout.id+"?view="+returnDesign.view+"&mode=setup");
+    } catch (caught) {
+      toast.error(message(caught, "원래 배치를 불러오지 못했습니다."));
+    } finally {
+      setStudioBusy(false);
+    }
+  }
+
+  async function open3DStudio() {
+    if (!version) return;
+    setStudioBusy(true);
+    try {
+      if (!readOnly) {
+        if (!(await flush())) {
+          toast.info("도면을 저장한 뒤 편집기를 열어 주세요.");
+          setStudioBusy(false);
+          return;
+        }
+        await api.compile(version.id, floorId, true);
+      }
+      const studio = await api.openStudio(version.id, floorId);
       router.push(`/layouts/${studio.layout_id}?view=render`);
     } catch (caught) {
       toast.error(message(caught, "3D 공간 꾸미기 화면을 열지 못했습니다."));
       setStudioBusy(false);
+    }
+  }
+
+  async function switchFloor(id: string | null, name = "", elevation = 0) {
+    if (busy || (!readOnly && saveState === "saving")) return;
+    setBusy(true);
+    try {
+      if (!readOnly && saveState !== "saved" && !(await flush())) return;
+      const target = id ?? (await api.addFloor(versionId, revision.current, name, elevation)).geometry.floors[0].id;
+      const query = new URLSearchParams({floor:target});
+      if (returnDesign?.version===versionId) {
+        query.set("tab","review");
+        query.set("design",returnDesign.id);
+        query.set("view",returnDesign.view);
+      }
+      router.push("/venue-versions/"+versionId+"?"+query);
+    } catch (caught) {
+      toast.error(message(caught, "층을 열지 못했습니다."));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -604,8 +696,15 @@ export default function Tracer({ versionId }: { versionId: string }) {
   const confirmations = editor.confirmations ?? { fixtures_reviewed: false, no_corridors: false };
   const issues = report?.issues ?? [];
   const quality = report?.quality;
-  const canApprove = !readOnly && report?.compiled_ok === true && quality?.tier != null;
-  const approveReason = readOnly ? null : report?.compiled_ok !== true ? "3D 모델을 생성해 구조 오류가 없는지 먼저 확인하세요." : quality?.tier == null ? "Basic 조건을 채워야 승인할 수 있습니다." : null;
+  const missingModels = version.floors.filter(f => version.unbuilt_floor_ids?.includes(f.id));
+  const approveReason = readOnly ? null
+    : saveState !== "saved" ? "도면 저장을 마치면 승인할 수 있습니다."
+    : report?.compiled_ok !== true ? "도면의 구조 오류를 먼저 해결하세요."
+    : quality?.tier == null ? "가로·세로와 주 출입구를 확인하세요."
+    : !version.unbuilt_floor_ids ? "새로고침해 3D 모델의 준비 상태를 확인하세요."
+    : missingModels.length ? `3D 모델이 필요한 층 · ${missingModels.map(f => f.name).join(", ")}` : null;
+  const nextModel = missingModels.find(f => f.id === floor.id) ?? missingModels[0];
+  const canApprove = !readOnly && !approveReason;
   const step = tab === "review" ? 3 : floor.spaces.length > 0 || underlay ? 2 : 1;
   const passedChecks = quality?.checks.filter((c) => c.ok).length ?? 0;
   const hasErrors = issues.some((i) => i.severity === "error");
@@ -614,8 +713,8 @@ export default function Tracer({ versionId }: { versionId: string }) {
 
   return (
     <div className="ed-shell">
-      <header className="et-topbar">
-        <Link href="/" className="et-btn et-btn--icon" aria-label="공간 목록으로">
+      <header className="et-topbar tr-topbar">
+        <Link href="/spaces" className="et-btn et-btn--icon" aria-label="공간 목록으로">
           <ArrowLeft className="et-ico" aria-hidden="true" />
         </Link>
         <div className="ed-title">
@@ -626,22 +725,28 @@ export default function Tracer({ versionId }: { versionId: string }) {
         </div>
         <div className="et-vsep" />
         <ol className="et-steps tr-steps" aria-label="등록 및 꾸미기 단계">
-          {["도면 올리기", "벽 그리기·실측 치수", "검수·승인", "3D 꾸미기·배치"].map((name, i) => {
+          {[
+            ["도면 올리기", "도면"], ["벽 그리기·실측 치수", "치수"],
+            ["검수·승인", "검수"], ["3D 꾸미기·배치", "3D 배치"],
+          ].map(([name, shortName], i) => {
             const approved = version.status === "approved";
-            const isDone = approved ? i < 3 : i + 1 < step;
+            const isDone = i === 0 ? floor.spaces.length > 0 : i === 1
+              ? quality?.tier != null && measurements.length > 0 : i === 2 && approved;
             const isCurrent = approved ? i === 3 : i + 1 === step;
             return (
               <li key={name} className={cx("et-step", isDone && "is-done", isCurrent && "is-current")}>
-                <span className="et-step__n">{isDone ? <Check className="et-ico et-ico--sm" aria-hidden="true" /> : i + 1}</span>
                 <button
                   type="button"
                   className="tr-step-btn"
+                  aria-label={name}
+                  aria-current={isCurrent ? "step" : undefined}
                   onClick={() => {
                     if (i === 3) void open3DStudio();
                     else setTab(i === 2 ? "review" : "props");
                   }}
                 >
-                  {name}
+                  <span className="et-step__n" aria-hidden="true">{isDone ? <Check className="et-ico et-ico--sm" /> : i + 1}</span>
+                  <span className="tr-step-full">{name}</span><span className="tr-step-short">{shortName}</span>
                 </button>
               </li>
             );
@@ -666,6 +771,9 @@ export default function Tracer({ versionId }: { versionId: string }) {
             </label>
           </>
         )}
+        {!readOnly && Boolean(floor?.spaces.length) && (
+          <Button size="sm" variant="secondary" loading={studioBusy} onClick={() => void open3DStudio()}>가구 배치 편집</Button>
+        )}
         {readOnly && version.status === "approved" && (
           <>
             <Button size="sm" variant="primary" icon={<Sparkles className="et-ico" />} loading={studioBusy} onClick={() => void open3DStudio()}>
@@ -682,10 +790,12 @@ export default function Tracer({ versionId }: { versionId: string }) {
         <section className="ed-canvas et-canvas tr-canvas" aria-label="도면 캔버스">
           <PlanCanvas
             floor={floor}
+            version={version}
             editor={editor}
             dxf={dxf}
             imageUrl={imageUrl}
             tool={readOnly ? "select" : tool}
+            draft={boundary} setDraft={editBoundary} closeDraft={finishBoundary}
             selection={selection}
             readOnly={readOnly}
             measuredRefs={measuredRefs}
@@ -703,7 +813,7 @@ export default function Tracer({ versionId }: { versionId: string }) {
             <CanvasOverlay position="tl" className="tr-tools">
               <div role="toolbar" aria-label="그리기 도구" aria-orientation="vertical">
                 {TOOLS.map(([id, label, Icon]) => (
-                  <IconButton key={id} size="sm" icon={<Icon className="et-ico" />} label={label} aria-pressed={tool === id} className={tool === id ? "tr-tool--on" : undefined} onClick={() => setTool(id)} />
+                  <IconButton key={id} size="sm" icon={<Icon className="et-ico" />} label={label} aria-pressed={tool === id} className={tool === id ? "tr-tool--on" : undefined} onClick={() => selectTool(id)} />
                 ))}
               </div>
             </CanvasOverlay>
@@ -736,10 +846,18 @@ export default function Tracer({ versionId }: { versionId: string }) {
             </CanvasOverlay>
           )}
 
-          {floor.spaces.length === 0 && !readOnly && !underlay && (
+          {floor.spaces.length === 0 && tool === "select" && !readOnly && !underlay && (
             <div className="tr-start et-card">
               <div className="et-card__body">
-                <TapeStart onCreate={createFromTape} onShapeOnly={quickRect} />
+                {venue.venue_type === "outdoor" ? <div className="site-start">
+                  <img src="/design/hillside-garden.jpg" alt="" width={480} height={188} />
+                  <h2>야외 부지 만들기</h2><p>경계점과 높이를 담은 측량 파일로 부지의 외곽선과 지형을 함께 만드세요.</p>
+                  <button type="button" className="et-btn et-btn--primary" onClick={()=>setSiteImportOpen(true)}>측량 CSV로 부지 만들기</button>
+                </div> : <><TapeStart onCreate={createFromTape} onShapeOnly={quickRect} />
+                  <LinkButton onClick={()=>setSiteImportOpen(true)}>측량 CSV로 부지 만들기</LinkButton></>}
+                <LinkButton onClick={() => { if (venue.venue_type === "outdoor") setBoundaryKind("outdoor"); selectTool("space"); }}>
+                  {venue.venue_type === "outdoor" ? "변 길이·방향으로 다각형 그리기" : "벽 길이·방향으로 다각형 그리기"}</LinkButton>
+                {venue.venue_type === "outdoor" && <details className="site-tape"><summary>실내 부속 건물 실측 입력</summary><TapeStart onCreate={createFromTape} onShapeOnly={quickRect}/></details>}
                 <p className="et-caption et-muted" style={{ margin: "12px 0 0" }}>
                   도면 파일이 있나요? DXF, CAD에서 내보낸 PDF, 고해상도 이미지 순으로 정확합니다. <LinkButton onClick={() => setGuideOpen(true)}>업로드 주의사항 보기</LinkButton>
                 </p>
@@ -801,14 +919,51 @@ export default function Tracer({ versionId }: { versionId: string }) {
           footer={
             tab === "review" && !readOnly ? (
               <div className="et-stack" style={{ gap: 6 }}>
-                {approveReason && <p className="et-caption et-muted" style={{ margin: 0 }}>{approveReason}</p>}
-                <Button variant="primary" className="et-btn--block" icon={<BadgeCheck className="et-ico" />} disabled={!canApprove || busy} onClick={() => void approve()}>
-                  이 내용으로 승인
-                </Button>
+                {approveReason && <p id="approval-requirements" role="status" className="et-caption et-muted" style={{ margin: 0 }}>{approveReason}</p>}
+                {nextModel && quality?.tier && report?.compiled_ok && saveState === "saved" ?
+                  <Button variant="primary" className="et-btn--block" loading={busy} icon={<Box className="et-ico" />}
+                    onClick={() => nextModel.id === floor.id ? void compile() : void switchFloor(nextModel.id)}>
+                    {nextModel.id === floor.id ? "3D 모델 만들고 확인" : nextModel.name + " 검수 열기"}
+                  </Button> :
+                  <Button variant="primary" className="et-btn--block" icon={<BadgeCheck className="et-ico" />} aria-describedby={approveReason ? "approval-requirements" : undefined} disabled={!canApprove || busy} onClick={() => void approve()}>
+                    {quality?.tier === "basic" ? "배치용으로 승인" : "공간 승인"}
+                  </Button>}
               </div>
+            ) : version.status==="approved" && returnDesign?.version===versionId ? (
+              <Button variant="primary" className="et-btn--block" loading={studioBusy} onClick={() => void returnToEvent()}>
+                행사 만들기 계속
+              </Button>
             ) : undefined
           }
         >
+          <details className="tr-floor-options" open={tab === "props"}>
+          <summary hidden={tab === "props"}>층 설정 · {floor.name}{version.floors.length > 1 ? ` (전체 ${version.floors.length}층)` : ""}</summary>
+          <PlanFloors floors={version.floors} selected={floor.id} readOnly={readOnly}
+            disabled={busy || saveState === "saving"} onSelect={id => void switchFloor(id)}
+            onEdit={(name, elevation) => {
+              if (!name || version.floors.some(f => f.id !== floor.id && f.name.toLowerCase() === name.toLowerCase())) {
+                toast.error("다른 층과 구별되는 층 이름을 입력하세요.");
+                return;
+              }
+              changeFloor({ ...floor, name, elevation_m: elevation });
+            }}
+            onAdd={(name, elevation) => void switchFloor(null, name, elevation)} />
+          <PlanConnections version={version} floorId={floor.id} disabled={busy || saveState === "saving"} readOnly={readOnly}
+            onSave={async links => {
+              setBusy(true);
+              try {
+                if (saveState !== "saved" && !(await flush())) return false;
+                absorb(await api.saveConnections(versionId, revision.current, links, floor.id));
+                toast.success("층간 통로를 저장했습니다.");
+                return true;
+              } catch (caught) {
+                toast.error(message(caught, "통로를 저장하지 못했습니다."));
+                return false;
+              } finally {
+                setBusy(false);
+              }
+            }} />
+          </details>
           <div className="tr-panel-tabs">
             <Tabs
               label="패널"
@@ -824,16 +979,22 @@ export default function Tracer({ versionId }: { versionId: string }) {
           {tab === "props" && (
             <div className="tr-panel-body">
               {planMeta && <PlanNotice meta={planMeta} onGuide={() => setGuideOpen(true)} onImport={() => void importDraft()} busy={busy} readOnly={readOnly} />}
-              <Inspector
+              {tool === "space" && !readOnly ? <><BoundarySketch points={boundary} onPoints={editBoundary}
+                kind={boundaryKind} onKind={setBoundaryKind} onFinish={finishBoundary} problem={boundaryError} />
+                {boundaryKind === "outdoor" && boundary.length === 0 && <Button variant="secondary" onClick={()=>setSiteImportOpen(true)}>측량 CSV로 부지 만들기</Button>}
+                </> : <Inspector
                 floor={floor}
                 selection={selection}
                 measurements={measurements}
                 readOnly={readOnly}
-                onFloor={(next) => changeFloor(next)}
+                onFloor={(next, ref) => changeFloor(next, true, ref)}
+                surveyReference={editor.survey_reference}
+                surveyCsvUrl={(zone, crs, height, perimeter) => api.surveyCsvUrl(versionId, floor.id, zone, crs, height, perimeter)}
+                previewSurvey={(boundary, points, frame) => api.previewSurvey(versionId, floor.id, boundary, points, frame)}
                 onSelect={setSelection}
                 onMeasure={setMeasure}
                 onRemoved={(what) => toast.success(`${what}을(를) 삭제했습니다`, { action: { label: "실행 취소", onClick: () => history(undoStack, redoStack) } })}
-              />
+              />}
               {dxf && dxf.polygons.length > 0 && !readOnly && (
                 <section className="et-stack" style={{ marginTop: 16 }}>
                   <div className="et-label">도면 외곽선 (공간 후보)</div>
@@ -859,33 +1020,53 @@ export default function Tracer({ versionId }: { versionId: string }) {
             <div className="tr-panel-body et-stack">
               <section className="et-stack" style={{ gap: 8 }}>
                 <div className="et-row">
-                  <span className="et-label">공간 등급</span>
-                  <Badge tone={quality.tier ? "info" : "neutral"}>{quality.tier === "standard" ? "Standard" : quality.tier === "basic" ? "Basic" : "등급 없음"}</Badge>
+                  <span className="et-label">{version.floors.length > 1 ? "현재 층 검수" : "공간 검수"}</span>
+                  <Badge tone={quality.tier ? "info" : "neutral"}>{quality.tier === "standard" ? "군중 분석 가능" : quality.tier === "basic" ? "배치만 가능" : "치수·출입구 확인 필요"}</Badge>
                 </div>
-                <p className="et-caption et-muted" style={{ margin: 0 }}>
-                  {quality.tier === "standard"
-                    ? "동선, 혼잡, 대기열 분석을 사용할 수 있습니다."
-                    : quality.tier === "basic"
-                      ? "3D 보기와 단순 배치만 가능합니다. 혼잡·대기 수치는 제공되지 않습니다."
-                      : "Basic 조건을 채워야 승인할 수 있습니다."}
-                </p>
-                <Progress done={passedChecks} total={quality.checks.length} label={`검수 ${passedChecks}/${quality.checks.length}`} />
+                {!readOnly && floor.spaces.length > 1 && !measurements.length && (
+                  <Button variant="secondary" onClick={() => {
+                    const space = floor.spaces[0];
+                    const points = space.boundary as Point[];
+                    const lengths = points.map((point, i) => dist(point, points[(i + 1) % points.length]));
+                    const index = lengths.reduce((longest, length, i) => length > lengths[longest] ? i : longest, 0);
+                    setTool("select");
+                    setSelection({ kind: "edge", id: space.id, index });
+                    setTab("props");
+                  }}>첫 공간의 긴 벽 실측값 입력</Button>
+                )}
+                {!readOnly && floor.spaces.length===1 && !measurements.length && (
+                  <DrawingReview key={floor.id} space={floor.spaces[0]} openings={floor.openings??[]} busy={busy||saveState==="saving"}
+                    apply={async result=>{
+                      setBusy(true);
+                      try{
+                        if(!floor.openings?.length)changeFloor({...floor,openings:result.openings});
+                        if(!await flush())throw Error("도면 저장 후 다시 시도하세요.");
+                        const next=await api.saveMeasurements(versionId,result.measurements,floorId);
+                        absorb(next);setMeasurements(next.measurements);
+                        toast.success("도면 치수와 출입구를 저장했습니다.");
+                      }finally{setBusy(false);}
+                    }}/>
+                )}
+                {measurements.some(m=>m.method==="drawing") && <p className="et-caption">도면에서 확인한 치수 {measurements.filter(m=>m.method==="drawing").length}개</p>}
+                <details className="drawing-review">
+                <summary>{quality.checks.length === passedChecks ? `완료한 검수 ${passedChecks}개` : `군중 분석까지 ${quality.checks.length - passedChecks}개 남음`}</summary>
                 <ul className="ed-checks">
-                  {quality.checks.map((check) => (
+                  {[...quality.checks].sort((a,b)=>Number(a.ok)-Number(b.ok)).map((check) => (
                     <li key={check.id}>
                       {check.ok ? <Check className="et-ico et-ico--sm ed-ok" aria-hidden="true" /> : <Circle className="et-ico et-ico--sm et-muted" aria-hidden="true" />}
                       <span>
-                        {check.label}
+                        {measurements.some(m=>m.method==="drawing")?check.label.replace("실측","치수 확인").replace("실내 공간의 천장 높이 치수 확인","실내 천장 높이 확인"):check.label}
                         <span className="et-sr">{check.ok ? " (충족)" : " (미충족)"}</span>
                       </span>
-                      {check.tier === "standard" && <Badge size="sm">Standard</Badge>}
                     </li>
                   ))}
                 </ul>
+                {!readOnly && quality.tier !== "standard" && <Button size="sm" onClick={()=>setTab("props")}>도면에서 치수·출입구 편집</Button>}
+                </details>
               </section>
 
               <section className="et-stack" style={{ gap: 8 }}>
-                <div className="et-label">호스트 확인</div>
+                <div className="et-label">시설·통로 확인</div>
                 <Checkbox
                   label="기둥과 고정 시설을 빠짐없이 표시했습니다"
                   disabled={readOnly}
@@ -904,7 +1085,7 @@ export default function Tracer({ versionId }: { versionId: string }) {
                 <section className="et-stack" style={{ gap: 8 }}>
                   <div className="et-row">
                     <span className="et-label">
-                      <Term definition="도면에서 계산한 치수와 줄자로 잰 치수의 차이입니다. 허용 오차는 5cm와 1% 중 큰 값입니다.">실측 대조</Term>
+                      <Term definition="모델에서 계산한 치수와 등록한 도면 또는 실측 기준값의 차이입니다. 허용 오차는 5cm와 1% 중 큰 값입니다.">치수 대조</Term>
                     </span>
                     <span className="et-caption et-muted et-num">최대 잔차 {quality.max_residual_m == null ? "–" : `${fmtNum(quality.max_residual_m * 100, 1)}cm`}</span>
                   </div>
@@ -919,7 +1100,7 @@ export default function Tracer({ versionId }: { versionId: string }) {
                         <tr>
                           <th>대상</th>
                           <th className="n">도면</th>
-                          <th className="n">실측</th>
+                          <th className="n">기준값</th>
                           <th className="n">잔차</th>
                         </tr>
                       </thead>
@@ -928,7 +1109,7 @@ export default function Tracer({ versionId }: { versionId: string }) {
                           const residual = r.modelled_m == null ? null : (r.measured_m - r.modelled_m) * 100;
                           return (
                             <tr key={r.target_ref} className={r.ok ? undefined : "is-selected"}>
-                              <td title={r.target_ref}>{r.target_ref.split("/")[0]}</td>
+                              <td title={r.target_ref}>{r.target_ref.startsWith("opening/")?"문 폭":r.target_ref.endsWith("/ceiling")?"천장":r.target_ref.includes("/edge/")?"벽 "+(Number(r.target_ref.split("/").at(-1))+1):"통로"}</td>
                               <td className="n">{r.modelled_m?.toFixed(2) ?? "–"}m</td>
                               <td className="n">{r.measured_m.toFixed(2)}m</td>
                               <td className="n">
@@ -962,12 +1143,7 @@ export default function Tracer({ versionId }: { versionId: string }) {
               )}
 
               <section className="et-stack" style={{ gap: 8 }}>
-                <div className="et-label">3D 공간 참고 자료 (영상 · 사진)</div>
-                <p className="et-caption et-muted" style={{ margin: 0 }}>
-                  도면과 함께 내부를 찍은 영상·사진을 모아두면 3D 공간 제작과 인테리어·가구 배치에 참고할 수 있습니다. 영상{" "}
-                  {venue.assets.filter((a) => a.kind.startsWith("video_")).length}개 · 사진{" "}
-                  {venue.assets.filter((a) => a.kind === "photo_ref").length}장
-                </p>
+                <div className="et-label">참고 자료 · 영상 {venue.assets.filter((a) => a.kind.startsWith("video_")).length}개 · 사진 {venue.assets.filter((a) => a.kind === "photo_ref").length}장</div>
                 <div className="et-row">
                   <label className={cx("et-btn et-btn--secondary et-btn--sm tr-file", busy && "is-busy")}>
                     <Video className="et-ico et-ico--sm" aria-hidden="true" /> 영상 첨부
@@ -1004,24 +1180,29 @@ export default function Tracer({ versionId }: { versionId: string }) {
                   <Button icon={<Box className="et-ico" />} loading={busy} onClick={() => void compile()}>
                     3D 모델 생성·확인
                   </Button>
-                  {version.status === "approved" && (
+                  {Boolean(floor?.spaces.length) && (
                     <Button variant="primary" icon={<Sparkles className="et-ico" />} loading={studioBusy} onClick={() => void open3DStudio()}>
                       3D 공간 꾸미기 · 배치
                     </Button>
                   )}
                 </div>
-                <p className="et-caption et-muted" style={{ margin: 0 }}>
-                  {version.status === "approved"
-                    ? "3D 공간에 의자·테이블·소파·조명·커스텀 .glb를 검색·드래그해 배치하고 저장한 뒤 행사 시뮬레이션과 둘러보기에 바로 쓸 수 있습니다."
-                    : "승인 전에 3D 모델을 생성해 확인하세요. 승인 완료 후 3D 공간 꾸미기·가구 배치를 바로 시작할 수 있습니다."}
-                </p>
               </section>
             </div>
           )}
         </SidePanel>
       </div>
 
-      {previewUrl && <GlbPreview url={previewUrl} versionId={versionId} onClose={() => setPreviewUrl(null)} />}
+      {siteImportOpen && !readOnly && <SiteSurveyImport key={floor.id} versionId={versionId} floorId={floor.id} elevation={floor.elevation_m}
+        reference={editor.survey_reference} emptyPlan={!floor.spaces.length && !underlay} close={()=>setSiteImportOpen(false)}
+        apply={({site, reference}, name, source)=>{
+          const id = newId("sp"), terrainId = newId("terrain");
+          changeFloor({...floor, spaces: [...floor.spaces, {id, name, kind:"outdoor", boundary:site.boundary,
+            ceiling_m:3, clear_height_m:2.8, source}],
+            floor_zones:[...(floor.floor_zones ?? []), {id:terrainId, kind:name+" 지형", boundary:site.boundary,
+              survey:site.survey, level_m:0, source, walkable:true}]}, true, reference);
+          setSiteImportOpen(false); editBoundary([]); setTool("select"); setSelection({kind:"space",id}); setTab("props");
+        }} />}
+      {preview && <GlbPreview url={preview.url} doors={preview.doors} versionId={versionId} floorId={floorId} onClose={() => setPreview(null)} />}
       {guideOpen && <UploadGuide onClose={() => setGuideOpen(false)} />}
     </div>
   );

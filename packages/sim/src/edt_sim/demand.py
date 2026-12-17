@@ -115,6 +115,7 @@ def _agent(demand, profile, rng, arrival, departure, discoverable, sessions, pla
         free_visits=frozenset(wishes),
         interest=interest,
         profile_id=profile.id,
+        dwell_factor=profile.dwell_factor,
         browse_factor=profile.browse_speed_factor,
         budgeted=budgeted,
         programs_seen={s["key"] for s in sessions},

@@ -1,5 +1,12 @@
 import type { Calibration } from "@/lib/plan-types";
-import type { Opening, Point, RectFootprint, Space } from "@/lib/api";
+import type { Floor, LayoutObject, Opening, Point, RectFootprint, Space } from "@/lib/api";
+
+/** Axis dimensions used to fit a 3D model; the saved footprint keeps its original shape. */
+export function modelBounds(fp: Exclude<LayoutObject["footprint"], { shape: "polygon" }>): RectFootprint {
+  if (fp.shape === "rect") return fp;
+  const diameter = fp.radius_m * 2;
+  return { shape: "rect", center: fp.center, size: [diameter, diameter], rotation_deg: 0 };
+}
 
 export const dist = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const round3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -33,6 +40,36 @@ export function edgeOf(boundary: Point[], index: number): [Point, Point] {
   return [boundary[index], boundary[(index + 1) % boundary.length]];
 }
 
+export function pointAlongBearing(start: Point, metres: number, degrees: number): Point {
+  const radians = degrees * Math.PI / 180;
+  return roundPoint([start[0] + metres * Math.cos(radians), start[1] + metres * Math.sin(radians)]);
+}
+
+/** Validate a simple closed ring on the same millimetre grid as the saved drawing. */
+export function ringProblem(points: Point[]): string | null {
+  if (points.length < 3) return "서로 다른 꼭짓점을 세 개 이상 지정하세요.";
+  if (points.some(p => !p.every(Number.isFinite))) return "좌표를 유한한 숫자로 입력하세요.";
+  if (new Set(points.map(p => p.join(","))).size !== points.length) return "같은 위치에 꼭짓점이 두 개 있습니다.";
+  const cross = (a: Point, b: Point, c: Point) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const apart = (a: number, b: number, c: number, d: number) => Math.max(a, b) < Math.min(c, d) || Math.max(c, d) < Math.min(a, b);
+  for (let i = 0; i < points.length; i++) {
+    const [a, b] = edgeOf(points, i);
+    const next = points[(i + 2) % points.length];
+    if (Math.abs(cross(a, b, next)) < 1e-10 && (a[0] - b[0]) * (next[0] - b[0]) + (a[1] - b[1]) * (next[1] - b[1]) > 0) {
+      return `${i + 1}번 변에서 경계가 되짚어 겹칩니다.`;
+    }
+    for (let j = i + 2; j < points.length; j++) {
+      if (i === 0 && j === points.length - 1) continue; // neighbouring edges share one end
+      const [c, d] = edgeOf(points, j);
+      if (apart(a[0], b[0], c[0], d[0]) || apart(a[1], b[1], c[1], d[1])) continue;
+      if (cross(a, b, c) * cross(a, b, d) <= 0 && cross(c, d, a) * cross(c, d, b) <= 0) {
+        return `${i + 1}번 변과 ${j + 1}번 변이 만납니다. 마지막 점을 되돌려 경계를 수정하세요.`;
+      }
+    }
+  }
+  return Math.abs(signedArea(points)) < 1e-9 ? "면적이 생기도록 방향이 다른 변을 추가하세요." : null;
+}
+
 export type DoorFrame = { start: Point; end: Point; dir: Point; normal: Point; length: number };
 
 /** 문의 양 끝과 공간 바깥쪽 법선. 서버의 door_frame과 같은 계산입니다. */
@@ -45,6 +82,33 @@ export function doorFrame(boundary: Point[], opening: Pick<Opening, "edge_index"
   const start: Point = [a[0] + dir[0] * opening.offset_m, a[1] + dir[1] * opening.offset_m];
   const end: Point = [start[0] + dir[0] * opening.width_m, start[1] + dir[1] * opening.width_m];
   return { start, end, dir, normal: [dir[1], -dir[0]], length };
+}
+
+/** 유리 중심을 해당 GLB의 외벽 가운데에 맞춘다. */
+export function photoWindowFrames(
+  floor: Pick<Floor, "openings" | "spaces" | "wall_thickness_m">,
+  drawings = false,
+  cutFrontY?: number,
+) {
+  const half=(floor.wall_thickness_m ?? .2)/2;
+  return (floor.openings ?? []).flatMap(o => {
+    if ((!o.photo_candidate && !(drawings && o.source==="drawing")) || o.kind !== "window" || o.passable) return [];
+    const space = floor.spaces.find(s => s.id === o.space_id);
+    const frame = space && doorFrame(space.boundary as Point[], o);
+    const base = o.sill_m ?? 0;
+    if (!space || !frame || o.offset_m < 0 || o.width_m <= 0 || o.offset_m + o.width_m > frame.length + 1e-9 ||
+      base < 0 || o.height_m <= 0 || base + o.height_m > space.ceiling_m + 1e-9) return [];
+    // The editor removes the near wall above the cut. Its glazing must
+    // disappear with it, while the plan and the walking view keep every pane.
+    if (cutFrontY !== undefined && Math.abs(frame.start[1] - cutFrontY) < .001 &&
+      Math.abs(frame.end[1] - cutFrontY) < .001) return [];
+    return [{
+      x: (frame.start[0] + frame.end[0]) / 2 + half * frame.normal[0],
+      y: (frame.start[1] + frame.end[1]) / 2 + half * frame.normal[1],
+      yaw: Math.atan2(frame.dir[1], frame.dir[0]),
+      width: o.width_m, height: o.height_m, base, ceiling: space.ceiling_m,
+    }];
+  });
 }
 
 export type EdgeHit = { space: Space; index: number; along: number; length: number; distance: number };

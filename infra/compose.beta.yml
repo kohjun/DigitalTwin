@@ -1,0 +1,26 @@
+# Apply after compose.pilot.yml. Use separate beta secrets, backup directory and storage.
+name: groundplan-beta
+
+x-beta-image: &beta-image groundplan-local/backend:${GROUNDPLAN_RELEASE:-beta}
+
+services:
+  migrate:
+    image: *beta-image
+  api:
+    image: *beta-image
+    environment:
+      EDT_PRIVATE_BETA: "1"
+      EDT_LOCAL_STUDIO: "0"
+    # Keep URLs, session identifiers and invitation tokens out of access logs.
+    command: ["uvicorn", "edt_api.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "4320", "--no-access-log"]
+  worker:
+    image: *beta-image
+    environment:
+      EDT_LOCAL_STUDIO: "0"
+  backup:
+    image: *beta-image
+  web:
+    image: groundplan-local/web:${GROUNDPLAN_RELEASE:-beta}
+  edge:
+    volumes:
+      - ./Caddyfile.beta:/etc/caddy/Caddyfile:ro

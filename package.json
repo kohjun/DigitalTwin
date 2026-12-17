@@ -3,6 +3,8 @@
   "private": true,
   "packageManager": "pnpm@9.0.0",
   "scripts": {
+    "cleanup": "node apps/web/scripts/cleanup.mjs",
+    "test:cleanup": "node --test apps/web/scripts/cleanup.test.mjs",
     "dev": "pnpm --filter web dev",
     "typecheck": "pnpm --filter web typecheck",
     "gen:api": "uv run edt-api-openapi && pnpm --filter @edt/api-types generate"

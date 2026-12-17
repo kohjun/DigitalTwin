@@ -10,36 +10,18 @@ import ezdxf
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_raw
 import pytest
-from alembic import command
-from alembic.config import Config
 from edt_api.main import create_app
 from edt_api.settings import Settings
 from fastapi.testclient import TestClient
 from PIL import Image
-from sqlalchemy import create_engine, text
 
 ROOT = Path(__file__).parents[3]
-ADMIN_URL = "postgresql+psycopg://edt:edt@127.0.0.1:5445/postgres"
-TEST_URL = "postgresql+psycopg://edt:edt@127.0.0.1:5445/digitaltwin_test"
 SAMPLE = json.loads((ROOT / "fixtures" / "venues" / "sample_hall" / "venue.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module")
-def database():
-    admin = create_engine(ADMIN_URL, isolation_level="AUTOCOMMIT")
-    with admin.connect() as connection:
-        connection.execute(text("DROP DATABASE IF EXISTS digitaltwin_test WITH (FORCE)"))
-        connection.execute(text("CREATE DATABASE digitaltwin_test"))
-    admin.dispose()
-    config = Config(str(ROOT / "apps" / "api" / "alembic.ini"))
-    config.set_main_option("sqlalchemy.url", TEST_URL)
-    command.upgrade(config, "head")
-    return TEST_URL
-
-
-@pytest.fixture(scope="module")
-def client(database, tmp_path_factory):
-    app = create_app(Settings(database_url=database, storage_dir=tmp_path_factory.mktemp("storage")))
+def client(database_url, tmp_path_factory):
+    app = create_app(Settings(database_url=database_url, storage_dir=tmp_path_factory.mktemp("storage")))
     with TestClient(app) as test_client:
         yield test_client
     app.state.engine.dispose()
@@ -106,7 +88,20 @@ def test_invalid_geometry_is_rejected(client):
 
 def test_approval_requires_a_current_3d_model(client):
     _, version = ready_version(client)
-    assert client.post(f"/v1/venue-versions/{version['id']}/approve").status_code == 422
+    url = f"/v1/venue-versions/{version['id']}"
+    floor_id = version["floors"][0]["id"]
+    assert version["unbuilt_floor_ids"] == [floor_id]
+    assert client.post(url + "/approve").status_code == 422
+    assert client.post(url + "/compile").json()["unbuilt_floor_ids"] == []
+    assert client.get(url).json()["unbuilt_floor_ids"] == []
+    geometry = version["geometry"]
+    geometry["floors"][0]["spaces"][0]["ceiling_m"] += 0.3
+    updated = client.put(url + "/geometry", json={
+        "revision": version["revision"], "geometry": geometry, "editor": version["editor"]
+    })
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["unbuilt_floor_ids"] == [floor_id]
+    assert client.post(url + "/approve").status_code == 422
 
 
 def test_compile_returns_a_downloadable_glb_and_is_cached(client):
@@ -118,6 +113,20 @@ def test_compile_returns_a_downloadable_glb_and_is_cached(client):
     glb = client.get(f"/v1/artifacts/{first['artifacts'][0]['id']}/content")
     assert glb.status_code == 200
     assert glb.content[:4] == b"glTF"
+
+
+def test_model_readiness_identifies_the_unbuilt_floor(client):
+    _, version = ready_version(client)
+    url = f"/v1/venue-versions/{version['id']}"
+    ground = version["floors"][0]["id"]
+    added = client.post(url + "/floors", json={"revision": version["revision"], "name": "2층", "elevation_m": 3.6})
+    added.raise_for_status()
+    upper = added.json()["geometry"]["floors"][0]["id"]
+    assert set(added.json()["unbuilt_floor_ids"]) == {ground, upper}
+    result = client.post(url + "/compile", params={"floor_id": ground})
+    result.raise_for_status()
+    assert result.json()["unbuilt_floor_ids"] == [upper]
+    assert client.get(url, params={"floor_id": upper}).json()["unbuilt_floor_ids"] == [upper]
 
 
 def test_approved_version_is_immutable_and_new_version_supersedes(client):
@@ -286,6 +295,35 @@ def test_dxf_upload_extracts_rooms_in_metres(client, tmp_path):
     assert preview["lines"] == [[0.0, 0.0, 20.0, 15.0]]
 
 
+@pytest.mark.parametrize(("code", "factor"), [(1, 0.0254), (2, 0.3048), (4, .001), (5, .01), (6, 1)])
+def test_source_dxf_matches_known_world_points_for_declared_units(tmp_path, code, factor):
+    from edt_api.design_examples import hotel_banquet
+    from edt_api.floorplan import parse_dxf
+    from edt_api.installation_dxf import installation_dxf
+    from edt_domain.layout_report import validate_layout
+    from edt_domain.schema import DxfReference
+    from edt_domain.walkthrough import geometry_digest
+
+    x, y = 11000.5, -3005.25
+    imported = ezdxf.new(units=code)
+    imported.modelspace().add_lwpolyline([(x,y), (x+9/factor,y), (x+9/factor,y+8/factor), (x,y+8/factor)], close=True)
+    path = tmp_path / "base.dxf"
+    imported.saveas(path)
+    ref = DxfReference.model_validate(parse_dxf(str(path))["cad_reference"])
+    geometry, layout = hotel_banquet()
+    floor = geometry.floors[0].model_copy(update={"cad_reference": ref})
+    assert geometry_digest(geometry) == geometry_digest(geometry.model_copy(update={"floors": [floor]}))
+    data = installation_dxf(floor, layout, validate_layout(geometry, layout, require_portals=False), "호텔", 0, source_coordinates=True)
+    result = ezdxf.read(io.StringIO(data.body.decode()))
+    assert result.units == code
+    ring = result.modelspace().query('LWPOLYLINE[layer=="INDOOR"]').first
+    assert ring.get_points("xy")[0] == pytest.approx((x,y))
+    assert ring.get_points("xy")[2] == pytest.approx((x+9/factor,y+8/factor))
+    circle = result.modelspace().query('CIRCLE[layer=="FURNITURE"]').first
+    assert tuple(circle.dxf.center)[:2] == pytest.approx((x+2.45/factor, y+4.8/factor))
+    assert circle.dxf.radius == pytest.approx(.9/factor)
+
+
 def hall_dxf(path):
     """CAD 관례를 흉내 낸 전시홀: mm 단위, 이중선 외벽(300), 창고 칸막이(150), 문 블록 3개, 기둥, 치수, 실 이름."""
     from shapely.geometry import box
@@ -325,6 +363,28 @@ def hall_dxf(path):
     document.saveas(path)
 
 
+def test_public_sample_returns_to_its_original_door_and_column(client):
+    sample = client.get("/v1/examples/plans/hall-cm.dxf")
+    sample.raise_for_status()
+    venue = new_venue(client)
+    asset = upload(client, venue, "hall-cm.dxf", sample.content, "application/dxf")
+    path = "/v1/venue-versions/" + venue["versions"][0]["id"]
+    imported = client.post(path + "/import-draft", json={"asset_id": asset["id"], "revision": 0}).json()
+    floor = imported["geometry"]["floors"][0]
+    assert floor["cad_reference"] == {"unit_code": 5, "origin": [3250, -812]}
+    assert len(floor["columns"]) == 1 and floor["openings"][0]["width_m"] == 1.6
+    layout = client.post(path + "/studio").json()["layout_id"]
+    response = client.get(f"/v1/layouts/{layout}/revisions/0/installation.dxf?coordinates=source")
+    response.raise_for_status()
+    result = ezdxf.read(io.StringIO(response.content.decode())).modelspace()
+    original = ezdxf.read(io.StringIO(sample.content.decode())).modelspace()
+    door = result.query('LINE[layer=="DOOR-OPEN"]').first
+    base = original.query("INSERT").first.dxf.insert
+    assert {tuple(door.dxf.start)[:2], tuple(door.dxf.end)[:2]} == {(base.x, base.y), (base.x + 160, base.y)}
+    column = result.query('LWPOLYLINE[layer=="FIXED"]').first
+    assert set(column.get_points("xy")) == set(original.query('LWPOLYLINE[layer=="COLUMN"]').first.get_points("xy"))
+
+
 def test_dxf_upload_builds_a_venue_draft_that_can_be_imported(client, tmp_path):
     hall_dxf(tmp_path / "hall.dxf")
     venue = new_venue(client)
@@ -337,6 +397,8 @@ def test_dxf_upload_builds_a_venue_draft_that_can_be_imported(client, tmp_path):
     imported = client.post(f"/v1/venue-versions/{version['id']}/import-draft", json={"asset_id": asset["id"], "revision": version["revision"]})
     assert imported.status_code == 200, imported.text
     result = imported.json()
+    assert result["geometry"]["floors"][0]["cad_reference"] == {"origin": [0, 0], "unit_code": 4}
+    assert result["editor"]["underlay"]["asset_id"] == asset["id"]
     floor = result["geometry"]["floors"][0]
     assert [s["name"] for s in floor["spaces"]] == ["전시홀 A", "창고"]
     roles = {o["width_m"]: (o["connects_to"], o["roles"]) for o in floor["openings"]}

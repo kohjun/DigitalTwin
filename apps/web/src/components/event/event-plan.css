@@ -1,0 +1,23 @@
+.event-plan, .event-plan fieldset, .event-plan-result { display: grid; gap: 10px; min-width: 0; margin: 0; }
+.event-plan fieldset { padding: 0; border: 0; }
+.event-plan legend { padding: 0 0 8px; font-weight: 700; }
+.event-plan-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.event-plan :is(.et-field, input, select) { min-width: 0; max-width: 100%; }
+.event-plan summary { cursor: pointer; font-weight: 600; padding-block: 6px; }
+.event-plan details[open] > .et-field { margin-block: 6px 10px; }
+.event-plan input:user-invalid { border-color: #aa3b20; }
+.event-plan small { font-size: 12px; line-height: 1.55; }
+.event-plan-result { background: var(--brand-50); color: var(--ui-ink); border-radius: 10px; padding: 12px; font-size: 13px; gap: 5px; line-height: 1.5; overflow-wrap: anywhere; }
+.event-plan-warning { color: #803d1d; border-top: 1px solid var(--ui-line); padding-top: 5px; }
+.event-plan-bin { display: grid; grid-template-columns: auto 1fr 52px; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.event-plan-bin strong { text-align: right; }
+.event-plan-bar { height: 6px; border-radius: 4px; background: #398061; }
+@media (pointer: coarse), (max-width: 560px) {
+  .event-plan :is(input, select, button, summary) { min-height: 48px; font-size: 1rem; }
+}
+
+.event-plan-profiles { display: flex; flex-wrap: wrap; gap: 2px 10px; word-break: keep-all; }
+.event-plan-profiles > :first-child { flex-basis: 100%; font-weight: 600; }
+.event-desk-fields { min-width: 0; margin: 0; padding: 10px; border: 1px solid var(--ui-line); border-radius: 6px; }
+.event-desk-fields > p { margin: 0 0 8px; }
+.event-desk-more > summary { padding-block: 12px; cursor: pointer; font-size: 13px; font-weight: 600; }

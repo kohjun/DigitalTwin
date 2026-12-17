@@ -1,0 +1,21 @@
+https://{$GROUNDPLAN_HOST} {
+    encode zstd gzip
+    handle /billing/return/* {
+        log_skip
+        uri query {
+            -authKey
+            -customerKey
+            -message
+        }
+        header >Referrer-Policy "no-referrer"
+        header >Cache-Control "no-store"
+        reverse_proxy web:4310
+    }
+    handle /api/v1/* {
+        uri strip_prefix /api
+        reverse_proxy api:4320
+    }
+    handle {
+        reverse_proxy web:4310
+    }
+}

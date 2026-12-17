@@ -62,6 +62,8 @@ def summarize_comparison(comparison: dict) -> dict:
         "b": comparison["b"],
         "same_scenario": comparison["same_scenario"],
         "paired_seeds": comparison["paired_seeds"],
+        "advice": comparison.get("advice"),
+        "layout_changes": comparison.get("layout_changes", [])[:12],
         "metrics": [
             {k: m[k] for k in ("key", "label", "a", "b", "difference", "b_better_runs", "b_worse_runs", "pairs")} for m in comparison["metrics"]
         ],

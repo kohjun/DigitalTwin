@@ -12,6 +12,7 @@ export type SceneObject = {
   label: string;
   polygon: PolygonData;
   height_m: number;
+  base_m?: number;
   blocks_walking?: boolean;
   center?: Coord;
   size?: Coord;
@@ -35,8 +36,11 @@ export type SceneZone = {
 };
 
 export type Scene = {
+  closed_doors?: import("./api").ClosedDoorPanel[];
   bounds: [number, number, number, number];
   walkable: PolygonData;
+  floor_panels?: PolygonData[];
+  floor_levels?: ({ id: string; boundary: Coord[]; walkable: boolean } & import("@/components/walkthrough/collision").FloorSurface)[];
   walls: PolygonData[];
   wall_height_m: number;
   fixed: { id: string; polygon: PolygonData; height_m: number }[];
@@ -110,7 +114,38 @@ export type DensityMeta = {
   frame_s: number;
 };
 
+export type EventInterval = {
+  agent: number;
+  start_s: number;
+  end_s: number;
+  state: string;
+  partner?: number | null;
+  yaw?: number | null;
+  seat_id?: string | null;
+  solo?: boolean;
+};
+
+/** Conversation is independent of posture. Members are zero-based participant indices. */
+export type EventChat = {
+  members: number[];
+  start_s: number;
+  end_s: number;
+  seated: boolean;
+};
+
+export type EventPlayback = {
+  start_s: number;
+  break_s: number;
+  resume_s: number;
+  end_s: number;
+  intervals: EventInterval[];
+  chats?: EventChat[];
+};
+
 export type Manifest = {
+  event?: EventPlayback;
+  conversations?: import("./groupTalk").Conversation[];
+  tour_object_ids?: string[];
   density?: DensityMeta | null;
   /** 고화질 Cycles 베이크 번들 슬러그(예: "demo-room"). 있으면 실사 3D 공간 위에 시뮬레이션을 올립니다. */
   bundle_slug?: string | null;
@@ -413,6 +448,11 @@ export const STATE_META: Record<string, { label: string; token: string; visible:
   queued: { label: "대기 줄", token: "density-3", visible: true, hex: "#f59e0b" },
   in_service: { label: "체험 · 이용 중", token: "success-text", visible: true, hex: "#0d9488" },
   lingering: { label: "관람 · 체류", token: "gray-500", visible: true, hex: "#64748b" },
+  to_seat: { label: "자리로 이동", token: "brand-600", visible: true, hex: "#916237" },
+  seated: { label: "착석", token: "brand-700", visible: true, hex: "#50381f" },
+  standing: { label: "입석", token: "gray-600", visible: true, hex: "#665d53" },
+  circulating: { label: "행사 중 이동", token: "brand-600", visible: true, hex: "#ba8c54" },
+  talking: { label: "대화 중", token: "brand-600", visible: true, hex: "#705331" },
   exiting: { label: "퇴장 중", token: "gray-700", visible: true, hex: "#334155" },
   gone: { label: "퇴장 완료", token: "gray-300", visible: false, hex: "#cbd5e1" },
 };

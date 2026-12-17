@@ -1,0 +1,119 @@
+name: groundplan-pilot
+
+x-backend: &backend
+  image: groundplan-local/backend:${GROUNDPLAN_RELEASE:-pilot}
+  build:
+    context: ..
+    dockerfile: infra/Dockerfile
+    target: backend
+  environment:
+    EDT_DATABASE_URL: postgresql+psycopg://groundplan@db:5432/${GROUNDPLAN_DATABASE:-groundplan}
+    EDT_DATABASE_PASSWORD_FILE: /run/secrets/app_password
+    EDT_STORAGE_DIR: /srv/files
+    EDT_PROP_CATALOG_DIR: /srv/catalog
+    EDT_WORKSPACE_UPLOAD_LIMIT_BYTES: ${EDT_WORKSPACE_UPLOAD_LIMIT_BYTES:-}
+    EDT_WORKSPACE_MONTHLY_RUN_LIMIT: ${EDT_WORKSPACE_MONTHLY_RUN_LIMIT:-}
+    EDT_BILLING_FREE_STORAGE_BYTES: ${EDT_BILLING_FREE_STORAGE_BYTES:-}
+    EDT_BILLING_FREE_MONTHLY_RUNS: ${EDT_BILLING_FREE_MONTHLY_RUNS:-}
+    EDT_WEB_ORIGINS: https://${GROUNDPLAN_HOST:-localhost}
+    EDT_SECURE_COOKIE: "1"
+  secrets: [app_password]
+  volumes: ["${GROUNDPLAN_STORAGE_MOUNT:-files}:/srv/files"]
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: groundplan
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_admin_password
+    secrets: [db_admin_password, app_password]
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./init-role.psql:/docker-entrypoint-initdb.d/10-groundplan.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "groundplan"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  migrate:
+    <<: *backend
+    command: ["alembic", "-c", "apps/api/alembic.ini", "upgrade", "head"]
+    depends_on:
+      db: {condition: service_healthy}
+  api:
+    <<: *backend
+    restart: unless-stopped
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4320/v1/health', timeout=4).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+  worker:
+    <<: *backend
+    restart: unless-stopped
+    command: ["edt-worker"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  backup:
+    <<: *backend
+    profiles: [backup]
+    command: ["python", "-m", "edt_api.backup_job", "/archive"]
+    restart: unless-stopped
+    stop_grace_period: 5m
+    volumes:
+      - "${GROUNDPLAN_STORAGE_MOUNT:-files}:/srv/files:ro"
+      - type: bind
+        source: ${GROUNDPLAN_BACKUP_DIR:-../var/release/backups}
+        target: /archive
+        bind: {create_host_path: false}
+    healthcheck:
+      test: ["CMD", "python", "-m", "edt_api.backup_job", "/archive", "--check"]
+      interval: 1m
+      timeout: 20s
+      retries: 2
+      start_period: 10m
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  web:
+    image: groundplan-local/web:${GROUNDPLAN_RELEASE:-pilot}
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: web
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4310/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  edge:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      GROUNDPLAN_HOST: ${GROUNDPLAN_HOST:-localhost}
+    ports:
+      - "${GROUNDPLAN_BIND:-127.0.0.1}:80:80"
+      - "${GROUNDPLAN_BIND:-127.0.0.1}:443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy_config:/config
+    depends_on:
+      web: {condition: service_healthy}
+      api: {condition: service_healthy}
+
+secrets:
+  app_password:
+    file: ${GROUNDPLAN_SECRETS_DIR:-../var/release/secrets}/app-password
+  db_admin_password:
+    file: ${GROUNDPLAN_SECRETS_DIR:-../var/release/secrets}/db-admin-password
+
+volumes:
+  database:
+  files:
+  certificates:
+  caddy_config:

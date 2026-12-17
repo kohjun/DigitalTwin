@@ -18,6 +18,8 @@ const SLUG = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 interface BundleCollision extends CollisionDoc {
   area_m2?: number;
   walkable_area_m2?: number;
+  walk_levels?: WalkthroughDoc["walk_levels"];
+  closed_doors?: WalkthroughDoc["closed_doors"];
 }
 
 interface BundleViewerConfig extends ViewerConfig {
@@ -82,10 +84,12 @@ export async function loadBundleSource(slug: string, options: { whitebox?: boole
   if (!isBundleSlug(slug)) throw new Error(`번들 이름이 올바르지 않습니다: ${slug}`);
   const base = `${BUNDLE_ROOT}${slug}/`;
   const manifest = await getJson<LightmapManifest>(`${base}lightmap_manifest.json`);
-  const [collision, config] = await Promise.all([
+  const [collision, config, summaries] = await Promise.all([
     getJson<BundleCollision>(`${base}${manifest.collision}`),
     getJson<BundleViewerConfig>(`${base}viewer_config.json`).catch(() => null),
+    listBundleSummaries(),
   ]);
+  const title = summaries.find(entry => entry.slug === slug)?.title ?? slug;
   const polygons = collision.polygons.map((p) => ({ outer: p.outer, holes: p.holes ?? [] }));
   const walk: WalkthroughDoc = {
     schema_version: "1.0",
@@ -96,9 +100,12 @@ export async function loadBundleSource(slug: string, options: { whitebox?: boole
     spawn: config?.spawn ? { pos: config.spawn.pos, heading_deg: config.spawn.heading_deg, space_id: "", via: [], label: config.spawn.label, mean_view_m: 0 } : null,
     bounds: config?.bounds ?? boundsOf(collision),
     geometry_sha256: "",
+    walk_levels: collision.walk_levels ?? [],
+    closed_doors: collision.closed_doors ?? [],
+    object_bases_m: {},
   };
   if (options.whitebox) {
-    return { glb: { static: `${base}whitebox.glb`, props: null }, assetBase: base, manifest: null, config, walk, title: `정적 번들 ${slug} · 화이트박스` };
+    return { glb: { static: `${base}whitebox.glb`, props: null }, assetBase: base, manifest: null, config, walk, title };
   }
   return {
     glb: { static: `${base}${manifest.glb.static}`, props: manifest.glb.props ? `${base}${manifest.glb.props}` : null },
@@ -106,7 +113,7 @@ export async function loadBundleSource(slug: string, options: { whitebox?: boole
     manifest,
     config,
     walk,
-    title: `정적 번들 ${slug}`,
+    title,
   };
 }
 
@@ -115,14 +122,17 @@ export async function loadBundleSource(slug: string, options: { whitebox?: boole
  * `bundle.json`의 `geometry_digest`가 API `walkthrough.geometry_sha256`과 같을 때만 반환합니다.
  * 번들이 없거나 해시가 다르면 null을 돌려주어 화이트박스로 안전하게 내려갑니다.
  */
-export async function resolveVenueBundle(versionId: string | undefined, geometrySha256: string): Promise<ResolvedVenueBundle | null> {
-  if (!versionId || !geometrySha256) return null;
+export async function resolveVenueBundle(versionId: string | undefined, digest: string | (() => Promise<string>)): Promise<ResolvedVenueBundle | null> {
+  if (process.env.NODE_ENV === "production" || !versionId || !digest) return null;
   try {
     const index = await getJson<{ bundles?: BundleIndexEntry[] }>(`${BUNDLE_ROOT}index.json`);
     const entry = (index.bundles ?? []).find((b) => b.venue_version_id === versionId && isBundleSlug(b.slug));
     if (!entry) return null;
     const base = `${BUNDLE_ROOT}${entry.slug}/`;
-    const meta = await getJson<BundleMeta>(`${base}bundle.json`);
+    const [meta, geometrySha256] = await Promise.all([
+      getJson<BundleMeta>(`${base}bundle.json`),
+      typeof digest === "string" ? digest : digest(),
+    ]);
     if (!meta.geometry_digest || meta.geometry_digest !== geometrySha256) {
       console.warn(
         `[walkthrough] 고화질 번들(${entry.slug})의 지오메트리 해시가 현재 공간 버전과 다릅니다` +
@@ -152,6 +162,7 @@ export async function resolveVenueBundle(versionId: string | undefined, geometry
 
 /** public/walkthrough/index.json(있으면)의 번들 목록. */
 export async function listBundles(): Promise<string[]> {
+  if (process.env.NODE_ENV === "production") return [];
   try {
     const index = await getJson<{ bundles?: BundleIndexEntry[] }>(`${BUNDLE_ROOT}index.json`);
     return (index.bundles ?? []).map((b) => b.slug).filter(isBundleSlug);
@@ -188,6 +199,7 @@ export async function loadBundleBySlug(slug: string): Promise<ResolvedVenueBundl
 
 /** 공간 목록·행사 카드에서 고화질 3D 번들 여부와 썸네일 URL을 빠르게 조회합니다. */
 export async function listBundleSummaries(): Promise<BundleSummary[]> {
+  if (process.env.NODE_ENV === "production") return [];
   try {
     const index = await getJson<{ bundles?: BundleIndexEntry[] }>(`${BUNDLE_ROOT}index.json`);
     return (index.bundles ?? [])

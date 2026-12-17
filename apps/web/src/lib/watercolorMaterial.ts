@@ -1,4 +1,6 @@
 "use client";
+import { walkColor, walkUniforms, walkFragment, walkFurnitureFragment } from "./walkSurface";
+import { localUniforms, reflectionGLSL } from "./walkReflections";
 
 /**
  * 60 FPS 건축 수채화(Architectural Ink & Wash) 셰이더 및 펜화 윤곽선 유틸리티.
@@ -44,7 +46,14 @@ export interface WatercolorPatchOptions {
   shadowTintMix?: number;
   /** 발광 포인트를 수채화 마커처럼 부드럽게 유지할지 여부 */
   preserveEmissive?: boolean;
+  /** Keep the generated room's direct lighting and surface relief under the wash. */
+  architectural?: boolean;
+  walk?: boolean;
 }
+
+// Non-serializable shader callbacks stay in the application. An issued GLB
+// stores just the numeric parameters needed by the versioned paint recipe.
+export const issuedPaint = new WeakMap<THREE.Material, WatercolorPatchOptions>();
 
 const NOISE_GLSL = /* glsl */ `
 float wcHash31(vec3 p) {
@@ -86,23 +95,39 @@ float wcWashNoise(vec3 p) {
  * - `InstancedMesh`(아바타), 프로시저럴 가구, 외부 TurboSquid/Blender GLB 모두 100% 호환됩니다.
  */
 export function patchWatercolorMaterial<T extends THREE.MeshStandardMaterial>(
+  material: T, options: WatercolorPatchOptions = {},
+): T {
+  return patchWatercolorV1(material,options);
+}
+
+// Keep this recipe readable for existing editions if the editor style changes.
+export function patchWatercolorV1<T extends THREE.MeshStandardMaterial>(
   material: T,
   options: WatercolorPatchOptions = {},
 ): T {
+  const walk=!!options.walk;
   const poolStrength = options.poolStrength ?? 0.24;
   const inkRim = options.inkRim ?? 0.0;
   const washNoise = options.washNoise ?? 0.12;
   const shadowTintMix = options.shadowTintMix ?? 0.44;
   const preserveEmissive = options.preserveEmissive ?? true;
+  issuedPaint.set(material,{walk,poolStrength,inkRim,washNoise,shadowTintMix,preserveEmissive,
+    architectural:!!options.architectural});
 
   // 플라스틱 광택 제거 — 무광 수채화지 질감으로 정규화
-  material.roughness = Math.max(0.84, material.roughness ?? 0.9);
-  material.metalness = Math.min(0.08, material.metalness ?? 0.04);
+  if(!walk) material.roughness = Math.max(0.84, material.roughness ?? 0.9);
+  if(!walk) material.metalness = Math.min(0.08, material.metalness ?? 0.04);
 
-  const cacheKey = `wc-std-v1-${poolStrength.toFixed(2)}-${inkRim.toFixed(2)}-${washNoise.toFixed(2)}-${shadowTintMix.toFixed(2)}-${preserveEmissive ? 1 : 0}`;
-  material.customProgramCacheKey = () => cacheKey;
+  const cacheKey = `wc-std-v1-${walk}-${poolStrength.toFixed(2)}-${inkRim.toFixed(2)}-${washNoise.toFixed(2)}-${shadowTintMix.toFixed(2)}-${preserveEmissive ? 1 : 0}`;
+  material.customProgramCacheKey = () => options.architectural ? cacheKey+"-room" : cacheKey;
 
-  material.onBeforeCompile = (shader) => {
+  material.onBeforeCompile = (shader,renderer) => {
+    if(walk){
+      Object.assign(shader.uniforms,localUniforms(renderer));
+      const ibl=THREE.ShaderChunk.envmap_physical_pars_fragment.replaceAll(
+        "textureLod( envMap,", "walkRadiance( vWcWorldPos, envMap,");
+      shader.fragmentShader=shader.fragmentShader.replace("#include <envmap_physical_pars_fragment>",ibl);
+    }
     shader.uniforms.uWcPaper = { value: new THREE.Color(WC_PALETTE.paperCream) };
     shader.uniforms.uWcShadowCool = { value: new THREE.Color(WC_PALETTE.shadowSlate) };
     shader.uniforms.uWcShadowWarm = { value: new THREE.Color(WC_PALETTE.shadowSepia) };
@@ -116,6 +141,17 @@ export function patchWatercolorMaterial<T extends THREE.MeshStandardMaterial>(
       .replace(
         "#include <common>",
         `#include <common>
+#ifdef WALK_CLOTH
+attribute vec3 walkLocal;
+varying vec2 vCloth;
+#endif
+#ifdef WALK_TOP
+attribute vec3 walkTop;
+varying vec3 vTop;
+#endif
+#ifdef WALK_PAPER
+varying vec2 vPrint;
+#endif
 varying vec3 vWcWorldPos;
 varying vec3 vWcWorldNormal;
 varying vec3 vWcViewDir;`,
@@ -123,6 +159,15 @@ varying vec3 vWcViewDir;`,
       .replace(
         "#include <project_vertex>",
         `#include <project_vertex>
+#ifdef WALK_CLOTH
+  vCloth = walkLocal.xz;
+#endif
+#ifdef WALK_TOP
+  vTop = walkTop;
+#endif
+#ifdef WALK_PAPER
+  vPrint = uv;
+#endif
 vec4 wcWp = vec4( transformed, 1.0 );
 #ifdef USE_INSTANCING
   wcWp = instanceMatrix * wcWp;
@@ -149,14 +194,24 @@ uniform float uWcPool;
 uniform float uWcInkRim;
 uniform float uWcNoise;
 uniform float uWcShadowMix;
+#ifdef WALK_PAPER
+varying vec2 vPrint;
+#endif
+#ifdef WALK_TOP
+varying vec3 vTop;
+#endif
+#ifdef WALK_CLOTH
+varying vec2 vCloth;
+#endif
 varying vec3 vWcWorldPos;
 varying vec3 vWcWorldNormal;
 varying vec3 vWcViewDir;
+${walk ? reflectionGLSL : ""}
 ${NOISE_GLSL}`,
       )
       .replace(
         "#include <tonemapping_fragment>",
-        `{
+        walk ? walkFurnitureFragment : `{
   vec3 wcN = normalize( vWcWorldNormal );
   vec3 wcV = normalize( vWcViewDir );
   float wcNoise = wcWashNoise( vWcWorldPos );
@@ -175,6 +230,7 @@ ${NOISE_GLSL}`,
   vec3 wcDarkWash = mix( wcBase * 0.72, wcBase * wcShadowTone * 1.18, uWcShadowMix );
   vec3 wcLightWash = mix( wcBase * 1.06, uWcPaper, 0.24 );
   vec3 wcColor = mix( wcDarkWash, wcLightWash, wcWash );
+  ${options.architectural ? "wcColor = mix(wcColor, gl_FragColor.rgb, 0.54);" : ""}
 
   // 미세 수채화 물감 번짐·종이 과립
   wcColor *= 1.0 + ( wcNoise - 0.5 ) * uWcNoise;
@@ -223,6 +279,9 @@ export function createWatercolorStandardMaterial(
  *   실시간 리매핑합니다.
  */
 export function createBakedWatercolorMaterial(options: {
+  scans?:import("./walkScans").WalkScans;
+  editable?: boolean;
+  walkSource?: THREE.MeshStandardMaterial;
   category: "floor" | "shell" | "fixture" | "lamp";
   lightMap: THREE.Texture | null;
   lightMapIntensity?: number;
@@ -247,9 +306,18 @@ export function createBakedWatercolorMaterial(options: {
     baseTint.lerp(lifted, 0.2);
   }
 
+  const source=options.walkSource;
+  if(source)baseTint.copy(walkColor(source.name,source.color));
   return new THREE.ShaderMaterial({
     name: `wc_baked_${category}`,
+    defines: options.editable ? { WC_EDITABLE: 1 } : {},
     uniforms: {
+      ...(source ? walkUniforms(source,options.scans) : {}),
+      ...(options.editable ? {
+        uStudioLight: { value: new THREE.Color(1,1,1) },
+        uStudioAccent: { value: 1 },
+        uFinish: { value: 0 },
+      } : {}),
       uBaseColor: { value: baseTint },
       uPaperColor: { value: new THREE.Color(WC_PALETTE.paperCream) },
       uWarmWash: { value: new THREE.Color(category === "floor" ? "#D6B58E" : "#DFC5A6") },
@@ -266,6 +334,7 @@ export function createBakedWatercolorMaterial(options: {
     },
     vertexShader: /* glsl */ `
       attribute vec2 uv1;
+      varying vec2 vStoneUv;
       varying vec2 vUv1;
       varying vec3 vWorldPos;
       varying vec3 vWorldNormal;
@@ -273,6 +342,7 @@ export function createBakedWatercolorMaterial(options: {
 
       void main() {
         vUv1 = uv1;
+        vStoneUv = uv;
         vec4 wp = modelMatrix * vec4(position, 1.0);
         vWorldPos = wp.xyz;
         vWorldNormal = normalize(mat3(modelMatrix) * normal);
@@ -294,6 +364,11 @@ export function createBakedWatercolorMaterial(options: {
       uniform float uPoolStrength;
       uniform float uNoiseStrength;
       uniform float uIsFloor;
+      #ifdef WC_EDITABLE
+        uniform vec3 uStudioLight;
+        uniform float uStudioAccent;
+        uniform float uFinish;
+      #endif
 
       varying vec2 vUv1;
       varying vec3 vWorldPos;
@@ -301,6 +376,7 @@ export function createBakedWatercolorMaterial(options: {
       varying vec3 vViewDir;
 
       ${NOISE_GLSL}
+      ${source ? reflectionGLSL+walkFragment : ""}
 
       void main() {
         vec3 N = normalize(vWorldNormal);
@@ -348,6 +424,25 @@ export function createBakedWatercolorMaterial(options: {
         col = mix(col, mix(col * 0.74, uInkColor, 0.16), clamp(pool, 0.0, 0.42));
 
         // NeutralToneMapping과의 일관성을 위해 감마 안전 출력
+        #ifdef WC_EDITABLE
+          // Only the design preview has material overrides. Keep the baked
+          // shadows and edge pigment instead of painting a flat colour overlay.
+          if (uFinish > 0.5) {
+            col = mix(col, uBaseColor * (0.54 + 0.58 * tone), 0.68);
+            if (uFinish > 1.5) {
+              vec2 uv = vWorldPos.xz;
+              if (uFinish < 2.5) {
+                float board = floor(uv.x * 4.0);
+                float streak = wcValueNoise(vec3(uv.x * 65.0, board, uv.y * 2.0));
+                col *= 0.91 + 0.13 * streak + 0.08 * fract(board * 0.618);
+              } else {
+                col *= 0.88 + 0.22 * wcValueNoise(vWorldPos * 3.5) + 0.08 * n;
+              }
+            }
+          }
+          col *= uStudioLight * (1.0 + (uStudioAccent - 1.0) * tone * tone * 0.35);
+        #endif
+        ${source ? "col = walkSurface(vWorldPos,N,V);" : ""}
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -388,7 +483,7 @@ export function createMergedInkEdges(
     if (exclude?.has(obj)) return;
     // 숨김 조상 아래의 천장 등은 제외
     for (let p: THREE.Object3D | null = obj; p && p !== root; p = p.parent) {
-      if (exclude?.has(p)) return;
+      if (!p.visible || exclude?.has(p)) return;
     }
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh || !mesh.geometry) return;
@@ -450,6 +545,7 @@ export function applyWatercolorToObject(
   } = options;
 
   const createdMaterials: THREE.Material[] = [];
+  const originals = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
 
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
@@ -467,7 +563,7 @@ export function applyWatercolorToObject(
           });
       if (tint) cloned.color.lerp(new THREE.Color(tint), 0.35);
       // 어두운 외부 모델 텍스처도 수채화지에 잘 녹도록 살짝 명도 리프트
-      cloned.color.lerp(new THREE.Color(WC_PALETTE.paperCream), 0.14);
+      if(!wcOptions?.walk) cloned.color.lerp(new THREE.Color(WC_PALETTE.paperCream), 0.14);
       if (opacity < 1) {
         cloned.transparent = true;
         cloned.opacity = opacity;
@@ -477,6 +573,7 @@ export function applyWatercolorToObject(
       return cloned;
     };
 
+    originals.set(mesh, mesh.material);
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(convert) : convert(mesh.material);
   });
 
@@ -494,6 +591,7 @@ export function applyWatercolorToObject(
         inkEdges.geometry.dispose();
         (inkEdges.material as THREE.Material).dispose();
       }
+      for (const [mesh, original] of originals) mesh.material = original;
       for (const m of createdMaterials) m.dispose();
     },
   };

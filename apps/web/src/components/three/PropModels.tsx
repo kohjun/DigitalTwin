@@ -2,24 +2,32 @@
 
 /**
  * 배치 편집기(LayoutScene)와 1·3인칭 둘러보기(LayoutObjects)가 함께 쓰는 3D 가구·소품 렌더러.
- * - 29종 내장 가구·소품 프리셋을 실제 3D 형상(본체 + 프레임/다리 + 발광 포인트)으로 생성합니다.
+ * - 내장 가구·소품 프리셋을 실제 3D 형상(본체 + 프레임/다리 + 발광 포인트)으로 생성합니다.
  * - 사용자가 업로드한 커스텀 .glb 모델(`model_asset_id`)은 GLTFLoader + isolate()로 캐시 오염 없이
  *   객체 크기(footprint.size × height_m)에 맞춰 바닥(y=0)에 정확히 올려 렌더합니다.
  */
 
-import { useLoader } from "@react-three/fiber";
 import type { ThreeEvent } from "@react-three/fiber";
-import { Component, Suspense, useEffect, useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import type { ReactNode } from "react";
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { api } from "@/lib/api";
 import type { LayoutObject, RectFootprint } from "@/lib/api";
+import { CatalogGlbProp } from "./CatalogGlbProp";
+import { matchCatalogProp, usePropCatalog } from "@/lib/propCatalog";
 import { findCatalogItem } from "@/lib/catalog";
-import { isolate } from "@/components/walkthrough/isolate";
+import { patchWatercolorMaterial } from "@/lib/watercolorMaterial";
+import { decorGeometry, decorShape, isDecor } from "./decorGeometry";
+import { lampTint } from "./decorLighting";
+import { bouncedColor, isRoomLamp, lampWhite, type RoomDesign, type Theme } from "./roomDesign";
+import { furnitureGeometry, furnitureLook, mergeParts } from "./furnitureGeometry";
+import { plantGeometry } from "./plantGeometry";
+import { interiorSurface, projectedSurface, surfaceMaps, type Surface } from "./interiorSurface";
 
 export interface PropStyle {
+  theme?: Theme;
+  surface?: Surface;
+  frame?: {roughness:number;metalness:number};
   body: string;
   accent: string;
   roughness: number;
@@ -50,6 +58,7 @@ const PRESET_STYLES: Record<string, PropStyle> = {
   dj_booth: { body: "#282e3b", accent: "#4c566a", roughness: 0.38, metalness: 0.28, glowColor: "#63b3ed", glowIntensity: 1.4 },
   photo_zone: { body: "#8c4e6b", accent: "#e8be7d", roughness: 0.48, metalness: 0.14, glowColor: "#ffd4a3", glowIntensity: 1.1 },
   food: { body: "#4f725c", accent: "#c79a63", roughness: 0.48, metalness: 0.12 },
+  bar_counter_oak: { body: "#986e50", accent: "#dabb8f", roughness: .62, metalness: .03 },
   arcade_machine: { body: "#313b59", accent: "#1e222b", roughness: 0.42, metalness: 0.2, glowColor: "#6ec3ff", glowIntensity: 1.6 },
   // entry
   reception: { body: "#3c5068", accent: "#d9a462", roughness: 0.45, metalness: 0.15, glowColor: "#f0c27b", glowIntensity: 0.7 },
@@ -58,7 +67,16 @@ const PRESET_STYLES: Record<string, PropStyle> = {
   rest_area: { body: "#486b5c", accent: "#8cb8a2", roughness: 0.85, metalness: 0 },
   hq: { body: "#4a535e", accent: "#c29258", roughness: 0.55, metalness: 0.15 },
   // decor
+  flush_light: { body: "#e7dccb", accent: "#ad9168", roughness: .44, metalness: .22, glowColor: "#ffe7c1", glowIntensity: 1.28 },
+  cove_light: { body: "#e5d7bc", accent: "#967649", roughness: .58, metalness: .17, glowColor: "#ffc579", glowIntensity: 1.7 },
+  pendant_lamp: { body: "#305953", accent: "#ae7943", roughness: .32, metalness: .31, glowColor: "#ffd391", glowIntensity: 1.55 },
+  wall_sconce: { body: "#514238", accent: "#bb884e", roughness: .42, metalness: .27, glowColor: "#ffcf8c", glowIntensity: 1.15 },
+  framed_art: { body: "#c56543", accent: "#293f3b", roughness: .87, metalness: 0, glowColor: "#f8e8c9", glowIntensity: 0 },
+  linen_curtain: { body: "#e4cfaf", accent: "#564031", roughness: .98, metalness: 0, glowColor: "#a47442", glowIntensity: 0 },
+  woven_rug: { body: "#b86146", accent: "#503d42", roughness: .98, metalness: 0, glowColor: "#f3ddac", glowIntensity: 0 },
+  bookcase: { body: "#996238", accent: "#364955", roughness: .74, metalness: .02, glowColor: "#e5c698", glowIntensity: 0 },
   plant_tall: { body: "#3f704d", accent: "#b89e82", roughness: 0.78, metalness: 0.02 },
+  plant_indoor: { body: "#3f704d", accent: "#b89e82", roughness: 0.78, metalness: 0.02 },
   floor_lamp: { body: "#2c2e33", accent: "#b89660", roughness: 0.38, metalness: 0.45, glowColor: "#ffcf8c", glowIntensity: 1.8 },
   screen: { body: "#1d222b", accent: "#434c5e", roughness: 0.28, metalness: 0.28, glowColor: "#5c8be6", glowIntensity: 1.1 },
   speaker: { body: "#262930", accent: "#4a4e57", roughness: 0.55, metalness: 0.22 },
@@ -73,12 +91,19 @@ export function presetOf(item: Pick<LayoutObject, "type" | "model_preset">): str
   return item.model_preset || item.type;
 }
 
-export function styleOfItem(item: Pick<LayoutObject, "type" | "model_preset" | "color">): PropStyle {
+export function styleOfItem(item: Pick<LayoutObject, "type" | "model_preset" | "color" | "model_asset_id" | "furniture_design"> & { id?:string }, design?: RoomDesign): PropStyle {
   const key = presetOf(item);
   const base = PRESET_STYLES[key] ?? PRESET_STYLES[item.type] ?? DEFAULT_STYLE;
+  const look = item.model_asset_id ? undefined : furnitureLook(key,design?.style,item.furniture_design);
+  if (look) return { ...look, body:bouncedColor(look.body,design), accent:bouncedColor(look.accent,design) };
   const catalogDefault = findCatalogItem(key)?.color;
-  const body = item.color || catalogDefault || base.body;
-  return { ...base, body };
+  // The bar's green catalog swatch denotes its program in the plan, not the oak stain.
+  const body = item.color || (key==="bar_counter_oak" ? base.body : catalogDefault || base.body);
+  if (design && isRoomLamp(item)) return { ...base, body,
+    glowColor:design.brightness_pct ? lampWhite(design) : "#b8af9f",
+    glowIntensity:(base.glowIntensity ?? 1)*design.brightness_pct/100 };
+  const tint = base.glowIntensity ? lampTint(item.id) : undefined;
+  return { ...base, body, glowColor:tint ?? base.glowColor };
 }
 
 function box(w: number, h: number, d: number, x: number, y: number, z: number): THREE.BufferGeometry {
@@ -100,21 +125,17 @@ function sphere(r: number, x: number, y: number, z: number, sx = 1, sy = 1, sz =
   return g;
 }
 
-export function mergeParts(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const normalized = parts.map((p) => {
-    const nonIdx = p.index ? p.toNonIndexed() : p;
-    // 모든 프리미티브 속성을 position + normal로 통일해 병합 실패를 원천 차단합니다.
-    for (const name of Object.keys(nonIdx.attributes)) {
-      if (name !== "position" && name !== "normal") nonIdx.deleteAttribute(name);
-    }
-    if (!nonIdx.attributes.normal) nonIdx.computeVertexNormals();
-    return nonIdx;
-  });
-  for (const p of parts) if (!normalized.includes(p)) p.dispose();
-  const merged = normalized.length === 1 ? normalized[0] : mergeGeometries(normalized, false);
-  for (const p of normalized) if (p !== merged) p.dispose();
-  if (!merged) throw new Error("소품 지오메트리 병합 실패");
-  return merged;
+export { mergeParts };
+
+/** 화면 발광면과 재생용 HTML이 동일한 실측 좌표를 사용한다. */
+export function screenPanel(w: number, d: number, h: number) {
+  const H = Math.max(h, 0.02);
+  const standH = Math.min(0.65, H * 0.28);
+  const panelH = Math.max(0.3, H - standH);
+  return {
+    standH, panelH, y: standH + panelH / 2, z: Math.max(0.03, d * 0.14),
+    width: Math.max(0.1, w) * 0.92, height: panelH * 0.86,
+  };
 }
 
 export interface PropParts {
@@ -127,11 +148,37 @@ export interface PropParts {
  * 로컬 좌표(바닥 y=0, 중심 x=0/z=0)에서 프리셋별 3D 가구·소품 형상을 만듭니다.
  */
 export function buildPropParts(preset: string, w: number, d: number, h: number): PropParts {
+  const decor = decorGeometry(preset, w, d, h);
+  if (decor) return { body: mergeParts(decor.body), accent: mergeParts(decor.accent), glow: mergeParts(decor.glow) };
+  if (preset === "dimension_block") {
+    return { body: new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), accent: null, glow: null };
+  }
   const W = Math.max(w, 0.1);
   const D = Math.max(d, 0.1);
   const H = Math.max(h, 0.02);
 
   switch (preset) {
+    case "bookcase": {
+      // Merge the frame and two sets of book spines into three reusable geometries.
+      const boards = [box(W, H, .07 * D, 0, H / 2, -.465 * D)];
+      const books: THREE.BufferGeometry[] = [], light: THREE.BufferGeometry[] = [];
+      const levels = Math.min(10, Math.max(2, Math.round(H / .35)));
+      const perRow = Math.min(27, Math.max(4, Math.round(W / .075)));
+      const dy = H / levels, dx = W * .94 / perRow;
+      for (const x of [-.485, .485]) boards.push(box(.03 * W, H, D, W * x, H / 2, 0));
+      for (let r = 0; r <= levels; r++) {
+        boards.push(box(W, dy * .09, D, 0, dy * (.045 + r * (1 - .09 / levels)), 0));
+        if (r === levels) break;
+        for (let i = 0; i < perRow; i++) {
+          const n = i * 11 + r * 7;
+          if (n % 17 === 0) continue;
+          const height = dy * (.52 + (n % 6) * .06);
+          (n % 5 < 2 ? light : books).push(box(dx * .9, height, D * .63,
+            -.47 * W + dx * (i + .5), dy * (r + .08) + height / 2, D * (.08 + (n % 3) * .025)));
+        }
+      }
+      return { body: mergeParts(boards), accent: mergeParts(books), glow: mergeParts(light) };
+    }
     case "chair_wood": {
       const seatH = H * 0.53;
       const seatT = Math.min(0.055, H * 0.07);
@@ -398,26 +445,10 @@ export function buildPropParts(preset: string, w: number, d: number, h: number):
       return { body, accent, glow };
     }
 
+    case "plant_indoor":
     case "plant_tall": {
-      const potH = H * 0.3;
-      const potR = Math.min(W, D) * 0.38;
-      const trunkH = H * 0.46;
-      const crownY = potH + trunkH * 0.82;
-      const r = Math.min(W, D) * 0.36;
-      // 잎사귀(본체 — 사용자가 녹색/단풍 등 톤 변경 가능)
-      const body = mergeParts([
-        sphere(r * 0.95, 0, crownY + r * 0.55, 0, 1.0, 1.15, 1.0),
-        sphere(r * 0.72, r * 0.52, crownY + r * 0.15, r * 0.32, 1.1, 0.9, 1.0),
-        sphere(r * 0.72, -r * 0.48, crownY + r * 0.22, -r * 0.28, 1.0, 0.95, 1.1),
-        sphere(r * 0.68, -r * 0.25, crownY - r * 0.12, r * 0.48, 1.1, 0.85, 1.0),
-        sphere(r * 0.64, r * 0.35, crownY - r * 0.1, -r * 0.44, 1.0, 0.85, 1.1),
-      ]);
-      // 화분 + 줄기(강조)
-      const accent = mergeParts([
-        cyl(potR, potR * 0.76, potH, 0, potH / 2, 0, 20),
-        cyl(potR * 0.14, potR * 0.18, trunkH, 0, potH + trunkH / 2, 0, 10),
-      ]);
-      return { body, accent, glow: null };
+      const { foliage, pot } = plantGeometry(W, D, H);
+      return { body: mergeParts([foliage]), accent: mergeParts([pot]), glow: null };
     }
 
     case "floor_lamp": {
@@ -508,14 +539,13 @@ export function buildPropParts(preset: string, w: number, d: number, h: number):
     }
 
     case "screen": {
-      const standH = Math.min(0.65, H * 0.28);
-      const panelH = Math.max(0.3, H - standH);
-      const body = box(W, panelH, Math.max(0.05, D * 0.25), 0, standH + panelH / 2, -0.02);
+      const { standH, panelH, y, z, width, height } = screenPanel(W, D, H);
+      const body = box(W, panelH, Math.max(0.05, D * 0.25), 0, y, -0.02);
       const accent = mergeParts([
         box(Math.min(0.55, W * 0.42), 0.04, Math.max(0.35, D), 0, 0.02, 0),
         box(0.08, standH, 0.08, 0, standH / 2, 0),
       ]);
-      const glow = box(W * 0.92, panelH * 0.86, 0.02, 0, standH + panelH / 2, Math.max(0.03, D * 0.14));
+      const glow = box(width, height, 0.02, 0, y, z);
       return { body, accent, glow };
     }
 
@@ -556,84 +586,32 @@ export function buildPropParts(preset: string, w: number, d: number, h: number):
   }
 }
 
-/** 커스텀 GLB 로딩 실패 시 안전 폴백 박스 */
-class GlbErrorBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
+
+/** Only the studio and walkthrough render these maps. Simulation batches retain their original vertex format. */
+export function designSurface(preset:string,style:PropStyle) {
+  return style.surface ?? interiorSurface(preset);
 }
 
-function CustomGlbInner({
-  assetId,
-  size,
-  height,
-  tint,
-  opacity,
-  layer,
-  onMeshes,
-}: {
-  assetId: string;
-  size: [number, number];
-  height: number;
-  tint?: string | null;
-  opacity?: number;
-  layer?: number;
-  onMeshes?: (meshes: THREE.Mesh[]) => void;
-}) {
-  const url = api.assetUrl(assetId);
-  const gltf = useLoader(GLTFLoader, url);
-
-  const prepared = useMemo(() => {
-    const iso = isolate(gltf, `prop_${assetId.slice(0, 8)}`);
-    const root = iso.root;
-    root.updateMatrixWorld(true);
-    const bounds = new THREE.Box3().setFromObject(root);
-    const rawSize = new THREE.Vector3();
-    const rawCenter = new THREE.Vector3();
-    bounds.getSize(rawSize);
-    bounds.getCenter(rawCenter);
-    const sx = rawSize.x > 1e-4 ? size[0] / rawSize.x : 1;
-    const sy = rawSize.y > 1e-4 ? height / rawSize.y : 1;
-    const sz = rawSize.z > 1e-4 ? size[1] / rawSize.z : 1;
-    // 왜곡을 줄이되 사용자가 너비·깊이·높이를 지정하면 그대로 맞춥니다.
-    const wrapper = new THREE.Group();
-    root.position.set(-rawCenter.x, -bounds.min.y, -rawCenter.z);
-    wrapper.add(root);
-    wrapper.scale.set(sx, sy, sz);
-
-    const meshes: THREE.Mesh[] = [];
-    wrapper.traverse((node) => {
-      if (layer !== undefined) node.layers.set(layer);
-      if (node instanceof THREE.Mesh) {
-        meshes.push(node);
-        const mats = Array.isArray(node.material) ? node.material : [node.material];
-        for (const m of mats) {
-          if (tint && "color" in m && m.color instanceof THREE.Color) {
-            m.color.set(tint);
-          }
-          if (opacity !== undefined && opacity < 1) {
-            m.transparent = true;
-            m.opacity = opacity;
-          }
-        }
-      }
-    });
-    return { iso, wrapper, meshes };
-  }, [gltf, assetId, size[0], size[1], height, tint, opacity, layer]);
-
-  useEffect(() => {
-    onMeshes?.(prepared.meshes);
-    return () => {
-      onMeshes?.([]);
-      prepared.iso.dispose();
+export function buildInteriorParts(preset:string, w:number, d:number, h:number, id?:string, theme?:Theme,
+  surface=furnitureLook(preset,theme)?.surface ?? interiorSurface(preset)): PropParts {
+  const parts: PropParts = furnitureGeometry(preset, w, d, h, theme) ?? buildPropParts(decorShape(preset,id), w, d, h);
+  if (surface) {
+    const project = (part: THREE.BufferGeometry) => {
+      const result = projectedSurface(part, surface, undefined, preset === "linen_curtain");
+      part.dispose();
+      return result;
     };
-  }, [prepared, onMeshes]);
+    parts.body = project(parts.body);
+    if (preset === "woven_rug") {
+      if (parts.accent) parts.accent = project(parts.accent);
+      if (parts.glow) parts.glow = project(parts.glow);
+    }
+  }
+  return parts;
+}
 
-  return <primitive object={prepared.wrapper} />;
+function paintDecor(material: THREE.MeshStandardMaterial | null) {
+  if (material) patchWatercolorMaterial(material, { inkRim: .21, washNoise: .08 });
 }
 
 export function CustomGlbProp({
@@ -644,6 +622,7 @@ export function CustomGlbProp({
   opacity,
   layer,
   onMeshes,
+  fallback,
 }: {
   assetId: string;
   size: [number, number];
@@ -652,19 +631,18 @@ export function CustomGlbProp({
   opacity?: number;
   layer?: number;
   onMeshes?: (meshes: THREE.Mesh[]) => void;
+  fallback?: ReactNode;
 }) {
-  const fallback = (
+  const entry = useMemo(() => ({ id: assetId, label: "업로드한 모델", glb: api.assetUrl(assetId) }), [assetId]);
+  const placeholder = fallback ?? (
     <mesh position={[0, height / 2, 0]}>
       <boxGeometry args={[size[0], height, size[1]]} />
       <meshStandardMaterial color={tint || "#9c8a74"} transparent={opacity !== undefined && opacity < 1} opacity={opacity ?? 1} />
     </mesh>
   );
   return (
-    <GlbErrorBoundary fallback={fallback}>
-      <Suspense fallback={fallback}>
-        <CustomGlbInner assetId={assetId} size={size} height={height} tint={tint} opacity={opacity} layer={layer} onMeshes={onMeshes} />
-      </Suspense>
-    </GlbErrorBoundary>
+    <CatalogGlbProp entry={entry} size={size} height={height} tint={tint} opacity={opacity}
+      layer={layer} onMeshes={onMeshes} fallback={placeholder} />
   );
 }
 
@@ -673,6 +651,7 @@ export function CustomGlbProp({
  * 2D 평면에서는 깔끔한 박스/프리셋 탑뷰, 3D 도면/3D 렌더에서는 실제 3D 가구 형상으로 렌더합니다.
  */
 export function Prop3DObject({
+  design,
   item,
   footprint,
   selected,
@@ -682,7 +661,8 @@ export function Prop3DObject({
   selectedColor,
   invalidColor,
 }: {
-  item: Pick<LayoutObject, "type" | "height_m" | "blocks_walking" | "model_preset" | "color" | "model_asset_id">;
+  design?: RoomDesign;
+  item: Pick<LayoutObject, "type" | "height_m" | "blocks_walking" | "model_preset" | "color" | "model_asset_id" | "repeat_position" | "furniture_design"> & { id?: string };
   footprint: RectFootprint;
   selected?: boolean;
   invalid?: boolean;
@@ -692,14 +672,21 @@ export function Prop3DObject({
   invalidColor: string;
 }) {
   const [w, d] = footprint.size as [number, number];
-  const h = Math.max(item.height_m, 0.02);
   const preset = presetOf(item);
-  const style = styleOfItem(item);
-  const isFloorZone = item.blocks_walking === false && h <= 0.05;
+  const h = preset === "woven_rug" ? item.height_m : Math.max(item.height_m, 0.02);
+  const catalog = usePropCatalog();
+  const style = styleOfItem(item,design);
+  const {theme,frame=style}=style;
+  const entry = theme || (design && isRoomLamp(item)) ? undefined : matchCatalogProp(catalog, { objectId: item.id, sourceId: item.repeat_position?.source_id, preset: item.model_preset, type: item.type });
+  const surface = designSurface(preset,style);
+  const maps = surface ? surfaceMaps(surface) : undefined;
+  const weave = preset === "woven_rug" ? maps : undefined;
+  const paint = theme || isDecor(preset) || preset === "plant_indoor" ? paintDecor : undefined;
+  const isFloorZone = item.blocks_walking === false && h <= 0.05 && !paint;
 
   const parts = useMemo(
-    () => (item.model_asset_id ? null : buildPropParts(preset, w, d, h)),
-    [item.model_asset_id, preset, w, d, h],
+    () => (item.model_asset_id ? null : buildInteriorParts(preset, w, d, h, item.id, theme, surface)),
+    [item.model_asset_id, item.id, preset, w, d, h, theme, surface],
   );
 
   useEffect(() => {
@@ -716,12 +703,7 @@ export function Prop3DObject({
   const emissive = invalid ? invalidColor : selected ? selectedColor : "#000000";
   const emissiveIntensity = invalid ? 0.35 : selected ? 0.16 : 0;
 
-  return (
-    <group
-      onPointerDown={ghost ? undefined : onDown}
-      onClick={ghost ? undefined : (event) => event.stopPropagation()}
-    >
-      {item.model_asset_id ? (
+  const fallback = item.model_asset_id ? (
         <CustomGlbProp
           assetId={item.model_asset_id}
           size={[w, d]}
@@ -734,6 +716,9 @@ export function Prop3DObject({
           <mesh geometry={parts.body} castShadow={!isFloorZone && !ghost} receiveShadow>
             <meshStandardMaterial
               color={bodyColor}
+              {...maps}
+              ref={maps ? paintDecor : paint}
+              side={preset === "linen_curtain" ? THREE.DoubleSide : THREE.FrontSide}
               roughness={style.roughness}
               metalness={style.metalness}
               emissive={emissive}
@@ -746,8 +731,10 @@ export function Prop3DObject({
             <mesh geometry={parts.accent} castShadow={!isFloorZone && !ghost} receiveShadow>
               <meshStandardMaterial
                 color={invalid ? invalidColor : style.accent}
-                roughness={Math.max(0.25, style.roughness - 0.1)}
-                metalness={Math.min(0.65, style.metalness + 0.15)}
+                {...weave}
+                ref={maps ? paintDecor : paint}
+                roughness={Math.max(0.25, frame.roughness - 0.1)}
+                metalness={Math.min(0.65, frame.metalness + 0.15)}
                 emissive={selected ? selectedColor : "#000000"}
                 emissiveIntensity={selected ? 0.12 : 0}
                 transparent={transparent}
@@ -759,16 +746,24 @@ export function Prop3DObject({
             <mesh geometry={parts.glow}>
               <meshStandardMaterial
                 color={style.glowColor ?? "#ffe0b2"}
+                {...weave}
+                ref={paint}
                 emissive={style.glowColor ?? "#ffe0b2"}
-                emissiveIntensity={ghost ? 0.5 : (style.glowIntensity ?? 1.2)}
-                roughness={0.25}
+                emissiveIntensity={ghost ? Math.min(.5, style.glowIntensity ?? 1.2) : (style.glowIntensity ?? 1.2)}
+                roughness={style.glowIntensity === 0 ? .9 : .25}
                 transparent={transparent}
                 opacity={opacity}
               />
             </mesh>
           )}
         </>
-      ) : null}
+      ) : null;
+
+  return (
+    <group onPointerDown={ghost ? undefined : onDown} onClick={ghost || !onDown ? undefined : (event) => event.stopPropagation()}>
+      {entry && !item.model_asset_id ? (
+        <CatalogGlbProp entry={entry} size={[w, d]} height={item.height_m} tint={invalid ? invalidColor : item.color} opacity={ghost ? 0.62 : 1} fallback={fallback} />
+      ) : fallback}
     </group>
   );
 }

@@ -15,6 +15,7 @@ apps/web/public/walkthrough/
 apps/web/public/assets/props/*.glb
 var/
 output/
+/target/autotune/
 .claude/settings.local.json
 .claude/launch.json
 

@@ -1,0 +1,79 @@
+.sa .sa-interior{margin:0;inset:auto auto 0 0;width:clamp(360px,31vw,520px);max-width:100vw;height:calc(100dvh - 64px);max-height:none;overflow:auto;border:0;border-right:1px solid var(--sa-line);padding:0 20px;background:white;color:var(--gp-ink);box-shadow:4px 0 24px #4126080a;overscroll-behavior:contain}
+.sa-interior::backdrop{background:transparent}
+.sa .sa-viewtools .sa-design-sheet{background:#fbf4e8;color:var(--gp-leaf)}
+@media(max-width:780px){
+  .sa .sa-viewtools .sa-design-sheet{order:-3}
+  .sa .sa-viewtools :is(.sa-style-trigger,.sa-design-review){order:-2}
+}
+.sa .sa-stage:has(.sa-interior) > :is(.sa-viewtools,.sa-compare,.sa-meta,.sa-level-tools){display:none}
+.sa .sa-interior :is(header,footer),.sa-style-room{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sa .sa-interior header,.sa .sa-interior footer{position:sticky;z-index:1;background:white}
+.sa .sa-interior header{top:0;padding:14px 0 10px}
+.sa-interior header>div{min-width:0}
+.sa-interior header small{display:block;color:var(--gp-leaf);font-size:13px}
+.sa-interior h2{font-size:22px;line-height:1.4;letter-spacing:-.045em}
+.sa-interior header button{width:36px;height:36px;border-radius:50%}
+.sa-style-room{justify-content:flex-start;font-size:14px;margin:0 0 14px;padding:8px 12px;border-radius:11px;background:#fbf6ed;min-height:38px}
+.sa-style-room :is(label,span){white-space:nowrap;color:var(--gp-leaf)}
+.sa-style-room label{display:grid;gap:3px;flex:1;min-width:0}
+.sa-style-map{width:27%;height:54px;flex:none}
+.sa-style-map polygon{cursor:pointer}
+.sa-style-map polygon:hover{fill:#e3c59c}
+.sa-style-room strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sa-style-room select{width:100%;min-width:0;border:1px solid #e3d4be;border-radius:9px;background:white;color:var(--gp-ink);font:inherit;padding:7px;cursor:pointer}
+.sa-style-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sa .sa-style-grid button{display:flex;position:relative;flex-direction:column;align-items:stretch;justify-content:flex-start;min-width:0;gap:0;overflow:hidden;border:1px solid var(--sa-line);border-radius:14px;text-align:left;background:white}
+.sa .sa-style-grid button[aria-pressed=true]{border-color:#83603a;box-shadow:0 0 0 1px #83603a;background:#fffaf2}
+.sa-style-grid svg:first-child{display:block;width:100%;height:clamp(44px,6.75vh,74px)}
+.sa-style-grid span{display:grid;gap:2px;padding:6px 9px}
+.sa-style-grid b{font-size:14px}
+.sa-style-grid small,.sa-interior p{font-size:13px;line-height:1.55;color:var(--sa-muted);word-break:keep-all;font-weight:400}
+.sa-style-grid i{position:absolute;top:8px;right:8px;padding:5px;border-radius:50%;color:white;background:#765332;display:grid;place-items:center}
+.sa .sa-style-grid i svg{height:14px;width:14px}
+.sa-style-grid small{font-size:12px}
+.sa-interior p{margin:8px 0 0}
+.sa-finishes{display:grid;grid-template-columns:auto 1fr;gap:4px 11px;font-size:13px;line-height:1.5;margin:14px 0;padding-bottom:13px;border-bottom:1px solid var(--sa-line);word-break:keep-all}
+.sa-finishes dt{font-weight:650;color:var(--gp-leaf)}
+.sa-finishes dd{margin:0}
+.sa-lighting :is(div,label){display:flex;align-items:center;justify-content:space-between;font-size:14px}
+.sa-lighting strong{font-size:16px}
+.sa .sa-lighting button{font-size:13px;font-weight:500;color:var(--gp-leaf);background:transparent;min-height:26px}
+.sa-lighting label{margin-top:7px}
+.sa-lighting output{font-weight:650;font-variant-numeric:tabular-nums;color:var(--gp-leaf)}
+.sa-lighting input[type=range]{appearance:none;display:block;width:100%;height:30px;margin:0;background:linear-gradient(90deg,#aa8455,#f9e0b6) no-repeat center / 100% 6px;cursor:pointer;accent-color:#815c33}
+.sa-lighting input#sa-kelvin{background-image:linear-gradient(90deg,#e69741,#f3cf93,#f4eada,#abcce7)}
+.sa-lighting input::-webkit-slider-thumb{appearance:none;border-radius:50%;width:18px;height:18px;border:2px solid #846342;background:white;box-shadow:0 1px 4px #67411d36}
+.sa-lighting input::-moz-range-thumb{border-radius:50%;width:14px;height:14px;border:2px solid #846342;background:white}
+.sa-lighting .sa-kelvin-scale{font-size:12px;color:var(--sa-muted)}
+.sa-interior .sa-style-now{font-weight:600;color:var(--gp-leaf)}
+.sa-interior p[role=alert]{color:#99461d}
+.sa .sa-interior footer{bottom:0;padding:12px 0 max(12px,env(safe-area-inset-bottom));gap:8px;margin-top:8px;border-top:1px solid var(--sa-line)}
+.sa .sa-interior footer button{padding:10px 15px;border-radius:11px;min-height:44px;color:var(--gp-leaf)}
+.sa .sa-interior .sa-style-main{margin-left:auto;min-width:130px;background:var(--ui-action);color:var(--ui-on-action);font-weight:650}
+@media(max-height:780px){
+  .sa-style-grid small{display:none}
+}
+@media(max-width:780px){
+  .sa.sa-editing .sa-main:has(.sa-interior){grid-template-rows:minmax(0,1fr) 58dvh}
+  .sa .sa-interior{padding:0 14px;width:100%;height:58dvh;border:1px solid var(--sa-line);border-radius:18px 18px 0 0;box-shadow:0 -4px 20px #4126080a}
+  .sa .sa-interior header{padding:5px 0}
+  .sa-interior header>div{display:flex;flex-direction:row-reverse;align-items:baseline;gap:8px}
+  .sa-interior header small{max-width:34vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .sa-interior h2{font-size:17px}
+  .sa-style-grid{gap:6px;grid-template-columns:repeat(4,1fr)}
+  .sa-style-grid svg:first-child{height:33px}
+  .sa-style-grid span{padding:6px 0;text-align:center}
+  .sa-style-grid b{font-size:clamp(10px,3vw,13px);letter-spacing:-.055em}
+  .sa-style-grid small{display:none}
+  .sa-style-grid i{padding:2px;top:3px;right:3px}
+  .sa-style-room{margin:0 0 9px;font-size:13px;min-height:30px;padding:5px 10px}
+  .sa-style-map{height:40px}
+  .sa-style-room label{display:flex;align-items:center;gap:6px}
+  .sa-style-room select{width:100%;padding:6px 3px}
+  .sa-finishes{margin:10px 0 6px;gap:2px 10px;padding-bottom:7px}
+  .sa-lighting label{margin-top:2px;font-size:13px}
+  .sa .sa-interior footer{padding-top:7px}
+}
+@media(max-width:520px){
+  .sa-viewtools .sa-style-trigger{order:-1}
+}

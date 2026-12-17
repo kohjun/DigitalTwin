@@ -1,0 +1,3 @@
+CREATE ROLE groundplan LOGIN;
+SELECT format('ALTER ROLE groundplan PASSWORD %L', rtrim(pg_read_file('/run/secrets/app_password'), E'\r\n')) \gexec
+ALTER DATABASE groundplan OWNER TO groundplan;

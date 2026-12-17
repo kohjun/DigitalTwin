@@ -1,0 +1,11 @@
+.sight-editor { display: grid; gap: .65rem; }
+.sight-editor > div { padding-block: .45rem; border-bottom: 1px solid var(--ui-line); }
+.sight-editor strong, .sight-editor span { display: block; }
+.sight-actions { display: flex; flex-wrap: wrap; gap: .85rem; }
+.sight-actions button { min-height: 2rem; }
+.sight-dialog form { display: grid; gap: .4rem; }
+.sight-dialog fieldset { margin-block: .45rem; }
+.sight-dialog fieldset > label { display: grid; gap: .2rem; }
+.sight-offsets { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.sight-offsets input { width: 100%; min-width: 0; }
+.sight-dialog .aisle-drawing svg { cursor: default; }

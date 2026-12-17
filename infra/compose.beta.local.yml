@@ -1,0 +1,21 @@
+# Apply last for this PC. Replace the pilot port list instead of adding a third binding.
+name: groundplan-beta-local
+
+services:
+  api:
+    environment:
+      EDT_WEB_ORIGINS: https://joinus.localhost:8443
+  edge:
+    networks: [loopback, default]
+    environment:
+      GROUNDPLAN_HOST: joinus.localhost:8443
+    ports: !override
+      - "127.0.0.1:8443:8443"
+
+networks:
+  default:
+    internal: true
+  loopback:
+    driver_opts:
+      com.docker.network.bridge.host_binding_ipv4: "127.0.0.1"
+      com.docker.network.bridge.enable_ip_masquerade: "false"

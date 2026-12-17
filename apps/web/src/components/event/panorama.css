@@ -1,0 +1,59 @@
+.gp-panorama { position: relative; isolation: isolate; width: 100%; background: var(--ui-paper); color: var(--ui-ink); overflow: hidden; }
+.gp-panorama > img[hidden] { display: none; }
+.gp-panorama button.pano-save,.fc .gp-panorama button.pano-save:not(.fc-pin,.fc-image) {
+  position:absolute;top:.65rem;right:.65rem;background:var(--ui-action);color: var(--ui-ink);min-height:40px;
+  padding:.45rem .8rem;font:600 .84rem/1.2 var(--font-sans,sans-serif);border:1px solid var(--ui-line);border-radius:1.2rem;cursor:pointer;
+}
+.gp-panorama-caption { display: none; }
+.shared-canvas .gp-panorama-caption {
+  display: block; pointer-events: none; position: absolute; top: .65rem; left: .65rem;
+  background: var(--ui-paper); color: var(--ui-ink); font-size: .75rem; padding: .32rem .55rem; border-radius: .5rem;
+}
+.gp-panorama > img:not([hidden]) { display: block; width: 100%; object-fit: contain; }
+.gp-panorama > p { padding: 1rem; margin: 0; text-align: center; }
+.gp-panorama > canvas {
+  display: block;
+  width: 100%;
+  height: clamp(12rem, calc(100dvh - 13rem), 48rem);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.gp-panorama > canvas:active { cursor: grabbing; }
+.gp-panorama > canvas:focus-visible { outline: 3px solid var(--ui-accent); outline-offset: -4px; }
+.gp-panorama-controls {
+  position: absolute;
+  bottom: .75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: .1rem;
+  border-radius: 2rem;
+  background: var(--ui-paper);
+  box-shadow: 0 2px 12px #302a2438;
+  padding: .15rem;
+}
+.gp-panorama .gp-panorama-controls button {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  padding-inline: .3rem;
+  white-space: nowrap;
+  background: transparent;
+  color: var(--ui-ink);
+  font: 650 .86rem/1.25 var(--font-sans, sans-serif);
+  border-radius: 1.5rem;
+  border: 0;
+  cursor: pointer;
+}
+.gp-panorama-controls span { min-width: 4.2ch; font-variant-numeric: tabular-nums; }
+.gp-panorama .gp-panorama-controls button:disabled { color: var(--ui-muted); cursor: default; }
+.gp-panorama .gp-panorama-controls button:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -4px; }
+@media (hover: hover) { .gp-panorama .gp-panorama-controls button:enabled:hover { background: var(--brand-50); } }
+@media (min-width: 900px) {
+  .revision-render .gp-panorama-controls { left: auto; right: 1rem; transform: none; }
+}

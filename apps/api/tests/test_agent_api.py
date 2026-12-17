@@ -4,17 +4,12 @@ import json
 from pathlib import Path
 
 import pytest
-from alembic import command
-from alembic.config import Config
 from edt_agent.models.scripted import ScriptedModel
 from edt_api.main import create_app
 from edt_api.settings import Settings
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
 
 ROOT = Path(__file__).parents[3]
-ADMIN_URL = "postgresql+psycopg://edt:edt@127.0.0.1:5445/postgres"
-TEST_URL = "postgresql+psycopg://edt:edt@127.0.0.1:5445/digitaltwin_agent_test"
 SAMPLE = json.loads((ROOT / "fixtures" / "venues" / "sample_hall" / "venue.json").read_text(encoding="utf-8"))
 SAMPLE_LAYOUT = json.loads((ROOT / "fixtures" / "venues" / "sample_hall" / "layout.json").read_text(encoding="utf-8"))
 # 시뮬레이션은 Standard 등급 공간에서만 실행되므로 등급에 필요한 치수를 모두 넣습니다.
@@ -32,16 +27,8 @@ EVENT = {"name": "에이전트 시험", "event_type": "festival", "event_date": 
 
 
 @pytest.fixture(scope="module")
-def app(tmp_path_factory):
-    admin = create_engine(ADMIN_URL, isolation_level="AUTOCOMMIT")
-    with admin.connect() as connection:
-        connection.execute(text("DROP DATABASE IF EXISTS digitaltwin_agent_test WITH (FORCE)"))
-        connection.execute(text("CREATE DATABASE digitaltwin_agent_test"))
-    admin.dispose()
-    config = Config(str(ROOT / "apps" / "api" / "alembic.ini"))
-    config.set_main_option("sqlalchemy.url", TEST_URL)
-    command.upgrade(config, "head")
-    application = create_app(Settings(database_url=TEST_URL, storage_dir=tmp_path_factory.mktemp("storage")))
+def app(database_url, tmp_path_factory):
+    application = create_app(Settings(database_url=database_url, storage_dir=tmp_path_factory.mktemp("storage")))
     application.state.agent_available = lambda: True
     yield application
     application.state.engine.dispose()

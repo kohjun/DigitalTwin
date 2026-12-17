@@ -16,7 +16,7 @@
 import { Line } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import type { ThreeEvent } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { RefObject } from "react";
 import * as THREE from "three";
 import type { LiveFrameData } from "@/components/three/ArticulatedAvatars";
@@ -298,6 +298,34 @@ function BarFX({
   const drink2Ref = useRef<THREE.Group>(null);
   const alertRingRef = useRef<THREE.Mesh>(null);
   const isVertical = d > w * 1.4;
+  const bottles = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const mesh = bottles.current;
+    if (!mesh) return;
+    const colors = ["#D1924E", "#6F9474", "#C77554", "#8FA1B3", "#CFA45E", "#7B8C6E"];
+    const matrix = new THREE.Matrix4();
+    [-0.85, -0.52, -0.2, 0.14, 0.48, 0.8].forEach((offset, i) => {
+      mesh.setMatrixAt(i, matrix.makeTranslation(isVertical ? w * 0.28 : offset, h + 0.15, isVertical ? offset : -d * 0.28));
+      mesh.setColorAt(i, new THREE.Color(colors[i]));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [isVertical, w, d, h]);
+
+  const stools = useMemo(() => {
+    const seats: THREE.BufferGeometry[] = [];
+    const frames: THREE.BufferGeometry[] = [];
+    for (const offset of [-0.78, 0, 0.78]) {
+      const x = isVertical ? -w * 0.5 - 0.34 : offset;
+      const z = isVertical ? offset : d * 0.5 + 0.34;
+      seats.push(new THREE.CylinderGeometry(0.17, 0.16, 0.06, 14).translate(x, 0.66, z));
+      frames.push(new THREE.CylinderGeometry(0.024, 0.026, 0.64, 8).translate(x, 0.33, z));
+      frames.push(new THREE.CylinderGeometry(0.16, 0.17, 0.03, 12).translate(x, 0.02, z));
+    }
+    return { seats: mergeParts(seats), frames: mergeParts(frames) };
+  }, [isVertical, w, d]);
+  useEffect(() => () => { stools.seats.dispose(); stools.frames.dispose(); }, [stools]);
 
   const stoolMat = useMemo(() => createWatercolorStandardMaterial({ color: "#9C6E49" }, { poolStrength: 0.24 }), []);
   const legMat = useMemo(() => createWatercolorStandardMaterial({ color: "#4A433D" }, { poolStrength: 0.18 }), []);
@@ -336,31 +364,14 @@ function BarFX({
     }
   });
 
-  const bottleOffsets = [-0.85, -0.52, -0.2, 0.14, 0.48, 0.8];
-  const bottleColors = ["#D1924E", "#6F9474", "#C77554", "#8FA1B3", "#CFA45E", "#7B8C6E"];
-
   return (
     <group raycast={() => null}>
-      {bottleOffsets.map((off, idx) => (
-        <mesh key={idx} position={[isVertical ? w * 0.28 : off, h + 0.15, isVertical ? off : -d * 0.28]}>
-          <cylinderGeometry args={[0.034, 0.044, 0.27, 8]} />
-          <meshStandardMaterial color={bottleColors[idx]} roughness={0.78} />
-        </mesh>
-      ))}
-
-      {[-0.78, 0, 0.78].map((off, idx) => (
-        <group key={idx} position={[isVertical ? -w * 0.5 - 0.34 : off, 0, isVertical ? off : d * 0.5 + 0.34]}>
-          <mesh position={[0, 0.66, 0]} castShadow material={stoolMat}>
-            <cylinderGeometry args={[0.17, 0.16, 0.06, 14]} />
-          </mesh>
-          <mesh position={[0, 0.33, 0]} material={legMat}>
-            <cylinderGeometry args={[0.024, 0.026, 0.64, 8]} />
-          </mesh>
-          <mesh position={[0, 0.02, 0]} material={legMat}>
-            <cylinderGeometry args={[0.16, 0.17, 0.03, 12]} />
-          </mesh>
-        </group>
-      ))}
+      <instancedMesh name="bar-bottles" ref={bottles} args={[undefined, undefined, 6]}>
+        <cylinderGeometry args={[0.034, 0.044, 0.27, 8]} />
+        <meshStandardMaterial roughness={0.78} />
+      </instancedMesh>
+      <mesh geometry={stools.seats} material={stoolMat} castShadow />
+      <mesh geometry={stools.frames} material={legMat} />
 
       <group ref={drink1Ref} visible={false}>
         <WatercolorDrinkCup position={[0, 0, 0]} />
@@ -534,21 +545,10 @@ function SocialSeatingFX({
       ) : (
         <group>
           {catalogChair ? (
-            localChairs.map((c, idx) => (
-              <group key={idx} position={[c.x, 0, c.z]} rotation={[0, c.yaw, 0]} raycast={() => null}>
-                <CatalogGlbProp
-                  entry={catalogChair}
-                  size={[0.46, 0.48]}
-                  height={0.82}
-                  watercolor
-                  fallback={
-                    <mesh position={[0, 0.44, 0]} castShadow material={shared.chairWood}>
-                      <boxGeometry args={[0.42, 0.055, 0.42]} />
-                    </mesh>
-                  }
-                />
-              </group>
-            ))
+            <CatalogGlbProp entry={catalogChair} size={[0.46, 0.48]} height={0.82} placements={localChairs}
+              fallback={<group>{localChairs.map((c, i) => <mesh key={i} position={[c.x, 0.44, c.z]} rotation-y={c.yaw} castShadow material={shared.chairWood}>
+                <boxGeometry args={[0.42, 0.055, 0.42]} />
+              </mesh>)}</group>} />
           ) : batchedChairs ? (
             <group raycast={() => null}>
               <mesh geometry={batchedChairs.wood} material={shared.chairWood} castShadow receiveShadow />
@@ -601,9 +601,22 @@ function StageDjFX({
   const wave1Ref = useRef<THREE.Mesh>(null);
   const wave2Ref = useRef<THREE.Mesh>(null);
   const callWaveRef = useRef<THREE.Mesh>(null);
-  const eqRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const equalizer = useRef<THREE.InstancedMesh>(null);
+  const barMatrix = useMemo(() => new THREE.Matrix4(), []);
   const deck1Ref = useRef<THREE.Mesh>(null);
   const deck2Ref = useRef<THREE.Mesh>(null);
+
+  useLayoutEffect(() => {
+    const mesh = equalizer.current;
+    if (!mesh) return;
+    for (let i = 0; i < mesh.count; i++) {
+      const x = w * 0.72 * (i / (mesh.count - 1) - 0.5);
+      mesh.setMatrixAt(i, barMatrix.makeScale(1, 1.35, 1).setPosition(x, 0, 0));
+      mesh.setColorAt(i, new THREE.Color(i % 2 === 0 ? "#4E789E" : "#C47855"));
+    }
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [w, barMatrix]);
 
   useFrame((state) => {
     const frame = liveFrameRef.current;
@@ -614,10 +627,15 @@ function StageDjFX({
     if (deck1Ref.current) deck1Ref.current.rotation.y = t * (djActive ? 2.4 : 0.4);
     if (deck2Ref.current) deck2Ref.current.rotation.y = -t * (djActive ? 2.1 : 0.35);
 
-    eqRefs.current.forEach((bar, i) => {
-      if (!bar) return;
-      bar.scale.y = djActive ? 0.25 + Math.abs(Math.sin(t * (7.5 + i * 1.1) + i * 0.9)) * 1.1 : 0.15;
-    });
+    const bars = equalizer.current;
+    if (bars) {
+      for (let i = 0; i < bars.count; i++) {
+        const height = djActive ? 0.25 + Math.abs(Math.sin(t * (7.5 + i * 1.1) + i * 0.9)) * 1.1 : 0.15;
+        const x = w * 0.72 * (i / (bars.count - 1) - 0.5);
+        bars.setMatrixAt(i, barMatrix.makeScale(1, height, 1).setPosition(x, 0, 0));
+      }
+      bars.instanceMatrix.needsUpdate = true;
+    }
 
     if (spot1Ref.current) {
       spot1Ref.current.visible = djActive;
@@ -659,8 +677,6 @@ function StageDjFX({
     }
   });
 
-  const eqCount = 8;
-
   return (
     <group raycast={() => null}>
       {[-0.46, 0.46].map((dx, idx) => (
@@ -670,24 +686,10 @@ function StageDjFX({
         </mesh>
       ))}
 
-      <group position={[0, h * 0.48, -d * 0.51]}>
-        {Array.from({ length: eqCount }, (_, i) => {
-          const x = -w * 0.36 + (w * 0.72 * i) / (eqCount - 1);
-          const col = i % 2 === 0 ? "#4E789E" : "#C47855";
-          return (
-            <mesh
-              key={i}
-              ref={(el) => {
-                eqRefs.current[i] = el;
-              }}
-              position={[x, 0, 0]}
-            >
-              <boxGeometry args={[0.12, 0.36, 0.03]} />
-              <meshStandardMaterial color={col} roughness={0.72} />
-            </mesh>
-          );
-        })}
-      </group>
+      <instancedMesh name="stage-equalizer" ref={equalizer} args={[undefined, undefined, 8]} position={[0, h * 0.48, -d * 0.51]}>
+        <boxGeometry args={[0.12, 0.36, 0.03]} />
+        <meshStandardMaterial roughness={0.72} />
+      </instancedMesh>
 
       {/* 건축 펜선 스타일 메탈 트러스 */}
       <group>
@@ -853,7 +855,7 @@ function StationSelectionOutline({ st }: { st: StationMeta }) {
 }
 
 export function stationPinHeight(st: StationMeta): number {
-  return Math.max(st.heightM, 0.85) + (st.role === "stage" ? 1.9 : 0.72);
+  return (st.obj.base_m ?? 0) + Math.max(st.heightM, 0.85) + (st.role === "stage" ? 1.9 : 0.72);
 }
 
 /** 초소형 트레이싱지 미니핀 & 원형 SVG 진행률 링(HUD 아래 z-index: 5) */
@@ -873,21 +875,13 @@ export function StationMiniPinChip({
   const circ = 2 * Math.PI * radius;
   const dashOffset = circ * (1 - progress);
 
-  const ringColor = alert
-    ? "#B85535"
-    : st.role === "reception"
-      ? "#3B8271"
-      : st.role === "stage"
-        ? "#3E6B94"
-        : st.role === "photo"
-          ? "#B4646E"
-          : "#A67542";
+  const ringColor = alert ? "#EF4444" : active || selected ? "#0A84FE" : "#475569";
 
   return (
     <div className={`sim-pin ${active ? "is-active" : ""} ${alert ? "is-alert" : ""} ${selected ? "is-selected" : ""}`}>
       {active ? (
         <svg className="sim-pin__ring" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-          <circle cx="11" cy="11" r={radius} fill="none" stroke="rgba(47,53,64,0.16)" strokeWidth="2.4" />
+          <circle cx="11" cy="11" r={radius} fill="none" stroke="#E2E8F0" strokeWidth="2.4" />
           <circle
             cx="11"
             cy="11"
@@ -907,7 +901,7 @@ export function StationMiniPinChip({
       <div className="sim-pin__body">
         <span className="sim-pin__name">{st.label}</span>
         {act?.tag && (
-          <span className="sim-pin__tag" style={{ color: ringColor }}>
+          <span className="sim-pin__tag">
             {act.tag}
           </span>
         )}
@@ -969,7 +963,7 @@ export function InteractiveStations({
         const proceduralBody = <WatercolorProceduralProp st={st} onDown={onDown} />;
 
         return (
-          <group key={st.id}>
+          <group key={st.id} position-y={st.obj.base_m ?? 0}>
             <group
               position={[cx, 0, -cy]}
               rotation={[0, rotRad, 0]}

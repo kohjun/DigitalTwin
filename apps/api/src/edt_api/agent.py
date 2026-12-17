@@ -25,12 +25,15 @@ from sqlalchemy.orm import Session
 from .agent_models import AgentProposal, AgentSession
 from .event_models import Layout, LayoutRevision
 from .events import LayoutOut
+from .furniture_stock import count_stock
 from .settings import Settings
 from .sim_models import SimulationBatch
 from .simulations import (
+    PAIRED_REHEARSAL,
     batch_out,
     compare_batches,
     demand_of,
+    event_batch_filter,
     head_revision,
     precheck_layout,
     simulation_blocker,
@@ -134,9 +137,10 @@ def session_out(row: AgentSession) -> SessionOut:
 class DbWorkspace:
     """도구가 보는 배치안의 현재 상태. 승인 전 제안은 반영하지 않습니다."""
 
-    def __init__(self, db: Session, layout: Layout):
+    def __init__(self, db: Session, layout: Layout, storage: LocalStorage):
         self.db = db
         self.layout = layout
+        self.storage = storage
 
     def context(self) -> WorkspaceContext:
         event = self.layout.event
@@ -152,9 +156,10 @@ class DbWorkspace:
             "layout_name": self.layout.name,
             "venue_tier": event.venue_version.fidelity_tier,
         }
+        doc = LayoutDoc.model_validate(head_revision(self.db, self.layout).doc)
         return WorkspaceContext(
-            venue=VenueGeometry.model_validate(event.venue_version.geometry),
-            layout=LayoutDoc.model_validate(head_revision(self.db, self.layout).doc),
+            venue=VenueGeometry.model_validate(event.venue_version.geometry).on_floor(doc.floor_id),
+            layout=doc,
             revision=self.layout.head_number,
             event=info,
             demand_summary=demand_summary(demand, is_default),
@@ -168,7 +173,7 @@ class DbWorkspace:
             self.db.scalars(
                 select(SimulationBatch)
                 .join(Layout, SimulationBatch.layout_id == Layout.id)
-                .where(Layout.event_id == self.layout.event_id)
+                .where(Layout.event_id == self.layout.event_id, event_batch_filter())
                 .order_by(SimulationBatch.created_at.desc())
                 .limit(RECENT_BATCHES)
             )
@@ -194,7 +199,7 @@ class DbWorkspace:
             row = self.db.get(SimulationBatch, uuid.UUID(batch_id))
         except ValueError:
             row = None
-        if row is None or row.revision.layout.event_id != self.layout.event_id:
+        if row is None or row.revision.layout.event_id != self.layout.event_id or (row.trust or {}).get(PAIRED_REHEARSAL):
             raise ToolFailure(f"이 행사의 실행을 찾을 수 없습니다: {batch_id}")
         return row
 
@@ -203,7 +208,7 @@ class DbWorkspace:
 
     def compare(self, batch_a: str, batch_b: str) -> dict:
         try:
-            result = compare_batches(self._batch(batch_a), self._batch(batch_b))
+            result = compare_batches(self._batch(batch_a), self._batch(batch_b), self.storage)
         except HTTPException as error:
             raise ToolFailure(str(error.detail)) from error
         return summarize_comparison(result.model_dump(mode="json"))
@@ -239,13 +244,15 @@ def register(
 
     @app.get("/v1/layouts/{layout_id}/agent/session")
     def latest_session(layout_id: uuid.UUID, db: db_dependency) -> SessionOut | None:
-        get_or_404(db, Layout, layout_id)
+        if get_or_404(db, Layout, layout_id).event_id is None:
+            raise HTTPException(422, "행사 운영 프로젝트에서 AI 지시를 사용할 수 있습니다")
         row = db.scalars(select(AgentSession).where(AgentSession.layout_id == layout_id).order_by(AgentSession.created_at.desc())).first()
         return session_out(row) if row else None
 
     @app.post("/v1/layouts/{layout_id}/agent/sessions", status_code=201)
     def create_session(layout_id: uuid.UUID, db: db_dependency) -> SessionOut:
-        get_or_404(db, Layout, layout_id)
+        if get_or_404(db, Layout, layout_id).event_id is None:
+            raise HTTPException(422, "행사 운영 프로젝트에서 AI 지시를 사용할 수 있습니다")
         row = AgentSession(layout_id=layout_id, model=settings.agent_model, transcript=[], usage={}, turns=[])
         db.add(row)
         db.commit()
@@ -266,7 +273,7 @@ def register(
                 pending.status = "stale"
         prefixed = f"[배치안 '{layout.name}' 리비전 {layout.head_number}]\n{body.text}"
         try:
-            result = run_turn(app.state.agent_model_factory(), DbWorkspace(db, layout), list(session.transcript), prefixed)
+            result = run_turn(app.state.agent_model_factory(), DbWorkspace(db, layout, storage), list(session.transcript), prefixed)
         except ModelError as error:
             db.rollback()
             raise HTTPException(503, error.message) from error
@@ -320,8 +327,9 @@ def register(
             db.commit()
             raise HTTPException(409, "제안 이후 배치안이 바뀌었습니다. 다시 지시해 주세요")
 
-        geometry = VenueGeometry.model_validate(layout.event.venue_version.geometry)
+        geometry = VenueGeometry.model_validate(layout.venue_version.geometry)
         doc = LayoutDoc.model_validate(head_revision(db, layout).doc)
+        geometry = geometry.on_floor(doc.floor_id)
         applied: LayoutOut | None = None
         label = None
         if row.options:
@@ -355,7 +363,8 @@ def register(
                 name=layout.name,
                 revision=layout.head_number,
                 doc=outcome["doc"],
-                report=validate_layout(geometry, outcome["doc"]),
+                stock=count_stock(db, [outcome["doc"]]),
+                report=validate_layout(geometry, outcome["doc"], require_portals=layout.event_id is not None),
             )
 
         batch_id, simulation_error = None, None

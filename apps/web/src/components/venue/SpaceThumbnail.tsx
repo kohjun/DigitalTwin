@@ -3,11 +3,12 @@
 import { FileText, Image as ImageIcon, Sparkles } from "lucide-react";
 import type { BundleSummary } from "@/components/walkthrough/source";
 import { api } from "@/lib/api";
-import type { VenueOut } from "@/lib/api";
+import type { LayoutBrief, VenueOut } from "@/lib/api";
 
 interface SpaceThumbnailProps {
   venue?: VenueOut | null;
   bundle?: BundleSummary | null;
+  layout?: LayoutBrief;
   venueType?: string;
   preferHero?: boolean;
   className?: string;
@@ -58,7 +59,7 @@ function IsometricPlaceholder({ venueType }: { venueType: string }) {
   );
 }
 
-export function SpaceThumbnail({ venue, bundle, venueType, preferHero = false, className }: SpaceThumbnailProps) {
+export function SpaceThumbnail({ venue, bundle, layout, venueType, preferHero = false, className }: SpaceThumbnailProps) {
   const bundleImage = preferHero ? bundle?.heroUrl ?? bundle?.thumbUrl : bundle?.thumbUrl ?? bundle?.heroUrl;
   const photoAsset = venue?.assets.find((a) => a.kind === "photo_ref");
   const planAsset = venue?.assets.find((a) => a.kind === "floor_plan" && typeof a.meta?.display_key === "string");
@@ -66,6 +67,14 @@ export function SpaceThumbnail({ venue, bundle, venueType, preferHero = false, c
   const imageUrl = bundleImage ?? (photoAsset ? api.assetUrl(photoAsset.id) : planAsset ? api.assetUrl(planAsset.id) : null);
   const isBlueprint = !bundleImage && !photoAsset && Boolean(planAsset);
   const typeKey = venue?.venue_type ?? venueType ?? "other";
+
+  if (!bundleImage && !photoAsset && layout && layout.object_count > 0) {
+    return <div className={`mn-thumb mn-thumb--plan ${className ?? ""}`}>
+      <img src={api.planThumbnail(layout)} alt={`${layout.name} r${layout.revision} 가구 배치 평면`}
+        className="mn-thumb__img" loading="lazy" />
+      <span className="mn-thumb__kind">{layout.name} · r{layout.revision}</span>
+    </div>;
+  }
 
   return (
     <div className={`mn-thumb ${isBlueprint ? "mn-thumb--plan" : ""} ${className ?? ""}`}>

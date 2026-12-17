@@ -284,6 +284,41 @@ def update_catalog_json(
     print(f"[normalize_prop_glb] catalog.json 업데이트 완료: {catalog_path}")
 
 
+def export_normalized_scene(
+    out_path: Path, *, width: float | None, depth: float | None, height: float | None,
+    rotate_z: float = 0.0, stretch: bool = False, max_tris: int = 3000,
+) -> tuple[tuple[float, float, float], int, int]:
+    """Normalize the current Blender scene and export a Y-up GLB."""
+    cleanup_non_mesh_objects()
+    meshes = collect_meshes()
+    if not meshes:
+        raise RuntimeError("입력 파일에서 유효한 메시 오브젝트를 찾지 못했습니다.")
+
+    final_size = normalize_geometry(
+        meshes=meshes,
+        target_w=width,
+        target_d=depth,
+        target_h=height,
+        rotate_z_deg=rotate_z,
+        stretch=stretch,
+    )
+    tris_before, tris_after = decimate_if_needed(meshes, max_tris)
+
+    bpy.ops.export_scene.gltf(
+        filepath=str(out_path),
+        export_format="GLB",
+        use_selection=False,
+        export_apply=True,
+        export_yup=True,
+        export_normals=True,
+        export_texcoords=True,
+        export_materials="EXPORT",
+        export_lights=False,
+        export_cameras=False,
+    )
+    return final_size, tris_before, tris_after
+
+
 def main() -> None:
     args = parse_args()
     input_path = Path(args.input).resolve()
@@ -297,32 +332,9 @@ def main() -> None:
 
     clear_scene()
     import_model(input_path)
-    cleanup_non_mesh_objects()
-    meshes = collect_meshes()
-    if not meshes:
-        raise RuntimeError("입력 파일에서 유효한 메시 오브젝트를 찾지 못했습니다.")
-
-    final_size = normalize_geometry(
-        meshes=meshes,
-        target_w=args.width,
-        target_d=args.depth,
-        target_h=args.height,
-        rotate_z_deg=args.rotate_z,
-        stretch=args.stretch,
-    )
-    tris_before, tris_after = decimate_if_needed(meshes, args.max_tris)
-
-    bpy.ops.export_scene.gltf(
-        filepath=str(out_path),
-        export_format="GLB",
-        use_selection=False,
-        export_apply=True,
-        export_yup=True,
-        export_normals=True,
-        export_texcoords=True,
-        export_materials="EXPORT",
-        export_lights=False,
-        export_cameras=False,
+    final_size, tris_before, tris_after = export_normalized_scene(
+        out_path, width=args.width, depth=args.depth, height=args.height,
+        rotate_z=args.rotate_z, stretch=args.stretch, max_tris=args.max_tris,
     )
 
     size_kb = os.path.getsize(out_path) / 1024.0

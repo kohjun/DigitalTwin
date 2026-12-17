@@ -9,7 +9,7 @@ from pydantic import Field
 from shapely.geometry import LineString, Polygon
 
 from .compiler import Issue
-from .schema import Doc, Floor, Point, RectFootprint, Size, VenueGeometry
+from .schema import Doc, Floor, Point, RectFootprint, Size, SurveyReference, VenueGeometry
 
 SCALE_AXIS_LIMIT = 0.02
 # 바깥 치수(span)를 공간 가로·세로 실측으로 인정하는 기준
@@ -39,6 +39,7 @@ class Confirmations(Doc):
 
 
 class EditorState(Doc):
+    survey_reference: SurveyReference | None = Field(default=None, exclude_if=lambda value: value is None)
     underlay: Underlay | None = None
     calibrations: list[Calibration] = Field(default_factory=list)
     confirmations: Confirmations = Field(default_factory=Confirmations)
@@ -196,8 +197,8 @@ def assess(
         QualityCheck(
             id="ceiling",
             tier="standard",
-            label="모든 공간의 천장 높이 실측",
-            ok=bool(floor.spaces) and all(f"space/{s.id}/ceiling" in refs for s in floor.spaces),
+            label="실내 공간의 천장 높이 실측",
+            ok=bool(floor.spaces) and all(f"space/{s.id}/ceiling" in refs for s in floor.spaces if not s.is_outdoor),
         ),
         QualityCheck(
             id="door_widths",

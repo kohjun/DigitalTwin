@@ -1,0 +1,62 @@
+.share-intent { margin-block: .75rem; }
+.share-intent small { display: block; margin-top: .3rem; }
+.customer-review {
+  width: min(calc(100% - 2rem), 58rem); margin: clamp(1rem, 4vw, 3.5rem) auto;
+  color: var(--ui-ink); font-size: 1rem; line-height: 1.55;
+}
+.customer-review > header h1 { margin: 0; letter-spacing: -.05em; font-size: clamp(1.75rem, 3vw, 2.5rem); }
+.customer-review > header p { margin: .15rem 0 1.4rem; color: var(--ui-muted); }
+.customer-review-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: clamp(.85rem, 3vw, 2rem); align-items: start; }
+.customer-review .measured-plan, .customer-review form {
+  margin: 0; padding: clamp(.85rem, 2vw, 1.5rem); border: 1px solid var(--ui-line); border-radius: .8rem;
+}
+.customer-review .measured-plan { background: var(--ui-paper); }
+.customer-review .measured-plan svg { width: 100%; height: auto; display: block; }
+.customer-review figcaption { font-size: .8rem; color: var(--ui-muted); }
+.customer-review form { background: var(--ui-paper); }
+.customer-review fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
+.customer-review legend { margin-bottom: .7rem; font-size: 1.2rem; font-weight: 700; }
+.review-choice { display: flex; align-items: center; gap: .6rem; border-bottom: 1px solid var(--ui-line); }
+.review-choice input, .share-intent input { accent-color: var(--ui-accent); }
+.review-choice label { flex: 1; cursor: pointer; padding-block: .75rem; min-height: 3rem; }
+.customer-review .review-label { margin-top: 1rem; display: block; }
+.customer-review input[type=text], .customer-review textarea {
+  box-sizing: border-box; width: 100%; margin-top: .25rem; padding: .6rem .75rem; min-height: 3rem;
+  border: 1px solid var(--ui-muted); border-radius: .4rem; background: white; color: inherit; font: inherit;
+}
+.customer-review textarea { resize: vertical; }
+.review-help { color: var(--ui-muted); font-size: .88rem; }
+.customer-review button[type=submit] { cursor: pointer; border: 0; border-radius: .4rem; background: var(--ui-action);
+  color: var(--ui-on-action); font: inherit; font-weight: 650; width: 100%; min-height: 3rem; }
+.customer-review button:disabled { opacity: .65; }
+.customer-review [role=alert], .review-history [role=alert] { color: #8e331d; }
+.review-receipt { margin: 0 0 1rem; padding: 1rem; background: var(--brand-50); border-inline-start: .22rem solid var(--ui-accent); }
+.review-receipt strong, .review-receipt time, .review-history time { display: block; }
+.review-receipt time, .review-history time { color: var(--ui-muted); font-size: .85rem; }
+.review-history { border-top: 1px solid var(--ui-line); margin-block: 1rem; padding-block-start: .75rem; }
+.review-history > header { display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; }
+.review-history h3, .review-history ul, .review-history p { margin: 0; }
+.review-history h3 { font-size: 1rem; }
+.review-history ul { padding: 0; list-style: none; }
+.review-history li { margin-block: .6rem; overflow-wrap: anywhere; }
+.review-history li p { white-space: pre-wrap; }
+.recent-reviews { background: var(--ui-paper); border: 1px solid var(--ui-line); border-radius: .75rem; padding: 1rem 1.25rem; margin-block: 1rem 1.5rem; color: var(--ui-ink); }
+.recent-reviews > header, .recent-reviews li { display: flex; align-items: baseline; gap: .8rem; }
+.recent-reviews > header { justify-content: space-between; }
+.recent-reviews h2 { margin: 0; font-size: 1.1rem; }
+.recent-reviews ul { padding: 0; margin: .7rem 0 0; list-style: none; }
+.recent-reviews li { padding: .6rem 0; border-top: 1px solid var(--ui-line); }
+.recent-reviews a { font-weight: 650; color: var(--ui-accent); }
+.recent-reviews small { display: block; color: var(--ui-muted); }
+.recent-reviews .review-installation { display: inline-flex; align-items: center; min-height: 44px; font-size: .9rem; }
+.review-booking { display: inline-flex; align-items: center; min-height: 44px; font-size: .9rem; }
+.recent-reviews .review-booking { margin-inline-start: .8rem; }
+@media print { .review-booking { display: none; } }
+.review-history .review-offers { margin-block: .55rem; padding-inline-start: .75rem; border-inline-start: 2px solid #bda98e; }
+.review-decision { border-radius: .25rem; background: var(--brand-50); color: var(--ui-accent); padding: .15rem .4rem; font-size: .85rem; white-space: nowrap; }
+.review-decision[data-decision=changes_requested] { background: #f5eada; color: #714422; }
+@media (max-width: 680px) {
+  .customer-review-grid { grid-template-columns: 1fr; }
+  .customer-review .measured-plan svg { max-height: 12rem; }
+}
+@media print { .design-compare .review-history > header { display: block; } }

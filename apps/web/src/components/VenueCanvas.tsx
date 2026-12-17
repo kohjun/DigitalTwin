@@ -4,7 +4,7 @@
  * 60 FPS 건축 수채화(Architectural Ink & Wash) 3D 행사 시뮬레이터 캔버스.
  *
  * - 무거운 후처리(N8AO, Bloom, MSAA)를 완전히 제거해 단일 포워드 패스 60 FPS를 최우선으로 확보합니다.
- * - 배경: 따뜻한 아이보리 수채화지(#F4F0E8) + `NeutralToneMapping` + 부드러운 방향광·슬레이트 블루 그림자.
+ * - 모델 외부는 작업 화면과 같은 배경, 실내는 수채화 재질과 NeutralToneMapping 유지.
  * - 정적 공간(`room_static.glb`): 기존 Cycles 라이트맵(UV1)을 수채화 농담(크림 종이 → 웜 워시 → 슬레이트 블루/세피아 그림자)으로
  *   리매핑하고, 30° 크리즈 모서리를 단일 드로우콜 먹색/세피아 펜화 윤곽선(`EdgesGeometry`)으로 병합합니다.
  * - 외부 정규화 GLB 카탈로그(`public/assets/props/catalog.json`) 자동 로드 + 동일 수채화 셰이더/펜 윤곽선 적용.
@@ -14,22 +14,25 @@
 import { ContactShadows, Line, OrbitControls, OrthographicCamera, PerspectiveCamera } from "@react-three/drei";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import gsap from "gsap";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, Suspense, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ComponentRef, RefObject } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
   AgentSelectionFX,
   ArticulatedCrowdAvatars,
-  ArticulatedStaff,
   useAvatarManifest,
 } from "@/components/three/ArticulatedAvatars";
+import { ArticulatedStaff } from "@/components/three/ArticulatedStaff";
 import type { LiveFrameData, PlaybackClock } from "@/components/three/ArticulatedAvatars";
 import { InteractiveStations, StationMiniPinChip, stationPinHeight } from "@/components/three/InteractiveStations";
 import { Slab } from "@/components/three/primitives";
-import { isolate } from "@/components/walkthrough/isolate";
+import { isolate, mergeByMaterial } from "@/components/walkthrough/isolate";
+import { projectionMask } from "@/lib/walkSurface";
+import { localUniforms } from "@/lib/walkReflections";
 import { loadBundleBySlug, type ResolvedVenueBundle } from "@/components/walkthrough/source";
 import { STATIC_LAYER, type LightmapManifest } from "@/components/walkthrough/types";
+import { ClosedDoors } from "@/components/three/ClosedDoors";
 import type { RectFootprint } from "@/lib/api";
 import type { AgentJourney, DensityField, Manifest, PolygonData, Scene, SceneObject } from "@/lib/playback";
 import { Trajectory } from "@/lib/playback";
@@ -44,6 +47,11 @@ import {
 } from "@/lib/watercolorMaterial";
 
 export type { PlaybackClock };
+const StationModels = memo(InteractiveStations);
+const StaffModels = memo(ArticulatedStaff);
+const GuestModels = memo(ArticulatedCrowdAvatars);
+const BakedRoom = memo(WatercolorBakedRoom);
+const FloorShadows = memo(ContactShadows);
 export type ViewMode = "perspective" | "top";
 
 export type SelectionTarget =
@@ -56,16 +64,11 @@ export type HoverTarget =
   | { kind: "object"; id: string; x: number; y: number }
   | null;
 
-export type CameraGoal = {
-  /** 도메인 (x, y) 기준 주시점 */
-  target: [number, number];
-  /** 카메라 거리(m) */
-  distance: number;
-  /** 즉시 점프 여부(디렉터 60fps 프레임 캡처용) */
-  instant?: boolean;
-  /** 트리거 일련번호 */
-  seq: number;
-};
+export type CameraGoal = { seq: number } & (
+  | { kind: "focus"; target: [number, number]; distance: number; instant?: boolean }
+  | { kind: "home" }
+  | { kind: "zoom"; factor: number }
+);
 
 export interface RenderPerfStats {
   fps: number;
@@ -98,6 +101,49 @@ const ISO_DIR = new THREE.Vector3(
   Math.sin(ISO_ELEVATION_RAD),
   Math.cos(ISO_ELEVATION_RAD) * Math.cos(ISO_AZIMUTH_RAD),
 ).normalize();
+
+const REPLAY_FOV = 36;
+const ISO_RIGHT = new THREE.Vector3(ISO_DIR.z, 0, -ISO_DIR.x).normalize();
+const ISO_UP = new THREE.Vector3().crossVectors(ISO_DIR, ISO_RIGHT);
+
+/** Fit the actual floor outline, not the empty corners of a rectangular site box. */
+function venueHomeFrame(scene: Scene, width: number, height: number, railHeight: number) {
+  const [x0, y0, x1, y1] = scene.bounds;
+  const center = new THREE.Vector3((x0 + x1) / 2, 0, -(y0 + y1) / 2);
+  const tangent = Math.tan(THREE.MathUtils.degToRad(REPLAY_FOV / 2));
+  const side = tangent * Math.max(0.05, width / Math.max(1, height)) * 0.92;
+  const top = tangent * 0.90;
+  const bottom = tangent * Math.max(0.32, 1 - 2 * railHeight / Math.max(1, height));
+  let right = -Infinity, left = Infinity, high = -Infinity, low = Infinity;
+  const corner = new THREE.Vector3();
+  function include(points: [number, number][], elevation = 0) {
+    for (const [x, y] of points) {
+      corner.set(x, elevation, -y).sub(center);
+      const depth = corner.dot(ISO_DIR), u = corner.dot(ISO_RIGHT), v = corner.dot(ISO_UP);
+      right = Math.max(right, u + side * depth);
+      left = Math.min(left, u - side * depth);
+      high = Math.max(high, v + top * depth);
+      low = Math.min(low, v - bottom * depth);
+    }
+  }
+  include(scene.walkable.exterior);
+  for (const panel of scene.floor_panels ?? []) include(panel.exterior);
+  for (const wall of scene.walls) { include(wall.exterior); include(wall.exterior, Math.max(2.6, scene.wall_height_m)); }
+  for (const fixture of scene.fixed) include(fixture.polygon.exterior, fixture.height_m);
+  for (const prop of scene.objects) include(prop.polygon.exterior, (prop.base_m ?? 0) + prop.height_m);
+  for (const floor of scene.floor_levels ?? []) {
+    include(floor.boundary, floor.level_m);
+    if (floor.slope) include(floor.boundary, floor.slope.end_level_m);
+    for (const [x, y, z] of floor.survey?.points ?? []) include([[x, y]], z);
+  }
+  if (!Number.isFinite(high)) include([[x0, y0], [x0, y1], [x1, y0], [x1, y1]]);
+  // At distance d the allowed target interval is [right-side*d, left+side*d].
+  // Use its midpoint on each axis; the unequal vertical limits leave room for the rail.
+  const distance = Math.max(4.5, (right - left) / (2 * side), (high - low) / (top + bottom));
+  center.addScaledVector(ISO_RIGHT, (right + left) / 2);
+  center.addScaledVector(ISO_UP, (high + low + (bottom - top) * distance) / 2);
+  return { center, distance };
+}
 
 export function polygonCenter(polygon: PolygonData): [number, number] {
   const points = polygon.exterior;
@@ -147,20 +193,31 @@ function nodeName(obj: THREE.Object3D, known: (name: string) => boolean): string
  * `room_static.glb`(+ 선택적 `room_props.glb`) + Cycles 라이트맵을 건축 수채화 셰이더와
  * 단일 드로우콜 펜화 윤곽선(`EdgesGeometry`, 30°)으로 변환해 렌더링합니다.
  */
-function WatercolorBakedRoom({
+export function WatercolorBakedRoom({
+  scans,
   urls,
   assetBase,
   manifest,
   dollhouse,
   showProps,
+  preview,
 }: {
+  scans?:import("@/lib/walkScans").WalkScans;
   urls: { static: string; props?: string | null };
   assetBase: string;
   manifest: LightmapManifest;
   dollhouse: boolean;
   showProps: boolean;
+  preview?: {
+    contact?: THREE.Texture; shadowExtent?: number; tourBake?: boolean; probe?: THREE.CubeTexture;
+    walk?: boolean; floor?: string; wall?: string; stone: boolean; highWalls: boolean;
+    light: THREE.Color; accent: number;
+  };
 }) {
   const gl = useThree((s) => s.gl);
+  const invalidate = useThree((s) => s.invalidate);
+  const editable = !!preview;
+  const walk = !!preview?.walk;
   const anisotropy = Math.min(gl.capabilities.getMaxAnisotropy(), 8);
   const glbUrls = useMemo(() => [urls.static, ...(urls.props ? [urls.props] : [])], [urls.static, urls.props]);
   const gltfs = useLoader(GLTFLoader, glbUrls);
@@ -191,7 +248,11 @@ function WatercolorBakedRoom({
     });
 
     const staticNames = new Set([...Object.keys(manifest.meshes), ...manifest.unbaked]);
+    const hiddenNames = new Set(manifest.hide_in_dollhouse);
+    const roofMeshes = new Set<THREE.Mesh>();
+    const wallMeshes = new Set<THREE.Mesh>();
     const matCache = new Map<string, THREE.ShaderMaterial>();
+    const finishes = new Map<THREE.ShaderMaterial, { base: THREE.Color; surface: string }>();
     const createdMats: THREE.Material[] = [];
 
     staticIso.root.traverse((obj) => {
@@ -202,6 +263,8 @@ function WatercolorBakedRoom({
       mesh.castShadow = false;
 
       const name = nodeName(mesh, (n) => staticNames.has(n)) ?? mesh.name;
+      if (nodeName(mesh, (n) => hiddenNames.has(n))) roofMeshes.add(mesh);
+      else if (name.startsWith("wall_") || name.startsWith("col_")) wallMeshes.add(mesh);
       const atlas = manifest.meshes[name];
       const category = categoryOf(name);
       const hasUv1 = Boolean(mesh.geometry.attributes.uv1 && atlas && lightmaps[atlas]);
@@ -210,35 +273,48 @@ function WatercolorBakedRoom({
 
       const srcMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
       const baseColor = (srcMat as THREE.MeshStandardMaterial | undefined)?.color;
-      const key = `${category}:${atlas ?? "none"}:${baseColor ? baseColor.getHexString() : "def"}`;
+      const surface = editable && (srcMat.name === "floor_lvt" || srcMat.name === "wall_charcoal") ? srcMat.name : "";
+      const key = `${category}:${atlas ?? "none"}:${baseColor ? baseColor.getHexString() : "def"}:${surface}:${walk ? srcMat.name : ""}`;
       let wcMat = matCache.get(key);
       if (!wcMat) {
         wcMat = createBakedWatercolorMaterial({
+          editable,
+          walkSource: walk ? srcMat as THREE.MeshStandardMaterial : undefined,
+          scans,
           category,
           lightMap: lm,
           lightMapIntensity: lmIntensity,
           baseColor,
         });
+        if (walk) Object.assign(wcMat.uniforms,localUniforms(gl));
+        if (walk && srcMat.name === "screen_emissive") {
+          const mask = projectionMask();
+          wcMat.uniforms.uAlbedo.value = mask;
+          wcMat.addEventListener("dispose", () => mask.dispose());
+        }
+        if (editable) finishes.set(wcMat, { base: wcMat.uniforms.uBaseColor.value.clone(), surface });
         matCache.set(key, wcMat);
         createdMats.push(wcMat);
       }
       mesh.material = wcMat;
     });
 
-    const dollhouseHidden = manifest.hide_in_dollhouse
-      .map((n) => staticIso.root.getObjectByName(n))
-      .filter((o): o is THREE.Object3D => Boolean(o));
-    const excludeSet = new Set<THREE.Object3D>(dollhouseHidden);
-
-    // 벽·기둥·바 구조의 30° 크리즈 모서리를 단일 드로우콜 펜화 선으로 병합
-    const roomInkEdges = createMergedInkEdges(staticIso.root, {
-      thresholdDeg: 30,
-      color: WC_PALETTE.inkLine,
-      opacity: 0.54,
-      exclude: excludeSet,
-      layer: STATIC_LAYER,
-    });
-    if (roomInkEdges) staticIso.root.add(roomInkEdges);
+    const floor = mergeByMaterial(staticIso.root, staticIso, (m) => !wallMeshes.has(m) && !roofMeshes.has(m));
+    const walls = mergeByMaterial(staticIso.root, staticIso, (m) => wallMeshes.has(m));
+    const roof = mergeByMaterial(staticIso.root, staticIso, (m) => roofMeshes.has(m));
+    const wallBounds = new THREE.Box3().setFromObject(walls);
+    const baseY = wallBounds.isEmpty() ? 0 : wallBounds.min.y;
+    const cutawayScale = Math.min(1, 0.4 / Math.max(0.4, wallBounds.max.y - baseY));
+    for (const group of [floor, walls, roof]) {
+      group.traverse((part) => part.layers.set(STATIC_LAYER));
+      if (group === roof) continue;
+      const ink = createMergedInkEdges(group, { thresholdDeg: 30, color: WC_PALETTE.inkLine, opacity: walk ? .08 : 0.54, layer: STATIC_LAYER });
+      if (ink) {
+        staticIso.own(ink.geometry);
+        createdMats.push(ink.material as THREE.Material);
+        group.add(ink);
+      }
+    }
 
     let disposePropsWc: (() => void) | null = null;
     if (propsIso) {
@@ -250,20 +326,43 @@ function WatercolorBakedRoom({
       disposePropsWc = res.dispose;
     }
 
-    return { staticIso, propsIso, dollhouseHidden, roomInkEdges, createdMats, disposePropsWc };
-  }, [gltfs, manifest, textures, anisotropy]);
+    return { staticIso, propsIso, floor, walls, roof, baseY, cutawayScale, createdMats, disposePropsWc, finishes };
+  }, [gltfs, manifest, textures, anisotropy, editable, walk, gl, scans]);
 
-  useEffect(() => {
-    for (const obj of prepared.dollhouseHidden) obj.visible = !dollhouse;
-  }, [prepared, dollhouse]);
+  useLayoutEffect(() => {
+    if (!preview) return;
+    for (const [material, { base, surface }] of prepared.finishes) {
+      const u = material.uniforms;
+      const floor = surface === "floor_lvt";
+      const color = floor ? preview.floor : surface === "wall_charcoal" ? preview.wall : undefined;
+      if (color) u.uBaseColor.value.set(color);
+      else u.uBaseColor.value.copy(base);
+      u.uFinish.value = !color ? 0 : !floor ? 1 : preview.stone ? 3 : 2;
+      u.uIsFloor.value = floor && preview.stone ? 0 : Number(material.name === "wc_baked_floor");
+      u.uStudioLight.value.copy(preview.light);
+      u.uStudioAccent.value = preview.accent;
+      if (preview.walk) {
+        if(floor && scans){
+          const finish=u.uFinish.value===2?scans.oak:scans.floor;
+          u.uAlbedo.value=finish.map;
+          u.uRelief.value=finish.normalMap;
+          u.uOrm.value=finish.roughnessMap;
+          u.uUvTransform.value=finish.map.matrix;
+          u.uGain.value=finish.gain;
+          u.uRough.value=.32/finish.roughMean;
+        }
+        u.uContact.value = preview.contact ?? null;
+        u.uTourBake.value = Number(!!preview.tourBake);
+        u.uWalkProbe.value = preview.probe ?? null;
+        u.uProbeLod.value = preview.probe ? (preview.probe.mipmaps?.length ?? 1)-1 : -1;
+        u.uShadowExtent.value = preview.contact ? preview.shadowExtent : 0;
+      }
+    }
+    invalidate();
+  }, [prepared, preview, invalidate, scans]);
 
   useEffect(() => {
     return () => {
-      if (prepared.roomInkEdges) {
-        prepared.staticIso.root.remove(prepared.roomInkEdges);
-        prepared.roomInkEdges.geometry.dispose();
-        (prepared.roomInkEdges.material as THREE.Material).dispose();
-      }
       for (const m of prepared.createdMats) m.dispose();
       prepared.disposePropsWc?.();
       prepared.staticIso.dispose();
@@ -271,9 +370,13 @@ function WatercolorBakedRoom({
     };
   }, [prepared]);
 
+  const cutaway = dollhouse && !preview?.highWalls;
   return (
     <>
-      <primitive object={prepared.staticIso.root} />
+      <primitive object={prepared.floor} />
+      <primitive object={prepared.walls} scale-y={cutaway ? prepared.cutawayScale : 1}
+        position-y={cutaway ? prepared.baseY * (1 - prepared.cutawayScale) : 0} />
+      <primitive object={prepared.roof} visible={!dollhouse} />
       {prepared.propsIso && showProps && <primitive object={prepared.propsIso.root} />}
     </>
   );
@@ -348,6 +451,7 @@ function SimulationTicker({
   const lastManualS = useRef(-1);
   const lastSelRef = useRef<number | null>(null);
   const lastHovRef = useRef<number | null>(null);
+  const lastClock = useRef<{ seconds: number; playing: boolean; index: EventBehaviorIndex } | null>(null);
 
   useFrame((state, delta) => {
     const cur = clock.current;
@@ -355,6 +459,9 @@ function SimulationTicker({
       cur.seconds = Math.min(cur.seconds + Math.min(delta, 0.1) * cur.speed, trajectory.durationSeconds);
       if (cur.seconds >= trajectory.durationSeconds) cur.playing = false;
     }
+    const selectionChanged = lastSelRef.current !== selectedAgent || lastHovRef.current !== hoveredAgent;
+    const last = lastClock.current;
+    if (!cur.playing && last?.seconds === cur.seconds && last.playing === cur.playing && last.index === eventIndex && !selectionChanged) return;
     trajectory.ensure(cur.seconds);
     if (!trajectory.sample(cur.seconds, xy, states, headings, speeds)) return;
 
@@ -370,10 +477,10 @@ function SimulationTicker({
     };
 
     const nowMs = state.clock.elapsedTime * 1000;
-    const selectionChanged = lastSelRef.current !== selectedAgent || lastHovRef.current !== hoveredAgent;
     const manualChanged = Boolean(cur.manual) && Math.abs(lastManualS.current - cur.seconds) > 1e-4;
 
-    if (selectionChanged || manualChanged || nowMs - lastUiSync.current >= 140) {
+    // The dashboard samples four times a second. Motion still uses every trajectory frame.
+    if (selectionChanged || manualChanged || last?.playing !== cur.playing || last.index !== eventIndex || nowMs - lastUiSync.current >= 250 || !cur.playing) {
       lastUiSync.current = nowMs;
       lastManualS.current = cur.seconds;
       lastSelRef.current = selectedAgent;
@@ -392,6 +499,7 @@ function SimulationTicker({
         djActive: evaluated.djActive,
       });
     }
+    lastClock.current = { seconds: cur.seconds, playing: cur.playing, index: eventIndex };
   });
 
   return null;
@@ -399,8 +507,17 @@ function SimulationTicker({
 
 /** 투명 수채 마커 스타일 대기열 바닥 가이드 */
 function QueuePath({ points, highlighted, alert }: { points: [number, number][]; highlighted: boolean; alert: boolean }) {
+  const markers = useRef<THREE.InstancedMesh>(null);
+  const linePts = useMemo(() => points.map(([x, y]): [number, number, number] => [x, 0.024, -y]), [points]);
+  useLayoutEffect(() => {
+    const mesh = markers.current;
+    if (!mesh) return;
+    const transform = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
+    points.forEach(([x, y], i) => mesh.setMatrixAt(i, transform.setPosition(x, 0.02, -y)));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [points]);
   if (points.length === 0) return null;
-  const linePts: [number, number, number][] = points.map(([x, y]) => [x, 0.024, -y]);
   const color = alert ? "#B85535" : highlighted ? "#3A6186" : "#B88446";
   return (
     <group raycast={() => null}>
@@ -416,12 +533,10 @@ function QueuePath({ points, highlighted, alert }: { points: [number, number][];
           opacity={highlighted || alert ? 0.85 : 0.48}
         />
       )}
-      {points.map(([x, y], idx) => (
-        <mesh key={idx} position={[x, 0.02, -y]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.09, 0.13, 16]} />
-          <meshBasicMaterial color={color} transparent opacity={highlighted || alert ? 0.78 : 0.42} depthWrite={false} />
-        </mesh>
-      ))}
+      <instancedMesh ref={markers} args={[undefined, undefined, points.length]}>
+        <ringGeometry args={[0.09, 0.13, 16]} />
+        <meshBasicMaterial color={color} transparent opacity={highlighted || alert ? 0.78 : 0.42} depthWrite={false} />
+      </instancedMesh>
     </group>
   );
 }
@@ -432,6 +547,9 @@ function WatercolorStudioArchitecture({ scene }: { scene: Scene }) {
   const cx = (x0 + x1) / 2;
   const cz = -(y0 + y1) / 2;
   const size = Math.max(x1 - x0, y1 - y0) * 5 + 40;
+  const low = (z: NonNullable<Scene["floor_levels"]>[number]) => z.survey
+    ? Math.min(...z.survey.points.map(p => p[2])) : Math.min(z.level_m, z.slope?.end_level_m ?? z.level_m);
+  const bottom = Math.min(0, ...(scene.floor_levels ?? []).map(low));
   const groupRef = useRef<THREE.Group>(null);
 
   useEffect(() => {
@@ -450,14 +568,21 @@ function WatercolorStudioArchitecture({ scene }: { scene: Scene }) {
 
   return (
     <group raycast={() => null}>
-      <mesh position={[cx, -0.05, cz]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh position={[cx, bottom - 0.05, cz]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[size, size]} />
-        <meshStandardMaterial color={WC_PALETTE.paperBg} roughness={0.96} />
+        <meshBasicMaterial color="#ffffff" toneMapped={false} />
       </mesh>
-      <gridHelper args={[size, Math.round(size / 2), "#DDD5C7", "#E6DFD3"]} position={[cx, -0.04, cz]} />
+      <gridHelper args={[size, Math.round(size / 2), "#DDD5C7", "#E6DFD3"]} position={[cx, bottom - 0.04, cz]} />
       <group ref={groupRef}>
-        <Slab polygon={scene.walkable} color="#D8CDBB" height={0.04} lift={-0.04} />
-        <Slab polygon={scene.walkable} color="#EFE6D7" lift={0.002} />
+        {(scene.floor_panels ?? [scene.walkable]).map((panel, i) => <group key={i}>
+          <Slab polygon={panel} color="#D8CDBB" height={0.04} lift={-0.04} />
+          <Slab polygon={panel} color="#EFE6D7" lift={0.002} />
+        </group>)}
+        {scene.floor_levels?.map(z => {
+          const base = z.survey || z.slope ? Math.min(0, low(z)) - .05 : z.level_m > 0 ? 0 : z.level_m - .04;
+          return <Slab key={z.id} polygon={{ exterior: z.boundary }} color={z.survey ? "#A4B58F" : "#CCBBA5"}
+            height={z.slope ? 1 : z.level_m - base} lift={base} surface={z} />;
+        })}
         {scene.blocked.map((polygon, index) => (
           <Slab key={`blk-${index}`} polygon={polygon} color="#E2CFC4" opacity={0.78} lift={0.008} />
         ))}
@@ -590,7 +715,8 @@ function DensityLayer({ field, clock }: { field: DensityField; clock: RefObject<
 /** `gsap` 단일 카메라 노컷 아크 글라이드 컨트롤러 */
 function GlideCamera({
   view,
-  bounds,
+  scene,
+  onHomeDistance,
   goal,
   cancelGlideSeq,
   followPosRef,
@@ -598,7 +724,8 @@ function GlideCamera({
   onUserOrbitStart,
 }: {
   view: ViewMode;
-  bounds: [number, number, number, number];
+  scene: Scene;
+  onHomeDistance: (distance: number) => void;
   goal: CameraGoal | null;
   cancelGlideSeq: number;
   followPosRef: RefObject<THREE.Vector3 | null>;
@@ -608,14 +735,21 @@ function GlideCamera({
   const size = useThree((state) => state.size);
   const camera = useThree((state) => state.camera);
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
-  const [x0, y0, x1, y1] = bounds;
+  const [x0, y0, x1, y1] = scene.bounds;
   const cx = (x0 + x1) / 2;
   const cz = -(y0 + y1) / 2;
   const spanX = x1 - x0 + 3;
   const spanY = y1 - y0 + 3;
   const span = Math.max(spanX, spanY);
-  const defaultDist = span * 0.96;
-  const zoom = useMemo(() => Math.min(size.width / spanX, size.height / spanY), [size.width, size.height, spanX, spanY]);
+  // Reserve the scrubber, its gesture hint and a margin on their tallest layout.
+  const railHeight = size.width <= 600 ? 144 : 132;
+  const home = useMemo(() => venueHomeFrame(scene, size.width, size.height, railHeight), [scene, size.width, size.height, railHeight]);
+  const defaultDist = home.distance;
+  const zoom = Math.max(0.01, Math.min(size.width / spanX, (size.height - railHeight) / spanY));
+  const framed = useRef(true);
+  const previousCamera = useRef<THREE.Camera | null>(null);
+  const applied = useRef(-1);
+  useEffect(() => { onHomeDistance(defaultDist); }, [defaultDist, onHomeDistance]);
 
   const gsapTweenRef = useRef<gsap.core.Tween | null>(null);
   const proxyRef = useRef({ tx: cx, ty: 0.4, tz: cz, dist: defaultDist, progress: 0 });
@@ -633,31 +767,66 @@ function GlideCamera({
     camera.layers.enable(STATIC_LAYER);
   }, [camera, view]);
 
-  useEffect(() => {
+  const frameVenue = useCallback(() => {
+    const orbit = controls.current;
+    if (!orbit || orbit.object !== camera) return;
+    framed.current = true;
     killGlide();
-    if (view !== "perspective") return;
-    const target = new THREE.Vector3(cx, 0.4, cz);
-    camera.position.copy(target).addScaledVector(ISO_DIR, defaultDist);
-    camera.lookAt(target);
-    if (controls.current) {
-      controls.current.target.copy(target);
-      controls.current.update();
+    if (camera instanceof THREE.OrthographicCamera) {
+      const targetZ = cz + railHeight / (2 * zoom);
+      orbit.target.set(cx, 0, targetZ);
+      camera.position.set(cx, 60, targetZ + 0.01);
+      camera.zoom = zoom;
+      camera.updateProjectionMatrix();
+    } else {
+      orbit.target.copy(home.center);
+      camera.position.copy(orbit.target).addScaledVector(ISO_DIR, defaultDist);
     }
-    return () => killGlide();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view]);
+    camera.lookAt(orbit.target);
+    orbit.update();
+  }, [camera, cx, cz, home, defaultDist, zoom, railHeight, killGlide]);
+
+  useEffect(() => {
+    if (camera !== previousCamera.current || framed.current) frameVenue();
+    previousCamera.current = camera;
+  }, [camera, frameVenue]);
+  useEffect(() => killGlide, [killGlide]);
 
   useEffect(() => {
     if (cancelGlideSeq > 0) killGlide();
   }, [cancelGlideSeq, killGlide]);
 
   useEffect(() => {
-    if (!goal || view !== "perspective") return;
+    const orbit = controls.current;
+    if (!goal || !orbit || orbit.object !== camera || applied.current === goal.seq) return;
+    applied.current = goal.seq;
     killGlide();
+    if (goal.kind === "home") { frameVenue(); return; }
+    framed.current = false;
+    if (goal.kind === "zoom") {
+      if (camera instanceof THREE.OrthographicCamera) {
+        camera.zoom = THREE.MathUtils.clamp(camera.zoom / goal.factor, zoom / 3, zoom * 16);
+        camera.updateProjectionMatrix();
+      } else {
+        const offset = camera.position.clone().sub(orbit.target);
+        offset.setLength(THREE.MathUtils.clamp(offset.length() * goal.factor, orbit.minDistance, orbit.maxDistance));
+        camera.position.copy(orbit.target).add(offset);
+      }
+      orbit.update();
+      return;
+    }
 
     const nextTx = goal.target[0];
     const nextTy = 0.4;
     const nextTz = -goal.target[1];
+    if (camera instanceof THREE.OrthographicCamera) {
+      orbit.target.set(nextTx, 0, nextTz);
+      camera.position.set(nextTx, 60, nextTz + 0.01);
+      camera.zoom = Math.max(zoom, Math.min(size.width, size.height) / Math.max(4, goal.distance));
+      camera.updateProjectionMatrix();
+      orbit.update();
+      return;
+    }
 
     if (goal.instant) {
       const nextTarget = new THREE.Vector3(nextTx, nextTy, nextTz);
@@ -707,7 +876,7 @@ function GlideCamera({
         gsapTweenRef.current = null;
       },
     });
-  }, [goal, view, camera, cx, cz, defaultDist, killGlide]);
+  }, [goal, camera, cx, cz, defaultDist, zoom, size.width, size.height, frameVenue, killGlide]);
 
   const followVec = useMemo(() => new THREE.Vector3(), []);
   useFrame((_, delta) => {
@@ -729,13 +898,14 @@ function GlideCamera({
   if (view === "top") {
     return (
       <>
-        <OrthographicCamera makeDefault position={[cx, 60, cz + 0.01]} zoom={zoom} near={0.1} far={220} />
+        <OrthographicCamera makeDefault near={0.1} far={220} />
         <OrbitControls
           key="top"
           ref={controls}
           makeDefault
           target={[cx, 0, cz]}
           enableRotate={false}
+          onStart={() => { framed.current = false; onUserOrbitStart?.(); }}
           mouseButtons={{ LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }}
         />
       </>
@@ -746,10 +916,9 @@ function GlideCamera({
     <>
       <PerspectiveCamera
         makeDefault
-        fov={36}
-        position={[cx + ISO_DIR.x * defaultDist, 0.4 + ISO_DIR.y * defaultDist, cz + ISO_DIR.z * defaultDist]}
+        fov={REPLAY_FOV}
         near={0.2}
-        far={600}
+        far={Math.max(600, defaultDist * 4)}
       />
       <OrbitControls
         key="iso"
@@ -759,10 +928,11 @@ function GlideCamera({
         enableDamping
         dampingFactor={0.1}
         minDistance={4.5}
-        maxDistance={span * 2.4}
+        maxDistance={Math.max(span * 2.4, defaultDist * 2)}
         minPolarAngle={THREE.MathUtils.degToRad(22)}
         maxPolarAngle={THREE.MathUtils.degToRad(74)}
         onStart={() => {
+          framed.current = false;
           killGlide();
           onUserOrbitStart?.();
         }}
@@ -771,7 +941,7 @@ function GlideCamera({
   );
 }
 
-/** 3D 스테이션 좌표를 60fps로 2D 뷰포트 좌표에 투영해 HUD 아래(`z-index: 5`)에 배치 */
+/** Reproject fixed station pins when the camera, viewport or mounted anchor changes. */
 function StationPinProjector({
   stations,
   pinElsRef,
@@ -781,17 +951,31 @@ function StationPinProjector({
 }) {
   const { camera, size } = useThree();
   const vec = useMemo(() => new THREE.Vector3(), []);
+  const projection = useMemo(() => new THREE.Matrix4(), []);
+  const previous = useMemo(() => new THREE.Matrix4(), []);
+  const anchors = useMemo(() => stations.map(st => ({
+    id: st.id, at: new THREE.Vector3(st.center[0], stationPinHeight(st), -st.center[1]),
+    element: null as HTMLDivElement | null,
+  })), [stations]);
+  const viewport = useRef({ width: 0, height: 0 });
 
   useFrame(() => {
     const map = pinElsRef.current;
     if (!map) return;
     const w = size.width;
     const h = size.height;
-    for (const st of stations) {
-      const el = map.get(st.id);
-      if (!el) continue;
-      vec.set(st.center[0], stationPinHeight(st), -st.center[1]);
-      vec.project(camera);
+    projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const changed = !projection.equals(previous) || viewport.current.width !== w || viewport.current.height !== h;
+    if (changed) {
+      previous.copy(projection);
+      viewport.current.width = w;
+      viewport.current.height = h;
+    }
+    for (const anchor of anchors) {
+      const el = map.get(anchor.id);
+      if (!el || (!changed && el === anchor.element)) continue;
+      anchor.element = el;
+      vec.copy(anchor.at).applyMatrix4(projection);
       const sx = (vec.x * 0.5 + 0.5) * w;
       const sy = (-vec.y * 0.5 + 0.5) * h;
       const inBounds = vec.z >= -1 && vec.z <= 1 && sx > 32 && sx < w - 32 && sy > 36 && sy < h - 36;
@@ -807,7 +991,29 @@ function StationPinProjector({
   return null;
 }
 
-export default function VenueCanvas({
+function StationPins({ stations, elements, selectedId, show, receiver }: {
+  stations: StationMeta[]; elements: RefObject<Map<string, HTMLDivElement>>;
+  selectedId: string | null; show: boolean;
+  receiver: RefObject<((snapshot: Record<string, StationLiveActivity>) => void) | null>;
+}) {
+  const [snapshot, setSnapshot] = useState<Record<string, StationLiveActivity>>({});
+  useImperativeHandle(receiver, () => setSnapshot, []);
+  return <div className="sim-pins-layer" aria-hidden="true">
+    {stations.map((st) => {
+      const act = snapshot[st.id];
+      const selected = st.id === selectedId;
+      return <div key={st.id} className="sim-pin-anchor" ref={(el) => {
+        if (el) elements.current.set(st.id, el);
+        else elements.current.delete(st.id);
+      }} style={{ display: show || selected || act?.alert ? "block" : "none", visibility: "hidden" }}>
+        <StationMiniPinChip st={st} act={act} selected={selected} />
+      </div>;
+    })}
+  </div>;
+}
+
+function VenueCanvas({
+  roomContents,
   manifest,
   trajectory,
   eventIndex,
@@ -828,9 +1034,11 @@ export default function VenueCanvas({
   onHover,
   onUserOrbitStart,
   onLiveSnapshot,
+  onHomeDistance,
   onBakedMeta,
   onPerfStats,
 }: {
+  roomContents?: React.ReactNode;
   manifest: Manifest;
   trajectory: Trajectory;
   eventIndex: EventBehaviorIndex;
@@ -851,6 +1059,7 @@ export default function VenueCanvas({
   onHover: (target: HoverTarget) => void;
   onUserOrbitStart?: () => void;
   onLiveSnapshot: (snap: LiveHudSnapshot) => void;
+  onHomeDistance: (distance: number) => void;
   onBakedMeta?: (meta: { hasBaked: boolean; hasRoomProps: boolean }) => void;
   onPerfStats?: (stats: RenderPerfStats) => void;
 }) {
@@ -867,7 +1076,8 @@ export default function VenueCanvas({
   const avatarManifest = useAvatarManifest();
   const propCatalog = usePropCatalog();
   const [bundle, setBundle] = useState<ResolvedVenueBundle | null>(null);
-  const [stationSnapshots, setStationSnapshots] = useState<Record<string, StationLiveActivity>>({});
+  const pins = useRef<((snapshot: Record<string, StationLiveActivity>) => void) | null>(null);
+  const [alerts, setAlerts] = useState<string[]>([]);
 
   useEffect(() => {
     let alive = true;
@@ -893,7 +1103,9 @@ export default function VenueCanvas({
 
   const handleSnapshot = useCallback(
     (snap: LiveHudSnapshot) => {
-      setStationSnapshots(snap.stations);
+      pins.current?.(snap.stations);
+      const next = Object.values(snap.stations).filter(st => st.alert).map(st => st.id);
+      setAlerts(previous => previous.length === next.length && next.every((id, i) => id === previous[i]) ? previous : next);
       onLiveSnapshot(snap);
     },
     [onLiveSnapshot],
@@ -908,17 +1120,19 @@ export default function VenueCanvas({
     [onHover],
   );
   const handleHoverEnd = useCallback(() => onHover(null), [onHover]);
+  const selectObject = useCallback((id: string) => onSelect({ kind: "object", id }), [onSelect]);
+  const selectAgent = useCallback((index: number) => onSelect({ kind: "agent", index }), [onSelect]);
+  const floorShadowPosition = useMemo<[number, number, number]>(() => [cx, 0.008, cz], [cx, cz]);
 
   return (
     <div className="sim-canvas-wrap">
       <Canvas
-        shadows
+        shadows={!bundle}
         dpr={[1, 1.5]}
-        gl={{ antialias: true, preserveDrawingBuffer: true, powerPreference: "high-performance" }}
+        gl={{ antialias: false, powerPreference: "high-performance" }}
         onPointerMissed={() => onSelect(null)}
       >
-        {/* 따뜻한 아이보리 수채화지 배경(#F4F0E8) */}
-        <color attach="background" args={[WC_PALETTE.paperBg]} />
+        <color attach="background" args={["#ffffff"]} />
         <WatercolorRendererSetup onPerf={onPerfStats} />
 
         {/* 부드러운 유럽 카페 햇빛 방향광 + 차가운 슬레이트 블루 그림자 반사광 */}
@@ -927,7 +1141,7 @@ export default function VenueCanvas({
           position={[cx + span * 0.65, span * 1.1, cz + span * 0.45]}
           intensity={1.55}
           color="#FFF5E4"
-          castShadow
+          castShadow={!bundle}
           shadow-mapSize={[2048, 2048]}
           shadow-bias={-0.0004}
           shadow-normalBias={0.025}
@@ -960,24 +1174,27 @@ export default function VenueCanvas({
             {/* 외곽 수채화지 대지 평면 */}
             <mesh position={[cx, -0.04, cz]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
               <planeGeometry args={[span * 6 + 60, span * 6 + 60]} />
-              <meshBasicMaterial color={WC_PALETTE.paperBg} />
+              <meshBasicMaterial color="#ffffff" toneMapped={false} />
             </mesh>
-            <WatercolorBakedRoom
+            <BakedRoom
               urls={bundle.glb}
               assetBase={bundle.assetBase}
               manifest={bundle.manifest}
               dollhouse={!showCeiling}
               showProps={showRoomProps}
             />
+            {roomContents}
           </Suspense>
         ) : (
           <WatercolorStudioArchitecture scene={manifest.scene} />
         )}
 
+        <ClosedDoors panels={manifest.scene.closed_doors} />
         {/* GSAP 단일 카메라 노컷 아크 글라이드 */}
         <GlideCamera
           view={view}
-          bounds={bounds}
+          scene={manifest.scene}
+          onHomeDistance={onHomeDistance}
           goal={cameraGoal}
           cancelGlideSeq={cancelGlideSeq}
           followPosRef={selectedPosRef}
@@ -986,14 +1203,14 @@ export default function VenueCanvas({
         />
 
         {/* 5대 인터랙티브 행사 스테이션 + 외부 정규화 GLB 카탈로그 + 수채화 셰이더/펜 윤곽선 */}
-        <InteractiveStations
+        <StationModels
           stations={eventIndex.stations}
           seatSlotsMap={eventIndex.seatSlots}
           djSessionStartS={eventIndex.djSessionStartS}
           liveFrameRef={liveFrameRef}
           catalog={propCatalog}
           selectedObjectId={selectedObjectId}
-          onSelectObject={(id) => onSelect({ kind: "object", id })}
+          onSelectObject={selectObject}
           onHoverStation={handleHoverStation}
           onHoverEnd={handleHoverEnd}
         />
@@ -1004,19 +1221,19 @@ export default function VenueCanvas({
             key={queue.id}
             points={queue.points}
             highlighted={queue.id === selectedObjectId}
-            alert={Boolean(stationSnapshots[queue.id]?.alert)}
+            alert={alerts.includes(queue.id)}
           />
         ))}
 
         {/* 수채화 현장 운영 스태프 */}
-        <ArticulatedStaff staff={manifest.scene.staff ?? []} objects={manifest.scene.objects} liveFrameRef={liveFrameRef} />
+        <StaffModels staff={manifest.scene.staff ?? []} objects={manifest.scene.objects} levels={manifest.scene.floor_levels} liveFrameRef={liveFrameRef} />
 
         {/* 혼잡도 히트맵 레이어 */}
         {density && <DensityLayer field={density} clock={clock} />}
 
         {/* 경량 1회 베이크 수채화 접지 음영(60 FPS 유지, 슬레이트 블루 그림자) */}
-        <ContactShadows
-          position={[cx, 0.008, cz]}
+        <FloorShadows
+          position={floorShadowPosition}
           scale={span}
           blur={2.2}
           far={2.1}
@@ -1027,13 +1244,13 @@ export default function VenueCanvas({
         />
 
         {/* 관절형 건축 수채화 참가자 피규어 */}
-        <ArticulatedCrowdAvatars
+        <GuestModels
           manifest={manifest}
           liveFrameRef={liveFrameRef}
           selectedAgent={selectedAgent}
           hoveredAgent={hoveredAgent}
           selectedPosRef={selectedPosRef}
-          onSelectAgent={(index) => onSelect({ kind: "agent", index })}
+          onSelectAgent={selectAgent}
           onHoverAgent={handleHoverAgent}
           onHoverEnd={handleHoverEnd}
           avatarUrl={avatarManifest.participant}
@@ -1042,30 +1259,10 @@ export default function VenueCanvas({
         {selectedAgent !== null && <AgentSelectionFX posRef={selectedPosRef} journey={selectedJourney} />}
       </Canvas>
 
-      {/* Cold-press 수채화지 미세 질감 오버레이(SVG 노이즈, 불투명도 ~4%, pointer-events: none) */}
-      <div className="wc-paper-overlay" aria-hidden="true" />
-
       {/* 2D 투영 트레이싱지 미니핀 & 원형 SVG 진행률 링 레이어 (HUD 카드 아래 z-index: 5) */}
-      <div className="sim-pins-layer" aria-hidden="true">
-        {eventIndex.stations.map((st) => {
-          const act = stationSnapshots[st.id];
-          const isSel = st.id === selectedObjectId;
-          const visible = showMiniPins || isSel || Boolean(act?.alert);
-          return (
-            <div
-              key={st.id}
-              ref={(el) => {
-                if (el) pinElsRef.current.set(st.id, el);
-                else pinElsRef.current.delete(st.id);
-              }}
-              className="sim-pin-anchor"
-              style={{ display: visible ? "block" : "none", visibility: "hidden" }}
-            >
-              <StationMiniPinChip st={st} act={act} selected={isSel} />
-            </div>
-          );
-        })}
-      </div>
+      <StationPins stations={eventIndex.stations} elements={pinElsRef} selectedId={selectedObjectId} show={showMiniPins} receiver={pins} />
     </div>
   );
 }
+
+export default memo(VenueCanvas);

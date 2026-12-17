@@ -4,7 +4,8 @@
  */
 
 import type { components } from "@edt/api-types";
-import type { LayoutDoc } from "@/lib/api";
+import type { BuildingTour, LayoutDoc } from "@/lib/api";
+import type { PropCatalogIndex } from "@/lib/propCatalog";
 
 export type WalkthroughDoc = components["schemas"]["WalkthroughDoc"];
 export type Mode = "fp" | "tp" | "dollhouse";
@@ -73,6 +74,10 @@ export interface ViewerConfig {
  * - layout이 있으면 "현재 배치 그대로" 진입: 번들의 기본 가구는 숨긴 채 시작하고 HUD 토글로만 켭니다.
  */
 export interface WalkSource {
+  building?: BuildingTour;
+  initialFloor?: string;
+  pinnedCatalog?: PropCatalogIndex;
+  floorCatalogs?: Map<string, PropCatalogIndex>;
   glb: { static: string; props?: string | null };
   /** 라이트맵 파일 기준 URL(끝에 /). manifest.lightmaps[*].file을 여기에 붙입니다. */
   assetBase?: string;
@@ -82,6 +87,12 @@ export interface WalkSource {
   layout?: LayoutDoc | null;
   /** HUD 제목 */
   title?: string;
+}
+
+export function buildingSource(tour: BuildingTour, glb: string, title: string, floorId?: string | null): WalkSource {
+  const floor = floorId ? tour.floors.find(f => f.id === floorId) : tour.floors[0];
+  if (!floor) throw new Error("선택한 층에 연결된 보행 통로가 없습니다.");
+  return { title, building: tour, initialFloor: floor.id, walk: floor.walk, layout: floor.layout, glb: { static: glb } };
 }
 
 /** venue (x, y, 높이) → Three.js [x, 높이, -y] */

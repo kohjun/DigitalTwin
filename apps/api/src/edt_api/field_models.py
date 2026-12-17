@@ -3,9 +3,21 @@
 from __future__ import annotations
 
 import uuid
-from datetime import time
+from datetime import datetime, time
 
-from sqlalchemy import Boolean, Float, ForeignKey, Integer, String, Text, Time, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    Time,
+    UniqueConstraint,
+    Uuid,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -27,6 +39,43 @@ class ActualObservation(_Row, Base):
     t_end: Mapped[time | None] = mapped_column(Time)
     value: Mapped[float] = mapped_column(Float)
     method: Mapped[str] = mapped_column(String(30))
+
+
+class ReceptionSample(Base):
+    """One anonymous queue visit, identified by the recorder's stable request UUID."""
+
+    __tablename__ = "reception_sample"
+    __table_args__ = (
+        UniqueConstraint("event_id", "mode", "number"),
+        CheckConstraint("mode in ('field', 'practice')"),
+        CheckConstraint("version > 0 and number > 0"),
+        CheckConstraint("started_at is null or arrived_at <= started_at"),
+        CheckConstraint("finished_at is null or (started_at is not null and started_at <= finished_at)"),
+    )
+
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("event.id", ondelete="CASCADE"), primary_key=True)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    mode: Mapped[str] = mapped_column(String(12))
+    number: Mapped[int] = mapped_column(Integer)
+    version: Mapped[int] = mapped_column(Integer)
+    layout_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    layout_revision: Mapped[int] = mapped_column(Integer)
+    station_id: Mapped[str] = mapped_column(Text)
+    station_label: Mapped[str] = mapped_column(Text)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    arrived_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    voided: Mapped[bool] = mapped_column(Boolean)
+
+
+class ReceptionAdjustment(Base):
+    __tablename__ = "reception_adjustment"
+
+    prediction_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("prediction.id", ondelete="CASCADE"), primary_key=True)
+    mode: Mapped[str] = mapped_column(String(12), primary_key=True)
+    batch_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("simulation_batch.id"))
+    sample_hash: Mapped[str] = mapped_column(String(64))
 
 
 class Prediction(_Row, Base):

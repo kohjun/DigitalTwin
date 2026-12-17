@@ -1,0 +1,44 @@
+.sa .sa-projects-trigger, .sa-projects-head button {
+  flex: none; width: 42px; height: 42px; border-radius: 12px;
+}
+.sa .sa-projects-trigger { margin-inline: -9px; color: var(--gp-leaf); }
+.sa .sa-projects {
+  position: fixed; inset: 0 auto 0 0; margin: 0; padding: 0; border: none;
+  width: min(360px, 92vw); max-width: none; height: 100dvh; max-height: none;
+  color: var(--gp-ink); background: var(--sa-page); box-shadow: 6px 0 28px #47332420;
+  overscroll-behavior: contain; font-size: 15px;
+}
+.sa-projects::backdrop { background: #47332452; }
+.sa-projects-body {
+  display: flex; flex-direction: column; gap: 14px; height: 100%; min-height: 300px;
+  padding: max(16px, env(safe-area-inset-top)) 18px max(14px, env(safe-area-inset-bottom));
+}
+.sa-projects-head, .sa-projects-all { display: flex; align-items: center; gap: 10px; }
+.sa-projects-head { justify-content: space-between; }
+.sa-projects-head h2 { font-size: 20px; letter-spacing: -.04em; }
+.sa-projects p, .sa-projects h3 { font-size: 14px; color: var(--sa-muted); }
+.sa-projects h3 { margin: 8px 0 -8px; }
+.sa-projects .sa-projects-workspace { margin-top: -17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.sa .sa-projects-new {
+  min-height: 44px; border-radius: 12px; color: var(--gp-leaf); background: #fff; border: 1px solid var(--sa-line);
+}
+.sa-projects-list { flex: 1; min-height: 80px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 5px; margin-inline: -5px; }
+.sa-projects-list button { text-decoration: underline; min-height: 44px; }
+.sa-projects-list a {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; padding: 12px;
+  border-radius: 12px; align-items: center; margin-bottom: 4px;
+}
+.sa-projects-list a:hover, .sa-projects-all:hover { background: #f3e9db; }
+.sa-projects-list a[aria-current] { color: var(--gp-leaf); background: #e6d4b9; }
+.sa-projects-list strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
+.sa-projects-list span { font-size: 12px; font-weight: 700; text-align: right; }
+.sa-projects-list small { grid-column: 1; }
+.sa-projects-list small, .sa-projects-list time { color: #665d53; font-size: 13px; }
+.sa-projects-all {
+  margin-top: auto; padding: 12px 6px 6px; border-top: 1px solid var(--sa-line); font-size: 14px; font-weight: 600;
+}
+.sa-projects-all svg:last-child { margin-left: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .sa-projects[open] { animation: sa-projects-in .18s ease-out; }
+  @keyframes sa-projects-in { from { transform: translateX(-100%); } }
+}

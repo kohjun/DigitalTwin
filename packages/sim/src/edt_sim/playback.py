@@ -6,9 +6,10 @@ import json
 from pathlib import Path
 
 import numpy as np
-from edt_domain.geometry import footprint_polygon, queue_positions
+from edt_domain.geometry import footprint_polygon, installation_base, queue_positions
 from edt_domain.schema import OpenService, RectFootprint
 from shapely.geometry import Polygon
+from shapely.ops import unary_union
 
 from .model import State
 from .runner import NULL_COORD, Case, RunResult
@@ -61,6 +62,8 @@ def build_scene(case: Case, result: RunResult) -> dict:
             "color": obj.color,
             "model_asset_id": obj.model_asset_id,
         }
+        if obj.mount_offset_m or obj.support_zone_id:
+            entry["base_m"] = installation_base(floor, obj)
         if isinstance(obj.footprint, RectFootprint):
             entry["center"] = [round(obj.footprint.center[0], 3), round(obj.footprint.center[1], 3)]
             entry["size"] = [round(obj.footprint.size[0], 3), round(obj.footprint.size[1], 3)]
@@ -85,7 +88,9 @@ def build_scene(case: Case, result: RunResult) -> dict:
         for z in case.layout.zones
     ]
 
-    return {
+    levels = [z for z in floor.floor_zones if z.slope or z.survey or any(z.height_range)]
+    recesses = [Polygon(z.boundary) for z in levels if z.height_range[0] < 0 or z.slope or z.survey]
+    scene = {
         "bounds": [round(v, 3) for v in space.walkable.bounds],
         "walkable": _polygon(space.walkable),
         "walls": _polygons(space.walls),
@@ -102,6 +107,13 @@ def build_scene(case: Case, result: RunResult) -> dict:
             for p in space.portals
         ],
     }
+    if levels:
+        scene["floor_levels"] = [z.model_dump(mode="json") for z in levels]
+    if space.closed_doors:
+        scene["closed_doors"] = [door.model_dump(mode="json") for door in space.closed_doors]
+    if recesses:
+        scene["floor_panels"] = _polygons(space.walkable.difference(unary_union(recesses)))
+    return scene
 
 
 def write_playback(out_dir: Path | str, case: Case, result: RunResult) -> Path:
@@ -144,10 +156,13 @@ def write_playback(out_dir: Path | str, case: Case, result: RunResult) -> Path:
         "null_coord": NULL_COORD,
         "clock_start": case.demand.arrival.gate_open,
         "density": density,
-        "state_names": [s.name.lower() for s in State],
+        "state_names": [s.name.lower() for s in State if s <= State.GONE or "event" in result.summary],
         "scene": build_scene(case, result),
         "summary": result.summary,
+        "conversations": result.conversations,
     }
+    if "event" in result.summary:
+        manifest["event"] = {**result.summary["event"], "intervals": result.event_intervals, "chats": result.event_chats}
     path = root / "manifest.json"
     path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
     return path

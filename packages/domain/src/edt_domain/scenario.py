@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from .commands import CommandError
+from .event_plan import staff_position
 from .schema import (
     Bin,
     DemandPlan,
@@ -17,6 +18,9 @@ from .schema import (
     FixedDist,
     LayoutDoc,
     NormalDist,
+    ServersService,
+    Shift,
+    StaffAssignment,
     TriangularDist,
     clock_to_s,
 )
@@ -24,7 +28,14 @@ from .schema import (
 
 class ScaleParticipants(Doc):
     op: Literal["scale_participants"]
-    factor: float = Field(gt=0)
+    factor: float = Field(gt=0, allow_inf_nan=False)
+
+
+class AddServiceStaff(Doc):
+    """기존 창구의 결원을 채우거나 임시 창구와 전담 인력을 함께 추가한다."""
+
+    op: Literal["add_service_staff"]
+    object_id: str = Field(min_length=1)
 
 
 class ReshapeArrival(Doc):
@@ -76,6 +87,7 @@ class SetServiceTime(Doc):
 
 ScenarioOp = Annotated[
     ScaleParticipants
+    | AddServiceStaff
     | ReshapeArrival
     | ConcentrateDeparture
     | SetVisitProbability
@@ -130,10 +142,46 @@ def _scale_distribution(distribution: Distribution, factor: float) -> Distributi
     raise TypeError(f"알 수 없는 분포: {distribution!r}")
 
 
+def _add_service_staff(layout: LayoutDoc, object_id: str) -> LayoutDoc:
+    item = next((o for o in layout.objects if o.id == object_id), None)
+    if item is None:
+        raise CommandError(f"시설물을 찾을 수 없습니다: {object_id}")
+    service = item.service
+    if not isinstance(service, ServersService) or service.capacity_per_unit != 1 or service.staff_required != service.units:
+        raise CommandError(f"{item.label}: 직원 한 명이 한 번에 한 명을 응대하는 창구만 증원할 수 있습니다.")
+    if not service.hours or any(h.start >= h.end for h in service.hours):
+        raise CommandError(f"{item.label}: 창구 운영 시간을 먼저 확인하세요.")
+    shift = Shift(start=min(h.start for h in service.hours), end=max(h.end for h in service.hours))
+    assigned = [s for s in layout.staff if s.assigned_object == object_id]
+    # 무배정은 기본 창구를 가정하고, 교대 근무는 엔진이 시간대별로 구별하지 못한다.
+    # 이 경우 기록상의 증원이 실제 처리량 변화와 일치하지 않으므로 비교하지 않는다.
+    if not assigned or len(assigned) > service.units or any(
+        s.role == "guide" or s.shift.start > shift.start or s.shift.end < shift.end for s in assigned
+    ):
+        raise CommandError(f"{item.label}: 운영 시간 전체를 담당할 기존 전담 인력을 창구당 한 명 이하로 배정하세요.")
+    if len(layout.staff) >= 100:
+        raise CommandError("운영 인력은 최대 100명입니다.")
+
+    extra = len(assigned) == service.units
+    objects = list(layout.objects)
+    if extra:
+        expanded = service.model_copy(update={"units": service.units + 1, "staff_required": service.staff_required + 1})
+        objects[objects.index(item)] = item.model_copy(update={"service": expanded})
+    ids = {s.id for s in layout.staff}
+    staff_id = next(f"extra-{i}" for i in range(1, len(ids) + 2) if f"extra-{i}" not in ids)
+    worker = StaffAssignment(
+        id=staff_id, role=item.type, assigned_object=object_id, shift=shift,
+        position=staff_position(item, len(assigned), extra_counter=extra),
+    )
+    return layout.model_copy(update={"objects": objects, "staff": [*layout.staff, worker]})
+
+
 def apply_scenario(layout: LayoutDoc, demand: DemandPlan, ops: list) -> tuple[LayoutDoc, DemandPlan]:
     """기본값을 채운 배치와 수요에 연산을 적용합니다."""
     for op in ops:
         match op:
+            case AddServiceStaff(object_id=object_id):
+                layout = _add_service_staff(layout, object_id)
             case ScaleParticipants(factor=factor):
                 total = max(1, round(demand.total_participants * factor))
                 demand = demand.model_copy(

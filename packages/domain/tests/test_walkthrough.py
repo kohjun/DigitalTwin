@@ -103,6 +103,19 @@ def test_layout_validation_errors_do_not_block_the_walkthrough(venue, layout):
     assert build_walkthrough(venue, broken).polygons
 
 
+def test_touching_rooms_have_a_partition_and_only_the_open_door_connects_them(venue):
+    hall, lobby = venue.floors[0].spaces
+    lobby = lobby.model_copy(update={"boundary": [(-4, 6), (0, 6), (0, 9), (-4, 9)]})
+    venue = with_floor(venue, spaces=[hall, lobby])
+    open_region = region_of(build_walkthrough(venue))
+    assert open_region.covers(Point(0, 7.5))
+    assert not open_region.covers(Point(0, 6.1))
+    closed = LayoutDoc(schema_version="1.0", door_states=[DoorState(opening_id="op_main", passable=False)])
+    walk = build_walkthrough(venue, closed)
+    assert not region_of(walk).covers(Point(1, 7.5))
+    assert [d.opening_id for d in walk.closed_doors] == ["op_main"]
+
+
 def test_structural_errors_raise(venue):
     with pytest.raises(CompileError):
         build_walkthrough(with_floor(venue, spaces=[], openings=[]))

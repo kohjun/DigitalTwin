@@ -72,5 +72,5 @@ export default function BundlePage({ bundle, layout, mode, profile }: { bundle: 
       </main>
     );
   }
-  return <div style={{ position: "fixed", inset: 0, background: "#050403" }}>{source ? <WalkthroughView source={source} initialMode={initialMode} /> : <div className="wt-loading">번들을 읽는 중…</div>}</div>;
+  return <div style={{ position: "fixed", inset: 0, background: "var(--ui-paper)" }}>{source ? <WalkthroughView source={source} initialMode={initialMode} /> : <div className="wt-loading">번들을 읽는 중…</div>}</div>;
 }

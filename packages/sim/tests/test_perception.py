@@ -46,6 +46,9 @@ def test_tall_partition_hides_a_booth_but_low_counters_do_not(case):
     low = case.layout.model_copy(update={"objects": [*case.layout.objects, partition("low_b", (13.5, 5.6), (5.0, 0.2), height=1.0)]})
     # 낮은 가벽은 시선을 막지 않습니다. 가벽이 차지한 바닥 칸(약 5칸)만 줄어듭니다.
     assert index(Case(case.venue, low, case.demand)).visible_cells("booth_b") >= open_cells - 6
+    overhead = low.objects[-1].model_copy(update={"mount_offset_m": 2.0, "height_m": 2.5})
+    raised = case.layout.model_copy(update={"objects": [*case.layout.objects, overhead]})
+    assert index(Case(case.venue, raised, case.demand)).visible_cells("booth_b") >= open_cells - 6
 
 
 def with_discovery(case: Case) -> Case:

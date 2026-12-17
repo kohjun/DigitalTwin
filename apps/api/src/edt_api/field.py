@@ -18,10 +18,19 @@ from pydantic import BaseModel, Field, TypeAdapter
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from . import reception_validation
 from .event_models import Event
-from .field_models import ActualObservation, BehaviorModel, Prediction
+from .field_models import ActualObservation, BehaviorModel, Prediction, ReceptionSample
 from .sim_models import SimulationBatch
-from .simulations import OK_STATUSES, BatchBrief, BatchOut, _brief, enqueue_batch
+from .simulations import (
+    OK_STATUSES,
+    BatchBrief,
+    BatchOut,
+    _brief,
+    archived_input,
+    enqueue_batch,
+    require_event_batch,
+)
 from .storage import LocalStorage
 
 RERUN_SCENARIO = "실측 입력 재실행"
@@ -134,14 +143,12 @@ def _service_means(frozen: SimulationInput) -> dict[str, float]:
 
 def register(app: FastAPI, db_dependency, get_or_404, storage: LocalStorage, utc_offset_min: int) -> None:
     local = timezone(timedelta(minutes=utc_offset_min))
-
-    def frozen_input(batch: SimulationBatch) -> SimulationInput:
-        return SimulationInput.model_validate_json(storage.path(batch.input_uri).read_bytes())
+    reception_validation.register(app, db_dependency, get_or_404, storage, local)
 
     def report_of(batch: SimulationBatch | None, observations: ObservationSet) -> ValidationReport | None:
         if batch is None or batch.status not in OK_STATUSES or not batch.aggregate or not observations.observations:
             return None
-        return evaluate(batch.aggregate, observations, _service_means(frozen_input(batch)))
+        return evaluate(batch.aggregate, observations, _service_means(archived_input(batch, storage)))
 
     @app.get("/v1/events/{event_id}/actuals")
     def get_actuals(event_id: uuid.UUID, db: db_dependency) -> ActualsOut:
@@ -153,7 +160,9 @@ def register(app: FastAPI, db_dependency, get_or_404, storage: LocalStorage, utc
     @app.put("/v1/events/{event_id}/actuals")
     def put_actuals(event_id: uuid.UUID, body: ObservationSet, db: db_dependency) -> ActualsOut:
         """측정값 전체를 바꿉니다. 시설을 지정한 값은 행사 배치안에 있는 시설이어야 합니다."""
-        event = get_or_404(db, Event, event_id)
+        event = db.get(Event, event_id, with_for_update=True)
+        if event is None:
+            raise HTTPException(404, "행사를 찾을 수 없습니다")
         db.execute(delete(ActualObservation).where(ActualObservation.event_id == event.id))
         now = datetime.now(UTC)
         for position, o in enumerate(body.observations):
@@ -176,24 +185,34 @@ def register(app: FastAPI, db_dependency, get_or_404, storage: LocalStorage, utc
     @app.post("/v1/events/{event_id}/predictions", status_code=201)
     def freeze_prediction(event_id: uuid.UUID, body: PredictionCreate, db: db_dependency) -> PredictionOut:
         """완료된 묶음을 예측으로 고정합니다. 행사 시작 전이고 측정값이 없을 때 고정해야 블라인드 예측입니다."""
-        event = get_or_404(db, Event, event_id)
+        event = db.get(Event, event_id, with_for_update=True)
+        if event is None:
+            raise HTTPException(404, "행사를 찾을 수 없습니다")
         batch = get_or_404(db, SimulationBatch, body.batch_id)
         if batch.revision.layout.event_id != event.id:
             raise HTTPException(422, "이 행사의 실행 결과만 고정할 수 있습니다")
+        require_event_batch(batch)
         if batch.status not in OK_STATUSES or not batch.aggregate:
             raise HTTPException(422, "완료된 실행만 예측으로 고정할 수 있습니다")
-        if batch.scenario_name == RERUN_SCENARIO:
+        if batch.scenario_name in {RERUN_SCENARIO, *reception_validation.SCENARIO.values()} or (batch.trust or {}).get("reception_calibration"):
             raise HTTPException(422, "실측 입력 재실행은 예측으로 고정할 수 없습니다")
         existing = db.scalars(select(Prediction).where(Prediction.event_id == event.id, Prediction.batch_id == batch.id)).first()
         if existing is not None:
             return _prediction_out(existing)
-        starts = datetime.combine(event.event_date, event.starts_at, tzinfo=local)
+        arrival = archived_input(batch, storage).demand.arrival
+        first_clock = min(event.starts_at, time.fromisoformat(arrival.gate_open), *(time.fromisoformat(b.start) for b in arrival.bins))
+        starts = datetime.combine(event.event_date, first_clock, tzinfo=local)
         has_actuals = db.scalar(select(func.count()).select_from(ActualObservation).where(ActualObservation.event_id == event.id)) > 0
+        has_reception = db.scalar(select(ReceptionSample.number).where(
+            ReceptionSample.event_id == event.id, ReceptionSample.mode == "field"
+        ).limit(1)) is not None
+        frozen_at = datetime.now(UTC)
         prediction = Prediction(
             event_id=event.id,
             batch_id=batch.id,
             input_sha256=batch.input_sha256,
-            blind=datetime.now(UTC) < starts and not has_actuals,
+            created_at=frozen_at,
+            blind=frozen_at < starts and not has_actuals and not has_reception,
             note=body.note,
         )
         db.add(prediction)
@@ -231,7 +250,7 @@ def register(app: FastAPI, db_dependency, get_or_404, storage: LocalStorage, utc
         prediction = get_or_404(db, Prediction, prediction_id)
         observations = _observations(db, prediction.event_id)
         batch = prediction.batch
-        frozen = frozen_input(batch)
+        frozen = archived_input(batch, storage)
         services = {o.id for o in frozen.layout.objects if o.service is not None}
         ops = rerun_ops(observations, services)
         if not ops:
@@ -241,7 +260,9 @@ def register(app: FastAPI, db_dependency, get_or_404, storage: LocalStorage, utc
         except CommandError as error:
             raise HTTPException(422, str(error)) from error
         rerun = frozen.model_copy(update={"layout": layout_doc, "demand": demand, "scenario_name": RERUN_SCENARIO})
-        trust = dict(batch.trust or {})
+        # The measured replay has its own inputs and is not an optimization or study candidate.
+        trust = {k: v for k, v in (batch.trust or {}).items()
+                 if k not in {"operations_study", "operations_variant", "optimization"}}
         notes = [n for n in trust.get("assumptions", []) if not n.startswith("시나리오 적용")]
         trust["assumptions"] = [*notes, "실측 입장 곡선과 서비스 시간을 넣어 다시 실행했습니다"]
         out = enqueue_batch(db, storage, batch.revision.layout, batch.revision, rerun, batch.behavior_model_version, ops, trust)
@@ -255,7 +276,7 @@ def register(app: FastAPI, db_dependency, get_or_404, storage: LocalStorage, utc
         prediction = get_or_404(db, Prediction, prediction_id)
         event = prediction.event
         observations = _observations(db, event.id)
-        params, notes = calibrate(observations, frozen_input(prediction.batch).layout)
+        params, notes = calibrate(observations, archived_input(prediction.batch, storage).layout)
         if not params.types:
             raise HTTPException(422, notes[-1])
         count = db.scalar(select(func.count()).select_from(BehaviorModel).where(BehaviorModel.event_type == event.event_type))

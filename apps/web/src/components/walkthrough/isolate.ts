@@ -12,6 +12,7 @@
  */
 
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 const DEV = process.env.NODE_ENV !== "production";
@@ -73,6 +74,45 @@ function originalSide(gltf: GLTF, material: THREE.Material): THREE.Side | null {
   if (index === undefined) return null;
   const def = (gltf.parser.json as { materials?: { doubleSided?: boolean }[] }).materials?.[index];
   return def?.doubleSided ? THREE.DoubleSide : THREE.FrontSide;
+}
+
+/** Bake static transforms into geometry and group compatible meshes by shared material. */
+export function mergeByMaterial(root: THREE.Object3D, iso: Isolated, include: (mesh: THREE.Mesh) => boolean = () => true): THREE.Group {
+  root.updateMatrixWorld(true);
+  const group = new THREE.Group();
+  group.name = "static_merged";
+  const buckets = new Map<string, { material: THREE.Material; geometries: THREE.BufferGeometry[] }>();
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || !include(mesh)) return;
+    const geometry = mesh.geometry.clone();
+    geometry.applyMatrix4(mesh.matrixWorld);
+    geometry.morphAttributes = {};
+    if (Array.isArray(mesh.material)) {
+      group.add(new THREE.Mesh(iso.own(geometry), mesh.material));
+      return;
+    }
+    const signature = Object.entries(geometry.attributes).sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, attribute]) => [name, attribute.itemSize, attribute.normalized, attribute.array.constructor.name].join(":"))
+      .join(",") + (geometry.index ? ":i" : ":n");
+    const key = `${mesh.material.uuid}|${signature}`;
+    const bucket = buckets.get(key) ?? { material: mesh.material, geometries: [] };
+    bucket.geometries.push(geometry);
+    buckets.set(key, bucket);
+  });
+  for (const { material, geometries } of buckets.values()) {
+    const merged = geometries.length === 1 ? geometries[0] : mergeGeometries(geometries, false);
+    if (!merged) {
+      for (const part of geometries) group.add(new THREE.Mesh(iso.own(part), material));
+      continue;
+    }
+    for (const g of geometries) if (g !== merged) g.dispose();
+    merged.computeBoundingSphere();
+    const mesh = new THREE.Mesh(iso.own(merged), material);
+    mesh.name = `props_${material.name || "mat"}`;
+    group.add(mesh);
+  }
+  return group;
 }
 
 export function isolate(gltf: GLTF, label: string): Isolated {

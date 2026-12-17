@@ -1,0 +1,14 @@
+# Add this overlay when customer registration must prove email ownership.
+services:
+  api:
+    environment:
+      EDT_SMTP_HOST: ${EDT_SMTP_HOST:?set the SMTP server}
+      EDT_SMTP_PORT: ${EDT_SMTP_PORT:-587}
+      EDT_SMTP_USER: ${EDT_SMTP_USER:?set the SMTP username}
+      EDT_SMTP_SENDER: ${EDT_SMTP_SENDER:?set a verified sender address}
+      EDT_SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+    secrets: [smtp_password]
+
+secrets:
+  smtp_password:
+    file: ${GROUNDPLAN_SECRETS_DIR:-../var/release/secrets}/smtp-password

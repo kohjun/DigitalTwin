@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import type { Point } from "@/lib/api";
 import { FONT_STACK, token } from "@/lib/tokens";
+import { surfacePlane, type FloorSurface } from "@/components/walkthrough/collision";
 
 export type FlatPolygon = { exterior: [number, number][]; holes?: [number, number][][] };
 
@@ -14,6 +16,11 @@ function toShape(polygon: FlatPolygon): THREE.Shape {
   return shape;
 }
 
+export function polygonFurnitureGeometry(points: Point[], height: number) {
+  const geometry = new THREE.ExtrudeGeometry(toShape({ exterior: points }), { depth: Math.max(.03, height), bevelEnabled: false });
+  return geometry.rotateX(-Math.PI / 2);
+}
+
 /** 도메인 평면(XY)의 도형을 바닥에 눕히거나 높이만큼 세웁니다. */
 export function Slab({
   polygon,
@@ -21,24 +28,56 @@ export function Slab({
   color,
   opacity = 1,
   lift = 0,
+  surface,
+  flat = false,
 }: {
   polygon: FlatPolygon;
   height?: number;
   color: string;
   opacity?: number;
   lift?: number;
+  surface?: FloorSurface;
+  flat?: boolean;
 }) {
   const geometry = useMemo(() => {
+    if (surface?.survey) {
+      const { points, faces } = surface.survey;
+      const positions: number[] = [];
+      const top = (i: number) => [points[i][0], points[i][1], points[i][2] - lift];
+      const base = (i: number) => [points[i][0], points[i][1], 0];
+      const outside = new Map<string, [number,number]>();
+      for (const [i,j,k] of faces) {
+        positions.push(...top(i),...top(j),...top(k),...base(k),...base(j),...base(i));
+        for (const [a,b] of [[i,j],[j,k],[k,i]]) {
+          if (!outside.delete(b+","+a)) outside.set(a+","+b,[a,b]);
+        }
+      }
+      for (const [a,b] of outside.values()) positions.push(...base(a),...base(b),...top(b),...base(a),...top(b),...top(a));
+      const mesh = new THREE.BufferGeometry();
+      mesh.setAttribute("position", new THREE.BufferAttribute(new Float32Array(positions),3));
+      mesh.computeVertexNormals();
+      return mesh;
+    }
     const shape = toShape(polygon);
-    return height > 0
+    const mesh = height > 0
       ? new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false })
       : new THREE.ShapeGeometry(shape);
-  }, [polygon, height]);
+    if (surface?.slope) {
+      const { a, b, c } = surfacePlane(surface);
+      const positions = mesh.getAttribute("position");
+      for (let i = 0; i < positions.count; i++) {
+        if (positions.getZ(i) > 0) positions.setZ(i, a*positions.getX(i) + b*positions.getY(i) + c - lift);
+      }
+      mesh.computeVertexNormals();
+    }
+    return mesh;
+  }, [polygon, height, lift, surface]);
   useEffect(() => () => geometry.dispose(), [geometry]);
 
   return (
     <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]} position={[0, lift, 0]}>
-      <meshStandardMaterial color={color} transparent={opacity < 1} opacity={opacity} side={THREE.DoubleSide} />
+      {flat ? <meshBasicMaterial color={color} transparent={opacity < 1} opacity={opacity} side={THREE.DoubleSide} toneMapped={false} />
+        : <meshStandardMaterial color={color} transparent={opacity < 1} opacity={opacity} side={THREE.DoubleSide} />}
     </mesh>
   );
 }

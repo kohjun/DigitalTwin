@@ -16,14 +16,22 @@ import json
 import math
 from typing import Literal
 
-from shapely.geometry import LineString, MultiPolygon, Polygon
+from pydantic import Field
+from shapely.geometry import LineString, Polygon
 from shapely.geometry import Point as ShapelyPoint
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
-from .compiler import MAX_WALL_GAP_M, WALL_RENDER_THICKNESS_M, CompiledSpace, CompileError, compile_space
-from .geometry import door_frame
-from .schema import Doc, LayoutDoc, Opening, Point, VenueGeometry
+from .compiler import (
+    MAX_WALL_GAP_M,
+    WALL_RENDER_THICKNESS_M,
+    CompiledSpace,
+    CompileError,
+    Issue,
+    compile_space,
+)
+from .geometry import door_frame, installation_base, polygon_parts
+from .schema import ClosedDoorPanel, Doc, FloorZone, LayoutDoc, Opening, Point, VenueGeometry
 
 STEP_IN_M = 1.2
 CLEARANCE_M = 0.5
@@ -34,7 +42,7 @@ RAY_STEP_DEG = 2
 VIEW_LIMIT_M = 30.0
 RING_DECIMALS = 4
 # 해시에서 뺄 서술용 키: 이름·출처·메모가 바뀌어도 메시·라이트맵 좌표는 그대로이기 때문입니다.
-DESCRIPTIVE_KEYS = frozenset({"name", "label", "origin_note", "note", "notes", "description", "source"})
+DESCRIPTIVE_KEYS = frozenset({"name", "label", "origin_note", "note", "notes", "description", "source", "cad_reference"})
 
 
 class CollisionPolygon(Doc):
@@ -70,6 +78,9 @@ class WalkthroughDoc(Doc):
     spawn: WalkSpawn | None
     bounds: WalkBounds
     geometry_sha256: str
+    object_bases_m: dict[str, float] = Field(default_factory=dict, exclude_if=lambda v: not v)
+    walk_levels: list[FloorZone] = Field(default_factory=list, exclude_if=lambda v: not v)
+    closed_doors: list[ClosedDoorPanel] = Field(default_factory=list, exclude_if=lambda v: not v)
 
 
 # 지오메트리 해시 -------------------------------------------------------------------
@@ -114,18 +125,11 @@ def walkthrough_region(venue: VenueGeometry, compiled: CompiledSpace) -> BaseGeo
         frame = door_frame(boundaries[opening.space_id], opening)
         if frame is None:
             continue
-        depth = WALL_RENDER_THICKNESS_M if opening.connects_to == "outside" else MAX_WALL_GAP_M
+        thickness = floor.wall_thickness_m or WALL_RENDER_THICKNESS_M
+        depth = thickness if opening.connects_to == "outside" else MAX_WALL_GAP_M
         keep.append(frame.strip(-0.01, depth + 0.02))
     region = compiled.walkable.intersection(unary_union(keep))
     return None if region.is_empty else region
-
-
-def _polygons(region: BaseGeometry) -> list[Polygon]:
-    if isinstance(region, Polygon):
-        return [region]
-    if isinstance(region, MultiPolygon) or hasattr(region, "geoms"):
-        return [p for g in region.geoms for p in _polygons(g)]
-    return []
 
 
 def _ring(coords) -> list[Point]:
@@ -164,12 +168,14 @@ def best_heading(space: Polygon, origin: Point, center_deg: float) -> tuple[floa
 def _passable(opening: Opening, layout: LayoutDoc | None) -> bool:
     """배치안의 문 상태(door_states)가 있으면 그것을, 없으면 공간의 기본값을 따릅니다(compile_space와 같은 규칙)."""
     state = next((d for d in (layout.door_states if layout else []) if d.opening_id == opening.id), None)
-    return state.passable if state else opening.passable
+    return opening.allows_passage(state)
 
 
 def _entrance(openings: list[Opening], layout: LayoutDoc | None) -> Opening | None:
-    doors = [o for o in openings if o.kind == "door" and _passable(o, layout) and o.connects_to == "outside"]
-    return next((o for o in doors if "main_entrance" in o.roles), None) or next((o for o in doors if "entrance" in o.roles), None) or next(iter(doors), None)
+    states = {s.opening_id: s for s in layout.door_states} if layout else {}
+    doors = [o for o in openings if o.kind == "door" and o.connects_to == "outside"
+             and o.allows_passage(states.get(o.id)) and o.entry_exit(states.get(o.id))[0]]
+    return next((o for o in doors if "main_entrance" in o.roles), None) or next(iter(doors), None)
 
 
 def spawn_hint(venue: VenueGeometry, region: BaseGeometry | None, layout: LayoutDoc | None = None) -> WalkSpawn | None:
@@ -185,8 +191,9 @@ def spawn_hint(venue: VenueGeometry, region: BaseGeometry | None, layout: Layout
     polys = {s.id: Polygon(s.boundary) for s in floor.spaces}
     entrance = _entrance(floor.openings, layout)
     if entrance is None or entrance.space_id not in polys:
-        biggest = max(polys, key=lambda sid: polys[sid].area)
-        inside = polys[biggest].intersection(region)
+        accessible = {sid: poly.intersection(region) for sid, poly in polys.items()}
+        biggest = max(accessible, key=lambda sid: accessible[sid].area)
+        inside = accessible[biggest]
         if inside.is_empty:
             return None
         point = inside.representative_point()
@@ -236,15 +243,23 @@ def spawn_hint(venue: VenueGeometry, region: BaseGeometry | None, layout: Layout
 
 def build_walkthrough(venue: VenueGeometry, layout: LayoutDoc | None = None) -> WalkthroughDoc:
     """둘러보기 문서. 공간 구조 오류(G-*)나 보행 영역이 없으면 CompileError. 배치안 검증 오류(L-*)는 막지 않습니다."""
-    compiled = compile_space(venue, layout)
+    compiled = compile_space(venue, layout, require_portals=False)
     structural = tuple(i for i in compiled.errors if i.code.startswith("G-"))
     if structural:
         raise CompileError(structural)
     region = walkthrough_region(venue, compiled)
     if region is None or compiled.walkable is None:
         raise CompileError(compiled.errors or ())
-    polygons = [CollisionPolygon(outer=_ring(p.exterior.coords), holes=[_ring(h.coords) for h in p.interiors]) for p in _polygons(region) if not p.is_empty]
-    rooms = unary_union([Polygon(s.boundary) for s in venue.floors[0].spaces])
+    polygons = [CollisionPolygon(outer=_ring(p.exterior.coords), holes=[_ring(h.coords) for h in p.interiors]) for p in polygon_parts(region)]
+    floor = venue.floors[0]
+    rooms = unary_union([Polygon(s.boundary) for s in floor.spaces])
+    bases = {}
+    for item in layout.objects if layout else ():
+        if item.support_zone_id or item.mount_offset_m:
+            try:
+                bases[item.id] = installation_base(floor, item)
+            except ValueError as error:
+                raise CompileError((Issue("L-13", "error", str(error), item.id),)) from error
     minx, miny, maxx, maxy = rooms.bounds
     return WalkthroughDoc(
         polygons=polygons,
@@ -254,4 +269,7 @@ def build_walkthrough(venue: VenueGeometry, layout: LayoutDoc | None = None) -> 
         spawn=spawn_hint(venue, region, layout),
         bounds=WalkBounds(min=(round(minx, 3), round(miny, 3)), max=(round(maxx, 3), round(maxy, 3))),
         geometry_sha256=geometry_digest(venue),
+        object_bases_m=bases,
+        closed_doors=list(compiled.closed_doors),
+        walk_levels=[zone for zone in floor.floor_zones if zone.walkable and (zone.slope or zone.survey or any(zone.height_range))],
     )

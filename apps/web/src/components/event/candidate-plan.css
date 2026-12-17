@@ -1,0 +1,22 @@
+.candidate-plan { margin: 0; min-width: 0; }
+.candidate-plan svg {
+  display: block; width: 100%; height: clamp(11rem, 25vw, 18rem);
+  background: var(--ui-paper); border-radius: 8px;
+}
+.candidate-plan :is(polygon:not(.room), circle, line) {
+  vector-effect: non-scaling-stroke; fill: var(--plan-fill); stroke: var(--plan-stroke);
+}
+.candidate-plan polygon.room { vector-effect: non-scaling-stroke; stroke: #344754; stroke-width: 1.8; }
+.candidate-plan .existing { --plan-fill: #dac9ac; --plan-stroke: #80694a; }
+.candidate-plan .changed { --plan-fill: #6dd3b3; --plan-stroke: #075947; stroke-width: 1.8; }
+.candidate-plan .fixed { --plan-fill: #596675; --plan-stroke: #344754; }
+.candidate-plan .previous { --plan-fill: transparent; --plan-stroke: #934519; stroke-dasharray: 4 3; stroke-width: 1.6; }
+.candidate-plan .restricted { --plan-fill: #f8dede; --plan-stroke: #a34444; stroke-dasharray: 2 2; }
+.candidate-plan .open-door { --plan-stroke: #2657c7; stroke-width: 5; }
+.candidate-plan .closed-door { --plan-stroke: #b93333; stroke-width: 5; stroke-dasharray: 3 2; }
+.candidate-plan figcaption { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: .8125rem; color: var(--ui-ink); }
+.candidate-plan figcaption span { display: inline-flex; align-items: center; gap: 5px; }
+.candidate-plan figcaption i { width: 13px; height: 10px; border: 1px solid var(--plan-stroke); background: var(--plan-fill); }
+.candidate-plan figcaption :is(.previous, .restricted) { border-style: dashed; }
+.candidate-plan figcaption :is(.open-door, .closed-door) { height: 0; border-width: 4px 0 0; }
+.candidate-plan figcaption .closed-door { border-style: dashed; }

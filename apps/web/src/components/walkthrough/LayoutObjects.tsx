@@ -6,16 +6,25 @@
  * 편집기에서 배치한 의자·테이블·소파·조명·커스텀 GLB가 둘러보기에서도 100% 똑같이 보입니다.
  */
 
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { CatalogGlbProp } from "@/components/three/CatalogGlbProp";
-import { CustomGlbProp, buildPropParts, presetOf, styleOfItem } from "@/components/three/PropModels";
-import type { LayoutDoc, RectFootprint } from "@/lib/api";
-import { matchCatalogProp, usePropCatalog, type PropCatalogEntry } from "@/lib/propCatalog";
-import { FONT_STACK, token } from "@/lib/tokens";
+import { polygonFurnitureGeometry } from "@/components/three/primitives";
+import { CatalogGlbProp, type GlbPlacement } from "@/components/three/CatalogGlbProp";
+import { patchWatercolorMaterial, WC_PALETTE } from "@/lib/watercolorMaterial";
+import { itemDesigns, isRoomLamp, type Theme } from "../three/roomDesign";
+import { designSurface, buildInteriorParts, presetOf, styleOfItem } from "@/components/three/PropModels";
+import { isDecor } from "@/components/three/decorGeometry";
+import { furnitureLook, isRoundTable } from "@/components/three/furnitureGeometry";
+import { surfaceMaps, type Surface } from "@/components/three/interiorSurface";
+import { DecorLights } from "@/components/three/DecorLights";
+import { ScreenProjection, type ScreenPlayback } from "@/components/three/ScreenProjection";
+import { api, type Floor, type LayoutDoc } from "@/lib/api";
+import { modelBounds } from "@/lib/plan-geometry";
+import { matchCatalogProp, usePropCatalog, type PropCatalogEntry, type PropCatalogIndex } from "@/lib/propCatalog";
 import { STATIC_LAYER } from "./types";
 
 type LayoutObject = LayoutDoc["objects"][number];
+type ModelGroup = { key: string; entry: PropCatalogEntry; item: LayoutObject; size: [number, number]; placements: GlbPlacement[] };
 
 function toWorld(g: THREE.BufferGeometry, cx: number, cy: number, rotDeg: number): THREE.BufferGeometry {
   if (rotDeg) g.rotateY((rotDeg * Math.PI) / 180);
@@ -23,12 +32,13 @@ function toWorld(g: THREE.BufferGeometry, cx: number, cy: number, rotDeg: number
   return g;
 }
 
-function geometryPartsOf(item: LayoutObject): { body: THREE.BufferGeometry; accent: THREE.BufferGeometry | null; glow: THREE.BufferGeometry | null } | null {
+function geometryPartsOf(item: LayoutObject, theme?:Theme, surface?:Surface): { body: THREE.BufferGeometry; accent: THREE.BufferGeometry | null; glow: THREE.BufferGeometry | null } | null {
   const fp = item.footprint;
-  const h = Math.max(item.height_m, 0.03);
-  if (fp.shape === "rect") {
-    const rot = fp.rotation_deg ?? 0;
-    const { body, accent, glow } = buildPropParts(presetOf(item), fp.size[0], fp.size[1], h);
+  const h = item.model_preset === "dimension_block" || item.model_preset === "woven_rug"
+    ? item.height_m : Math.max(item.height_m, 0.03);
+  if (fp.shape === "rect" || (fp.shape === "circle" && (isRoundTable(item.model_preset) || (theme && item.model_preset==="banquet_round")))) {
+    const { rotation_deg: rot = 0, size } = modelBounds(fp);
+    const { body, accent, glow } = buildInteriorParts(presetOf(item), size[0], size[1], h, item.id, theme, surface);
     return {
       body: toWorld(body, fp.center[0], fp.center[1], rot),
       accent: accent ? toWorld(accent, fp.center[0], fp.center[1], rot) : null,
@@ -41,173 +51,183 @@ function geometryPartsOf(item: LayoutObject): { body: THREE.BufferGeometry; acce
     return { body: g, accent: null, glow: null };
   }
   if (fp.points.length < 3) return null;
-  const shape = new THREE.Shape(fp.points.map(([x, y]) => new THREE.Vector2(x, y)));
-  const g = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
-  g.rotateX(-Math.PI / 2);
-  return { body: g, accent: null, glow: null };
+  return { body: polygonFurnitureGeometry(fp.points as [number, number][], h), accent: null, glow: null };
 }
 
-function centerOf(item: LayoutObject): [number, number] {
+export function centerOf(item: LayoutObject): [number, number] {
   const fp = item.footprint;
   if (fp.shape === "polygon") return [fp.points.reduce((s, p) => s + p[0], 0) / fp.points.length, fp.points.reduce((s, p) => s + p[1], 0) / fp.points.length];
   return [fp.center[0], fp.center[1]];
 }
 
-function labelTexture(text: string): { texture: THREE.Texture; aspect: number } {
-  const canvas = document.createElement("canvas");
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("2D 캔버스를 만들 수 없습니다");
-  const font = `600 42px ${FONT_STACK}`;
-  context.font = font;
-  canvas.width = Math.ceil(context.measureText(text).width) + 56;
-  canvas.height = 74;
-  context.font = font;
-  context.globalAlpha = 0.86;
-  context.fillStyle = token("gray-900") || "#161412";
-  context.beginPath();
-  context.roundRect(0, 0, canvas.width, canvas.height, 14);
-  context.fill();
-  context.strokeStyle = "rgba(229, 169, 93, 0.55)";
-  context.lineWidth = 3;
-  context.stroke();
-  context.globalAlpha = 1;
-  context.fillStyle = token("gray-0") || "#f5efe6";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return { texture, aspect: canvas.width / canvas.height };
-}
+export function LayoutObjects({ floor, doc, bases, onMeshes, pinnedCatalog, selected, daylight = false, playingScreenId, onStopScreen, activeLights }: ScreenPlayback & {
+  daylight?: boolean;
+  activeLights?: boolean;
+  floor?: Floor;
+  doc: LayoutDoc;
+  bases?: Record<string, number>;
+  onMeshes: (meshes: THREE.Mesh[]) => void;
+  pinnedCatalog?: PropCatalogIndex;
+  selected?: LayoutObject;
+}) {
+  const designs=useMemo(()=>itemDesigns(floor,doc),[floor,doc]);
+  const catalog = usePropCatalog(pinnedCatalog);
 
-export function LayoutObjects({ doc, onMeshes }: { doc: LayoutDoc; onMeshes: (meshes: THREE.Mesh[]) => void }) {
-  const catalog = usePropCatalog();
-
-  const { customItems, catalogItems, catalogIds } = useMemo(() => {
-    const custom: LayoutObject[] = [];
-    const cat: { item: LayoutObject; entry: PropCatalogEntry }[] = [];
-    const catIdSet = new Set<string>();
+  const { groups, modeledIds } = useMemo(() => {
+    const groups = new Map<string, ModelGroup>();
+    const modeledIds = new Set<string>();
+    const repeat = doc.objects?.some(item => item.repeat_position);
     for (const item of doc.objects ?? []) {
-      if (item.footprint.shape !== "rect") continue;
-      if (item.model_asset_id) {
-        custom.push(item);
-        continue;
-      }
-      const matched = matchCatalogProp(catalog, {
-        objectId: item.id,
+      if (item.footprint.shape === "polygon") continue;
+      const design=designs.get(item.id);
+      if (!item.model_asset_id && (furnitureLook(presetOf(item),design?.style,item.furniture_design) || (design && isRoomLamp(item)))) continue;
+      const fp = modelBounds(item.footprint);
+      const entry = pinnedCatalog ? pinnedCatalog.byObjectId.get(item.id) : item.model_asset_id
+        ? {id: item.model_asset_id, label: item.label, glb: api.assetUrl(item.model_asset_id)}
+        : matchCatalogProp(catalog, {
+        objectId: item.id, sourceId: item.repeat_position?.source_id,
         preset: item.model_preset,
-        type: item.type,
+        type: item.footprint.shape === "rect" ? item.type : null,
       });
-      if (matched) {
-        cat.push({ item, entry: matched });
-        catIdSet.add(item.id);
-      }
+      if (!entry) continue;
+      const key = repeat ? JSON.stringify([entry.id, entry.glb, item.color, fp.size, item.height_m, item.footprint.shape]) : item.id;
+      const group = groups.get(key) ?? {key, entry, item, size: fp.size as [number, number], placements: [] as GlbPlacement[]};
+      group.placements.push({x: fp.center[0], y: bases?.[item.id] ?? 0, z: -fp.center[1], yaw: (fp.rotation_deg ?? 0) * Math.PI / 180});
+      groups.set(key, group);
+      modeledIds.add(item.id);
     }
-    return { customItems: custom, catalogItems: cat, catalogIds: catIdSet };
-  }, [doc, catalog]);
+    return { groups: [...groups.values()], modeledIds };
+  }, [doc, catalog, pinnedCatalog, bases, designs]);
   const customMap = useRef<Map<string, THREE.Mesh[]>>(new Map());
 
   const built = useMemo(() => {
     const materials: THREE.Material[] = [];
     const meshes: THREE.Mesh[] = [];
     const colliderMeshes: THREE.Mesh[] = [];
+    const finishes: { mesh: THREE.Mesh; original: THREE.Material; wash: THREE.Material }[] = [];
     const lines: THREE.LineSegments[] = [];
-    const sprites: THREE.Sprite[] = [];
     const edgeMat = new THREE.LineBasicMaterial({ color: "#e5a95d", transparent: true, opacity: 0.35 });
-    materials.push(edgeMat);
+    const inkMat = new THREE.LineBasicMaterial({ color: WC_PALETTE.inkLine });
+    materials.push(edgeMat, inkMat);
+    const washDecor = (mesh: THREE.Mesh, original: THREE.MeshStandardMaterial) => {
+      const wash = patchWatercolorMaterial(original.clone(), { inkRim: .21, washNoise: .08 });
+      materials.push(wash);
+      finishes.push({ mesh, original, wash });
+    };
 
     for (const item of doc.objects ?? []) {
-      if ((item.model_asset_id || catalogIds.has(item.id)) && item.footprint.shape === "rect") {
-        // 커스텀·카탈로그 GLB 모델은 아래 JSX에서 개별 렌더하되 라벨 스프라이트만 여기서 만듭니다.
-        if (item.label) {
-          const { texture, aspect } = labelTexture(item.label);
-          const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: true, depthWrite: false }));
-          const [cx, cy] = centerOf(item);
-          sprite.position.set(cx, Math.max(item.height_m, 0.3) + 0.42, -cy);
-          sprite.scale.set(aspect * 0.34, 0.34, 1);
-          sprite.layers.set(STATIC_LAYER);
-          sprite.renderOrder = 3;
-          sprites.push(sprite);
-        }
+      if (modeledIds.has(item.id)) {
         continue;
       }
 
-      const parts = geometryPartsOf(item);
+      const design=designs.get(item.id);
+      const style = styleOfItem(item,design);
+      const {theme,frame=style}=style;
+      const surface = item.footprint.shape === "rect" || (item.footprint.shape === "circle" && (isRoundTable(item.model_preset) || (theme && item.model_preset==="banquet_round")))
+        ? designSurface(presetOf(item),style) : undefined;
+      const parts = geometryPartsOf(item,theme,surface);
       if (!parts) continue;
-      const style = styleOfItem(item);
-      const isFloorZone = item.blocks_walking === false && item.height_m <= 0.05;
+      const base = bases?.[item.id] ?? item.mount_offset_m ?? 0;
+      if (base) {
+        parts.body.translate(0, base, 0);
+        parts.accent?.translate(0, base, 0);
+        parts.glow?.translate(0, base, 0);
+      }
+      const decor = !!theme || item.footprint.shape === "rect" && (isDecor(presetOf(item)) || item.model_preset === "plant_indoor");
+      const maps = surface ? surfaceMaps(surface) : undefined;
+      const weave = item.model_preset === "woven_rug" ? maps : undefined;
+      const isFloorZone = item.blocks_walking === false && item.height_m <= 0.05 && !decor;
+      const collider = !isFloorZone && item.model_preset !== "woven_rug";
       const bodyMat = new THREE.MeshStandardMaterial({
+        ...maps,
         color: style.body,
+        side: item.model_preset === "linen_curtain" ? THREE.DoubleSide : THREE.FrontSide,
         roughness: style.roughness,
         metalness: style.metalness,
         transparent: isFloorZone,
         opacity: isFloorZone ? 0.38 : 1,
       });
       materials.push(bodyMat);
-
+      const dimensionModel = item.model_preset === "dimension_block";
       const bodyMesh = new THREE.Mesh(parts.body, bodyMat);
+      if (decor || maps) washDecor(bodyMesh, bodyMat);
+      else if (dimensionModel || item.footprint.shape !== "rect") {
+        const wash = patchWatercolorMaterial(bodyMat.clone());
+        materials.push(wash);
+        finishes.push({ mesh: bodyMesh, original: bodyMat, wash });
+      }
       bodyMesh.name = `layout_${item.id}`;
       bodyMesh.layers.set(STATIC_LAYER);
       meshes.push(bodyMesh);
-      if (!isFloorZone) colliderMeshes.push(bodyMesh);
+      if (collider) colliderMeshes.push(bodyMesh);
 
       if (parts.accent) {
         const accentMat = new THREE.MeshStandardMaterial({
+          ...weave,
           color: style.accent,
-          roughness: Math.max(0.25, style.roughness - 0.1),
-          metalness: Math.min(0.65, style.metalness + 0.15),
+          roughness: Math.max(0.25, frame.roughness - 0.1),
+          metalness: Math.min(0.65, frame.metalness + 0.15),
         });
         materials.push(accentMat);
         const accentMesh = new THREE.Mesh(parts.accent, accentMat);
+        if (decor || maps) washDecor(accentMesh, accentMat);
         accentMesh.name = `layout_${item.id}_accent`;
         accentMesh.layers.set(STATIC_LAYER);
         meshes.push(accentMesh);
-        if (!isFloorZone) colliderMeshes.push(accentMesh);
+        if (collider) colliderMeshes.push(accentMesh);
       }
 
       if (parts.glow) {
         const glowMat = new THREE.MeshStandardMaterial({
+          ...weave,
           color: style.glowColor ?? "#ffe0b2",
           emissive: style.glowColor ?? "#ffe0b2",
           emissiveIntensity: style.glowIntensity ?? 1.2,
-          roughness: 0.25,
+          roughness: style.glowIntensity === 0 ? .9 : .25,
         });
         materials.push(glowMat);
         const glowMesh = new THREE.Mesh(parts.glow, glowMat);
+        if (decor) washDecor(glowMesh, glowMat);
         glowMesh.name = `layout_${item.id}_glow`;
         glowMesh.layers.set(STATIC_LAYER);
         meshes.push(glowMesh);
       }
 
-      if (isFloorZone) {
-        const outline = new THREE.LineSegments(new THREE.EdgesGeometry(parts.body, 30), edgeMat);
+      if (dimensionModel || isFloorZone || (item.footprint.shape !== "rect" && !maps)) {
+        const outline = new THREE.LineSegments(new THREE.EdgesGeometry(parts.body, 30), isFloorZone ? edgeMat : inkMat);
         outline.layers.set(STATIC_LAYER);
         outline.raycast = () => {};
         lines.push(outline);
       }
 
-      if (item.label) {
-        const { texture, aspect } = labelTexture(item.label);
-        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: true, depthWrite: false }));
-        const [cx, cy] = centerOf(item);
-        sprite.position.set(cx, Math.max(item.height_m, 0.3) + 0.42, -cy);
-        sprite.scale.set(aspect * 0.34, 0.34, 1);
-        sprite.layers.set(STATIC_LAYER);
-        sprite.renderOrder = 3;
-        sprites.push(sprite);
-      }
     }
 
     const group = new THREE.Group();
+    for (const mesh of meshes) mesh.receiveShadow = true;
+    for (const mesh of colliderMeshes) mesh.castShadow = true;
     group.name = "layout_objects";
-    group.add(...meshes, ...lines, ...sprites);
-    return { group, meshes, colliderMeshes, lines, sprites, materials };
-  }, [doc, catalogIds]);
+    if (meshes.length) group.add(...meshes, ...lines);
+    return { group, meshes, colliderMeshes, lines, materials, finishes };
+  }, [doc, modeledIds, bases, designs]);
+
+  // Keep geometry, placement transforms and collision references stable across light changes.
+  useLayoutEffect(() => {
+    for (const { mesh, original, wash } of built.finishes) mesh.material = daylight ? original : wash;
+    for (const line of built.lines) line.visible = !daylight;
+  }, [built, daylight]);
 
   const emitAll = useCallback(() => {
     const customMeshes = [...customMap.current.values()].flat();
     onMeshes([...built.colliderMeshes, ...customMeshes]);
   }, [built.colliderMeshes, onMeshes]);
+
+  const meshListeners = useMemo(() => {
+    return new Map(groups.map(({ key: id }) => [id, (meshes: THREE.Mesh[]) => {
+      if (meshes.length) customMap.current.set(id, meshes);
+      else customMap.current.delete(id);
+      emitAll();
+    }]));
+  }, [groups, emitAll]);
 
   useEffect(() => {
     emitAll();
@@ -215,62 +235,50 @@ export function LayoutObjects({ doc, onMeshes }: { doc: LayoutDoc; onMeshes: (me
       onMeshes([]);
       for (const m of built.meshes) m.geometry.dispose();
       for (const l of built.lines) l.geometry.dispose();
-      for (const s of built.sprites) {
-        s.material.map?.dispose();
-        s.material.dispose();
-      }
       for (const mat of built.materials) mat.dispose();
     };
   }, [built, emitAll, onMeshes]);
 
+  const marker = selected ? centerOf(selected) : null;
+  const screen = playingScreenId && doc.objects?.find(o => o.id === playingScreenId);
   return (
     <>
-      {(built.meshes.length > 0 || built.sprites.length > 0) && <primitive object={built.group} />}
-      {customItems.map((item) => {
-        const fp = item.footprint as RectFootprint;
-        const [cx, cy] = fp.center as [number, number];
-        const [w, d] = fp.size as [number, number];
+      {built.meshes.length > 0 && <primitive object={built.group} />}
+      <DecorLights floor={floor} doc={doc} bases={bases} active={activeLights} />
+      {screen && screen.footprint.shape === "rect" && (
+        <group position={[screen.footprint.center[0], bases?.[screen.id] ?? 0, -screen.footprint.center[1]]}
+          rotation-y={THREE.MathUtils.degToRad(screen.footprint.rotation_deg ?? 0)}>
+          <ScreenProjection item={screen} footprint={screen.footprint} onStopScreen={onStopScreen} />
+        </group>
+      )}
+      {selected && marker && (
+        <mesh position={[marker[0], (bases?.[selected.id] ?? 0) + selected.height_m + 0.04, -marker[1]]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.09, 0.14, 24]} />
+          <meshBasicMaterial color="#2d6451" side={THREE.DoubleSide} />
+        </mesh>
+      )}
+      {groups.map(({ key, item, size, entry, placements }) => {
+        const single = placements.length === 1 ? placements[0] : null;
+        const [w, d] = size;
+        const h = Math.max(item.height_m, .03);
         return (
-          <group key={item.id} position={[cx, 0, -cy]} rotation={[0, ((fp.rotation_deg ?? 0) * Math.PI) / 180, 0]}>
-            <CustomGlbProp
-              assetId={item.model_asset_id!}
-              size={[w, d]}
-              height={Math.max(item.height_m, 0.05)}
-              tint={item.color}
-              layer={STATIC_LAYER}
-              onMeshes={(ms) => {
-                if (ms.length) customMap.current.set(item.id, ms);
-                else customMap.current.delete(item.id);
-                emitAll();
-              }}
-            />
-          </group>
-        );
-      })}
-      {catalogItems.map(({ item, entry }) => {
-        const fp = item.footprint as RectFootprint;
-        const [cx, cy] = fp.center as [number, number];
-        const [w, d] = fp.size as [number, number];
-        return (
-          <group key={`cat_${item.id}`} position={[cx, 0, -cy]} rotation={[0, ((fp.rotation_deg ?? 0) * Math.PI) / 180, 0]}>
+          <group key={key} position={single ? [single.x, single.y ?? 0, single.z] : undefined} rotation-y={single?.yaw ?? 0}>
             <CatalogGlbProp
+              watercolor={!daylight}
               entry={entry}
-              size={[w, d]}
-              height={Math.max(item.height_m, 0.05)}
+              size={size}
+              height={item.height_m}
               tint={item.color}
-              watercolor={false}
               layer={STATIC_LAYER}
-              onMeshes={(ms) => {
-                if (ms.length) customMap.current.set(`cat_${item.id}`, ms);
-                else customMap.current.delete(`cat_${item.id}`);
-                emitAll();
-              }}
-              fallback={
-                <mesh position={[0, Math.max(item.height_m, 0.1) / 2, 0]} layers={STATIC_LAYER}>
-                  <boxGeometry args={[w, Math.max(item.height_m, 0.1), d]} />
+              placements={single ? undefined : placements}
+              onMeshes={meshListeners.get(key)}
+              fallback={<>{placements.map((p, index) =>
+                <mesh key={index} position={single ? [0, h / 2, 0] : [p.x, (p.y ?? 0) + h / 2, p.z]} rotation-y={single ? 0 : p.yaw} layers={STATIC_LAYER}>
+                  {item.footprint.shape === "circle"
+                    ? <cylinderGeometry args={[w / 2, w / 2, h, 32]} />
+                    : <boxGeometry args={[w, h, d]} />}
                   <meshStandardMaterial color={item.color ?? "#9c6d45"} roughness={0.65} />
-                </mesh>
-              }
+                </mesh>)}</>}
             />
           </group>
         );

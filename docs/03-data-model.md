@@ -601,7 +601,7 @@ erDiagram
 | 기둥 | `columns[]` | M1 |
 | 계단, 경사로, 엘리베이터 | `vertical_links[]` | M1 저장, 시뮬레이션은 이후 |
 | 천장 높이, 사용 가능 높이 | `spaces[].ceiling_m`, `clear_height_m` | M1 |
-| 바닥 단차 | `floor_zones[]` | M1 |
+| 바닥 단차·측량 지형 | `floor_zones[]` | 수평면은 `level_m`, 직선 경사는 `slope`, 여러 실측점은 `survey`에 저장합니다. `survey.points`는 로컬 X·Y와 층 기준 Z(m), `faces`는 반시계 방향 삼각형의 점 번호 세 개입니다. 지형 전체가 하나의 설치 기준면 ID를 쓰며 발행본은 점과 삼각형 연결을 함께 보존합니다. |
 | 고정 조명, 보, 배관 | `overhead_obstructions[]` | M1 |
 | 고정·이동 시설물 | `fixed_objects[]`, `inventory[]` | M1 |
 | 주 출입구, 비상구 | `openings[].roles` | M1 |

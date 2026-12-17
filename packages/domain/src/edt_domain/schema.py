@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+from math import isfinite
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, StringConstraints, model_validator
+from shapely.geometry import Polygon
+
+from .terrain import validate_mesh
+from .video_link import VideoURL
 
 Point = tuple[float, float]
 Size = tuple[float, float]
@@ -93,6 +98,10 @@ class Space(Doc):
     clear_height_m: float
     source: Source
 
+    @property
+    def is_outdoor(self) -> bool:
+        return self.kind == "outdoor"
+
 
 class Swing(Doc):
     hinge: Literal["start", "end"]
@@ -114,6 +123,27 @@ class Opening(Doc):
     passable: bool
     swing: Swing | None = None
     source: Source
+    # A photo can suggest an opening but cannot establish a connection.
+    photo_candidate: bool = Field(default_factory=bool, exclude_if=lambda v: not v)
+
+    def allows_passage(self, state: DoorState | None) -> bool:
+        if self.photo_candidate:
+            return False
+        return state.passable if state and state.passable is not None else self.passable
+
+    def entry_exit(self, state: DoorState | None) -> tuple[bool, bool]:
+        if state and state.use is not None:
+            return "entry" in state.use, "exit" in state.use
+        return "main_entrance" in self.roles or "entrance" in self.roles, "exit" in self.roles
+
+
+class ClosedDoorPanel(Doc):
+    opening_id: str
+    start: Point
+    end: Point
+    height_m: float
+    base_m: float
+    leaves: int = Field(default=1, exclude_if=lambda v: v == 1)
 
 
 class Column(Doc):
@@ -131,13 +161,86 @@ class FixedObject(Doc):
     source: Source
 
 
+class FloorSlope(Doc):
+    heading_deg: FiniteFloat
+    end_level_m: FiniteFloat
+
+
+SurveyPoints = Annotated[list[tuple[FiniteFloat, FiniteFloat, FiniteFloat]], Field(min_length=3, max_length=2048)]
+SurveyCRS = Literal["EPSG:5179", "EPSG:5186", "EPSG:4326"]
+
+
+class SurveyReference(Doc):
+    crs: SurveyCRS
+    anchor: tuple[FiniteFloat, FiniteFloat]
+    local_m: tuple[FiniteFloat, FiniteFloat]
+    rotation_deg: float = Field(ge=-180, le=180)
+
+
+class SurveyInputFrame(Doc):
+    crs: SurveyCRS
+    reference: SurveyReference
+
+
+class SurveyDraft(Doc):
+    boundary: Annotated[list[tuple[FiniteFloat, FiniteFloat]], Field(min_length=3, max_length=2048)]
+    points: SurveyPoints
+    frame: SurveyInputFrame | None = None
+
+
+class TerrainSurvey(Doc):
+    points: SurveyPoints
+    faces: Annotated[list[tuple[int, int, int]], Field(min_length=1, max_length=4096)]
+
+
+class SurveyPreview(TerrainSurvey):
+    max_corner_adjustment_m: float | None = Field(default=None, exclude_if=lambda value: value is None)
+    max_edge_adjustment_m: float | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class SiteSurveyDraft(Doc):
+    points: SurveyPoints
+    boundary_indices: Annotated[list[Annotated[int, Field(strict=True, ge=0)]], Field(min_length=3, max_length=2048)]
+    frame: SurveyInputFrame | None = None
+
+
+class SiteSurveyPreview(Doc):
+    boundary: Ring
+    survey: TerrainSurvey
+    area_m2: FiniteFloat
+
+
 class FloorZone(Doc):
     id: str
     kind: str
     boundary: Ring
-    level_m: float
+    level_m: FiniteFloat
+    slope: FloorSlope | None = Field(default=None, exclude_if=lambda value: value is None)
+    survey: TerrainSurvey | None = Field(default=None, exclude_if=lambda value: value is None)
     walkable: bool
     source: Source
+
+    @model_validator(mode="after")
+    def valid_slope_boundary(self):
+        if self.survey:
+            if self.slope:
+                raise ValueError("선형 경사와 측량 지형을 동시에 지정할 수 없습니다")
+            validate_mesh(tuple(self.boundary), tuple(self.survey.points), tuple(self.survey.faces))
+        if self.slope is not None:
+            if not all(isfinite(x) and isfinite(y) for x, y in self.boundary):
+                raise ValueError("경사면 경계의 좌표는 유한한 수여야 합니다")
+            polygon = Polygon(self.boundary)
+            if not polygon.is_valid or polygon.area <= 1e-9 or polygon.minimum_clearance <= 1e-9:
+                raise ValueError("경사면 경계는 면적이 있고 서로 교차하지 않는 다각형이어야 합니다")
+        return self
+
+    @property
+    def height_range(self) -> tuple[float, float]:
+        if self.survey:
+            heights = [p[2] for p in self.survey.points]
+            return min(heights), max(heights)
+        end = self.slope.end_level_m if self.slope else self.level_m
+        return min(self.level_m, end), max(self.level_m, end)
 
 
 class OverheadObstruction(Doc):
@@ -160,11 +263,19 @@ class SafetyAsset(Doc):
     position: Point
 
 
+class DxfReference(Doc):
+    """WCS coordinates of the local plan origin, in the source drawing's declared units."""
+    origin: tuple[FiniteFloat, FiniteFloat]
+    unit_code: Literal[1, 2, 4, 5, 6]
+
+
 class Floor(Doc):
     id: str
     name: str
-    elevation_m: float
+    elevation_m: FiniteFloat
     spaces: list[Space]
+    wall_thickness_m: FiniteFloat | None = Field(default=None, ge=.05, le=.6, exclude_if=lambda v: v is None)
+    cad_reference: DxfReference | None = Field(default=None, exclude_if=lambda value: value is None)
     openings: list[Opening] = []
     columns: list[Column] = []
     fixed_objects: list[FixedObject] = []
@@ -183,6 +294,20 @@ class VerticalLink(Doc):
     step_height_m: float | None = None
     step_count: int | None = None
     source: Source
+    from_pos: tuple[FiniteFloat, FiniteFloat] | None = Field(default=None, exclude_if=lambda v: v is None)
+    to_pos: tuple[FiniteFloat, FiniteFloat] | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @model_validator(mode="after")
+    def measured_endpoints(self):
+        if self.from_pos is None and self.to_pos is None:
+            return self
+        if self.from_pos is None or self.to_pos is None or self.from_floor == self.to_floor:
+            raise ValueError("층간 통로 양끝의 층과 좌표를 각각 지정하세요")
+        if not isfinite(self.width_m) or self.width_m <= 0 or self.kind not in ("stairs", "ramp"):
+            raise ValueError("계단·경사로에는 양수인 폭이 필요합니다")
+        if self.from_pos == self.to_pos or self.step_count is not None and not 1 <= self.step_count <= 512:
+            raise ValueError("서로 다른 끝점을 입력하고 계단 단 수를 1~512 안에서 지정하세요")
+        return self
 
 
 class InventoryItem(Doc):
@@ -198,6 +323,27 @@ class VenueGeometry(Doc):
     floors: list[Floor] = Field(min_length=1)
     vertical_links: list[VerticalLink] = []
     inventory: list[InventoryItem] = []
+
+    @model_validator(mode="after")
+    def unique_floors(self):
+        if len({f.id for f in self.floors}) != len(self.floors):
+            raise ValueError("층 ID가 중복되었습니다")
+        floors = {f.id: f for f in self.floors}
+        if len({link.id for link in self.vertical_links}) != len(self.vertical_links):
+            raise ValueError("층간 통로 ID가 중복되었습니다")
+        for link in self.vertical_links:
+            if link.from_pos is not None and (link.from_floor not in floors or link.to_floor not in floors
+                    or floors[link.from_floor].elevation_m == floors[link.to_floor].elevation_m):
+                raise ValueError("층간 통로 양끝에는 표고가 다른 기존 층을 지정하세요")
+        return self
+
+    def on_floor(self, floor_id: str | None) -> VenueGeometry:
+        floor = self.floors[0] if floor_id is None else next((f for f in self.floors if f.id == floor_id), None)
+        if floor is None:
+            raise ValueError(f"도면에 해당 층이 없습니다: {floor_id}")
+        if len(self.floors) == 1:
+            return self
+        return self.model_copy(update={"floors": [floor], "vertical_links": []})
 
 
 # 배치안 ------------------------------------------------------------------------
@@ -243,12 +389,33 @@ class OpenService(Doc):
 Service = Annotated[ServersService | BatchService | OpenService, Field(discriminator="mode")]
 
 
+class RepeatPosition(Doc):
+    source_id: str
+    row: int = Field(ge=1)
+    column: int = Field(ge=1)
+
+
+HexColor = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
+InteriorTheme = Literal["natural", "modern", "lounge", "gallery"]
+
+
+class FurnitureDesign(Doc):
+    style: InteriorTheme | None = Field(default=None, exclude_if=lambda v: v is None)
+    color: HexColor | None = Field(default=None, exclude_if=lambda v: v is None)
+    material: Literal["oak", "linen", "stone", "concrete", "metal", "leather"] | None = Field(
+        default=None, exclude_if=lambda v: v is None)
+
+
 class LayoutObject(Doc):
     id: str
     type: str
     label: str
     footprint: Footprint
     height_m: float
+    support_zone_id: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    mount_offset_m: float = Field(default=0, ge=0, allow_inf_nan=False, exclude_if=lambda v: v == 0)
+    seat_count: int | None = Field(default=None, ge=0)
+    seat_access_edge: int | None = Field(default=None, ge=0, exclude_if=lambda v: v is None)
     blocks_walking: bool = True
     service: Service | None = None
     # 관심 태그(예: 업계, 체험, 먹거리, 굿즈). 참가자 유형의 관심 배수와 맞춰 방문 확률을 조정합니다.
@@ -257,6 +424,15 @@ class LayoutObject(Doc):
     model_preset: str | None = None
     color: str | None = None
     model_asset_id: str | None = None
+    furniture_design: FurnitureDesign | None = Field(default=None, exclude_if=lambda v: v is None)
+    video_url: VideoURL | None = Field(default=None, exclude_if=lambda v: v is None)
+    repeat_position: RepeatPosition | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @model_validator(mode="after")
+    def check_screen(self) -> LayoutObject:
+        if self.video_url and self.type != "screen" and self.model_preset != "screen":
+            raise ValueError("영상은 빔프로젝터 스크린에만 연결할 수 있습니다")
+        return self
 
 
 class Shift(Doc):
@@ -275,7 +451,7 @@ class StaffAssignment(Doc):
 
 class DoorState(Doc):
     opening_id: str
-    passable: bool
+    passable: bool | None
     use: list[Literal["entry", "exit"]] | None = None
 
 
@@ -287,13 +463,105 @@ class Zone(Doc):
     polygon: list[Point] = Field(min_length=3, max_length=200)
 
 
+class ClearanceDimension(Doc):
+    id: str = Field(min_length=1, max_length=100)
+    label: str = Field(min_length=1, max_length=80)
+    object_id: str
+    target_kind: Literal["object", "column", "fixed", "boundary"]
+    target_id: str
+
+
+class TourStop(Doc):
+    label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+    pos: tuple[FiniteFloat, FiniteFloat]
+    heading_deg: float = Field(ge=-180, le=180)
+    pitch_deg: float = Field(ge=-80, le=80)
+
+
+TourRoute = Annotated[list[TourStop], Field(max_length=32)]
+
+
+class AislePath(Doc):
+    id: str = Field(min_length=1, max_length=100)
+    label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    points: list[tuple[FiniteFloat, FiniteFloat]] = Field(min_length=2, max_length=64)
+
+    @model_validator(mode="after")
+    def distinct_neighbors(self):
+        if any(a == b for a, b in zip(self.points, self.points[1:])):
+            raise ValueError("연속한 두 지점은 서로 다른 좌표여야 합니다")
+        return self
+
+
+class SightPoint(Doc):
+    object_id: str
+    height_m: float = Field(ge=0, allow_inf_nan=False)
+    offset_m: tuple[FiniteFloat, FiniteFloat] = (0, 0)
+
+
+class Sightline(Doc):
+    id: str = Field(min_length=1, max_length=100)
+    label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    observer: SightPoint
+    target: SightPoint
+
+    @model_validator(mode="after")
+    def different_objects(self):
+        if self.observer.object_id == self.target.object_id:
+            raise ValueError("관람 위치와 목표의 기준 물품을 다르게 선택하세요")
+        return self
+
+
+class LayoutAppearance(Doc):
+    wall_color: HexColor
+    floor_color: HexColor
+    floor_finish: Literal["oak", "stone", "concrete", "grass"]
+    light: Literal["day", "warm", "evening"]
+    exposure: float = Field(strict=True, ge=0.5, le=1.6, allow_inf_nan=False)
+    saturation: float = Field(strict=True, ge=0, le=1.5, allow_inf_nan=False)
+    contrast: float = Field(strict=True, ge=0.6, le=1.4, allow_inf_nan=False)
+
+
+BrightnessPercent = Annotated[int, Field(strict=True, ge=0, le=200)]
+ColorTemperature = Annotated[int, Field(strict=True, ge=2200, le=6500)]
+Finish = Literal["oak", "walnut", "stone", "concrete", "plaster", "sand"]
+
+
+class RoomFinishes(Doc):
+    floor_finish: Finish | None = Field(default=None, exclude_if=lambda v: v is None)
+    wall_finish: Finish | None = Field(default=None, exclude_if=lambda v: v is None)
+    ceiling_finish: Finish | None = Field(default=None, exclude_if=lambda v: v is None)
+
+
+class RoomInterior(RoomFinishes):
+    style: InteriorTheme
+    brightness_pct: BrightnessPercent
+    temperature_k: ColorTemperature
+
+
 class LayoutDoc(Doc):
     schema_version: str
+    floor_id: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    appearance: LayoutAppearance | None = Field(default=None, exclude_if=lambda v: v is None)
+    # Key by stable space ID. Omit the empty map so older snapshot hashes remain valid.
+    room_interiors: dict[str, RoomInterior] = Field(default_factory=dict, exclude_if=lambda v: not v)
     objects: list[LayoutObject] = []
     zones: list[Zone] = []
     staff: list[StaffAssignment] = []
     door_states: list[DoorState] = []
     min_aisle_m: float = Field(default=1.2, gt=0)
+    dimensions: list[ClearanceDimension] = Field(default_factory=list)
+    tour: TourRoute = Field(default_factory=list)
+    aisle_paths: list[AislePath] = Field(default_factory=list, max_length=32, exclude_if=lambda v: not v)
+    sightlines: list[Sightline] = Field(default_factory=list, max_length=32, exclude_if=lambda v: not v)
+
+    def without_video_links(self) -> LayoutDoc:
+        """서명된 영상 주소는 외부 공유와 보행 시뮬레이션에 필요하지 않다."""
+        if not any(item.video_url for item in self.objects):
+            return self
+        return self.model_copy(update={"objects": [
+            item.model_copy(update={"video_url": None}) if item.video_url else item for item in self.objects
+        ]})
 
 
 # 수요 --------------------------------------------------------------------------
@@ -331,6 +599,7 @@ class Profile(Doc):
     revisit_probability: float = 0.0
     rest_probability: float = 0.0
     patience_s: Distribution
+    dwell_factor: float = Field(default=1, gt=0, le=4, exclude_if=lambda v: v == 1)
     source: Source
     label: str = ""
     # 머무는 시간(분). 있으면 퇴장 시각 = 도착 + 이 값이고, 없으면 퇴장 구간을 따릅니다.
@@ -351,6 +620,9 @@ class Itinerary(Doc):
     prefix: list[str] = []
     free_visit: bool = True
     suffix: list[str] = []
+    # Only full rehearsals add a timed program after check-in. Keep old input hashes stable.
+    event_minutes: int = Field(default_factory=int, ge=0, le=120, strict=True, exclude_if=lambda v: v == 0)
+    event_room_id: str | None = Field(default=None, min_length=1, max_length=150, exclude_if=lambda v: v is None)
 
 
 SessionKind = Literal["keynote", "performance", "workshop", "draw", "ceremony", "other"]

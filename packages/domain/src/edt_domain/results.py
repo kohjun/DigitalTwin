@@ -24,21 +24,31 @@ GLOBAL_KEYS = (
     "peak_density_pm2",
     "bottleneck_count",
     "balks_total",
+    "reneged_total",
+    "crowd_changes",
+    "guided_changes",
+    "group_conversations",
+    "conversation_participants",
+    "group_reunions",
+    "group_spread_m",
     "completion_ratio",
     "squeezes",
 )
-OBJECT_KEYS = ("wait_mean_s", "wait_p90_s", "wait_max_s", "queue_peak", "utilization", "served", "balks", "joined", "exposed", "stopped", "interested", "visible_cells")
+OBJECT_KEYS = ("wait_mean_s", "wait_p90_s", "wait_max_s", "queue_join_mean_s", "queue_peak", "utilization", "served", "balks", "reneged", "reneged_wait_mean_s", "joined", "exposed", "stopped", "interested", "visible_cells")
 ZONE_KEYS = ("peak_count", "peak_density_pm2", "peak_time_s", "mean_count", "crowded_s")
 CONVERGENCE_KEYS = ("wait_mean_s", "entry_complete_s", "peak_density_pm2")
 REPRESENTATIVE_KEYS = ("wait_mean_s", "entry_complete_s", "peak_density_pm2")
 COMPARISON_METRICS = (
     ("wait_mean_s", "평균 대기시간(초)"),
     ("queue_peak_max", "최대 대기 인원"),
+    ("entry_complete_95_s", "95% 입장 완료(초)"),
     ("entry_complete_s", "입장 완료(초)"),
     ("exit_complete_s", "퇴장 완료(초)"),
     ("peak_density_pm2", "최대 밀도(명/㎡)"),
     ("bottleneck_count", "병목 구간"),
-    ("balks_total", "대기 포기(건)"),
+    ("balks_total", "줄 서기 전 보류(건)"),
+    ("reneged_total", "대기 중 이탈(건)"),
+    ("reneged_per_100", "입장 100명당 대기 중 이탈(건)"),
 )
 
 
@@ -291,12 +301,31 @@ def representative_index(runs: list[dict]) -> int:
     return min(range(len(runs)), key=lambda i: (distance(runs[i]), i))
 
 
+def _comparison_value(row: dict, key: str) -> float | None:
+    # 인원이 다른 안도 비교할 수 있도록 회차별 입장 인원을 분모로 쓴다.
+    # 한 사람이 여러 시설에서 이탈할 수 있어 비율(%)이 아닌 100명당 건수다.
+    if key == "reneged_per_100":
+        count = _comparison_value(row, "reneged_total")
+        entered = _comparison_value(row, "entered")
+        return count * 100 / entered if count is not None and entered else None
+    value = row.get(key)
+    if isinstance(value, bool) or not isinstance(value, (float, int)) or not math.isfinite(value) or value < 0:
+        return None
+    return float(value)
+
+
 def compare_runs(a: dict[int, dict], b: dict[int, dict]) -> dict:
-    """같은 시드끼리 짝지어 B에서 A를 뺀 차이를 집계합니다. 값이 작을수록 좋은 지표들입니다."""
+    """같은 시드끼리 B-A를 집계한다. 지표별 유효 쌍의 합집합만 전체 비교 회차로 센다."""
     seeds = sorted(set(a) & set(b))
+    paired_seeds: set[int] = set()
     metrics = []
     for key, label in COMPARISON_METRICS:
-        pairs = [(float(a[s][key]), float(b[s][key])) for s in seeds if a[s].get(key) is not None and b[s].get(key) is not None]
+        pairs = []
+        for seed in seeds:
+            left, right = _comparison_value(a[seed], key), _comparison_value(b[seed], key)
+            if left is not None and right is not None:
+                pairs.append((left, right))
+                paired_seeds.add(seed)
         if not pairs:
             continue
         better = sum(1 for x, y in pairs if y < x)
@@ -313,7 +342,7 @@ def compare_runs(a: dict[int, dict], b: dict[int, dict]) -> dict:
                 "pairs": len(pairs),
             }
         )
-    return {"paired_seeds": len(seeds), "metrics": metrics}
+    return {"paired_seeds": len(paired_seeds), "metrics": metrics}
 
 
 def count_sources(document: object) -> dict[str, int]:

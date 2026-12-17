@@ -1,0 +1,70 @@
+.drawing-fields, .drawing-fields form, .opening-placement, .opening-placement form { display: grid; gap: .7rem; min-inline-size: 0; }
+.drawing-fields h3, .drawing-fields p, .opening-placement p { margin: 0; }
+.drawing-fields label, .opening-placement label { display: grid; gap: .3rem; min-inline-size: 0; font-size: .84rem; font-weight: 600; }
+.drawing-fields :is(input,select), .opening-placement :is(input,select) { inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+.drawing-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .55rem; }
+.drawing-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.drawing-fields p, .opening-placement p { font-size: .8rem; line-height: 1.5; }
+.drawing-fields [role=alert], .opening-placement [role=alert] { color: #913924; }
+.drawing-fields input:user-invalid, .opening-placement input:user-invalid { border-color: #ad4931; }
+.opening-placement { border-block-start: 1px solid var(--ui-line); padding-block-start: .8rem; }
+.opening-placement summary { cursor: pointer; font-weight: 650; }
+.opening-placement[open] summary { margin-block-end: .75rem; }
+.opening-placement .check { display: flex; align-items: center; gap: .5rem; }
+.opening-placement .check input { inline-size: auto; }
+.wall-preview { display: block; width: 100%; max-height: 9rem; border-radius: .45rem; background: var(--ui-paper); }
+.slope-editor { border-block: 1px solid var(--ui-line); padding-block: .8rem; }
+.slope-editor fieldset { padding: 0; margin: 0; border: 0; min-inline-size: 0; }
+.slope-editor legend { font-weight: 650; padding: 0 0 .55rem; }
+.slope-editor input:user-invalid { border-color: #ad4931; }
+.slope-editor [role=status] { margin: .65rem 0 0; font-variant-numeric: tabular-nums; }
+.survey-editor fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: .5rem; min-inline-size: 0; }
+.survey-editor fieldset label { font-weight: 600; margin-block-start: .4rem; }
+.survey-tie { border: 1px solid var(--ui-line); border-radius: .5rem; padding: .65rem; background: var(--ui-paper); }
+.survey-tie small { margin-inline-start: .6rem; font-size: .75rem; color: var(--ui-muted); }
+.survey-editor :is(input:not([type=file]), textarea, select) { color: var(--ui-ink); border: 1px solid var(--ui-line); border-radius: .4rem; padding: .45rem .5rem; background: var(--ui-paper); }
+.survey-actions { display: grid; gap: .5rem; margin-block-start: .5rem; }
+.survey-actions a { width: fit-content; color: var(--ui-accent); text-underline-offset: .2em; }
+.survey-reference legend { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.survey-coordinate-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.survey-editor textarea { resize: vertical; font-family: monospace; font-variant-numeric: tabular-nums; }
+.survey-editor :is(input, textarea, select) { box-sizing: border-box; max-inline-size: 100%; min-inline-size: 0; }
+.survey-editor [role=alert] { color: #913820; }
+.survey-editor [role=status]:empty { margin: 0; }
+.survey-diagram { width: 100%; height: 9rem; margin-block-start: .75rem; background: var(--ui-paper); border-radius: .45rem; }
+.survey-figure { margin: 0; }
+.survey-figure figcaption { color: var(--ui-muted); font-size: .82rem; font-variant-numeric: tabular-nums; }
+.site-start { display: grid; gap: .75rem; margin-block-end: .8rem; }
+.site-start img { display: block; inline-size: 100%; block-size: clamp(7rem,18vh,11rem); border-radius: .5rem; object-fit: cover; }
+.site-start h2, .site-start p { margin: 0; }
+.site-start p, .site-tape { line-height: 1.55; }
+.site-tape { margin-block: .65rem; }
+.site-tape summary { cursor: pointer; }
+.site-import { color: var(--ui-ink); background: var(--ui-paper); border: 1px solid var(--ui-line); border-radius: 1rem; padding: 0;
+  inline-size: min(49rem,calc(100% - 2rem)); max-block-size: calc(100dvh - 2rem); overflow: auto; box-shadow: 0 16px 70px #302a2433; }
+.site-import::backdrop { background: #302a24a3; }
+.site-import header, .site-import footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 1.35rem; }
+.site-import header { border-bottom: 1px solid var(--ui-line); }
+.site-import h2 { font-size: 1.2rem; margin: 0; }
+.site-import h3 { margin: 0; font-size: 1.05rem; }
+.site-import-body { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,.9fr); gap: 1.2rem; padding: 1.25rem 1.35rem; }
+.site-inputs, .site-inputs fieldset { display: grid; gap: .75rem; padding: 0; margin: 0; border: 0; min-inline-size: 0; }
+.site-inputs label { display: grid; gap: .3rem; font-size: .83rem; font-weight: 600; min-inline-size: 0; }
+.site-inputs :is(input,select,textarea) { min-inline-size: 0; inline-size: 100%; box-sizing: border-box; border: 1px solid var(--ui-line);
+  border-radius: .4rem; background: var(--ui-paper); padding: .5rem; font: inherit; color: var(--ui-ink); }
+.site-inputs textarea { resize: vertical; font: .8rem/1.45 monospace; }
+.site-inspection { align-self: start; display: grid; gap: .85rem; padding: 1.05rem; border-radius: .6rem; background: var(--ui-paper); }
+.site-inspection p, .site-inputs p, .site-import footer p { margin: 0; line-height: 1.55; font-size: .84rem; overflow-wrap: anywhere; }
+.site-inspection dl { margin: 0; }
+.site-inspection dl div { display: flex; justify-content: space-between; gap: .5rem; padding-block: .4rem; border-bottom: 1px solid var(--ui-line); }
+.site-inspection dt, .site-inspection dd { margin: 0; font-size: .85rem; }
+.site-inspection dd { font-weight: 650; }
+.site-inspection a { color: var(--ui-accent); text-underline-offset: .2em; font-size: .83rem; }
+.site-inspection .survey-diagram { height: auto; max-height: 13rem; background: var(--ui-paper); }
+.site-import footer { border-top: 1px solid var(--ui-line); }
+.site-import footer button { flex-shrink: 0; }
+.site-import [role=alert] { color: #913820; }
+@media(max-width: 600px) {
+  .site-import-body { grid-template-columns: minmax(0,1fr); }
+  .site-import header, .site-import-body, .site-import footer { padding: .9rem; }
+}

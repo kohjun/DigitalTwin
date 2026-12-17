@@ -1,0 +1,39 @@
+.page {font-family:var(--ui-font)}
+.file {position:relative;display:inline-flex;align-items:center;gap:7px;min-height:44px;overflow:hidden;font-size:14px;font-weight:640;cursor:pointer}
+.file input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.file:focus-within {outline:3px solid var(--focus-ring);outline-offset:3px}
+.page .explorer {row-gap:20px;grid-template-rows:auto auto;align-content:center;column-gap:clamp(24px,5vw,70px)}
+.page .heading h1 {font-size:clamp(24px,2.8vw,36px);margin:8px 0 16px}
+.heading p,.stats p,.survey p,.empty p {font-size:14px;line-height:1.6;margin:10px 0;color:var(--ui-muted)}
+.picker {display:flex;gap:6px;flex-wrap:wrap}
+.page .picker button {border:1px solid var(--ui-line);border-radius:10px;flex:1 1 20%;padding:6px 9px;min-width:62px}
+.page .picker [aria-pressed=true],.page .example {background:var(--ui-action);color:var(--ui-on-action);border-color:var(--ui-action)}
+.page .mode {color:var(--ui-accent);text-decoration:underline;text-underline-offset:4px}
+.path {touch-action:pan-y pinch-zoom;cursor:grab;user-select:none;-webkit-user-select:none}
+.path:active {cursor:grabbing}
+.path img,.path canvas {pointer-events:none}
+.travel label {font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
+.travel button:disabled {opacity:.4;cursor:default}
+.page .travel input {display:block;margin:-6px 0 12px}
+.page .travel p {margin:12px 0 0;font-size:14px;color:var(--ui-muted);justify-content:center}
+.page .stats h2 {font-size:21px;letter-spacing:-.04em;margin:0}
+.page .stats p {margin:10px 0}
+.stats ul {padding:0;list-style:none;line-height:2;font-size:14px}
+.missing {grid-column:1 / -1;color:var(--warning-text);font-size:15px}
+.survey {grid-area:1/1/3/2;align-self:center;min-width:0;width:100%}
+.survey canvas {display:block;width:100%;border-radius:14px;touch-action:pan-y pinch-zoom;cursor:ew-resize}
+.survey label {display:flex;justify-content:space-between;margin:12px 0 0;font-size:14px;font-weight:650}
+.survey input {width:100%;height:32px;accent-color:var(--ui-accent);margin:0}
+.empty {max-width:490px;margin:18vh auto 0}
+.empty h1 {font-size:clamp(25px,4vw,42px);letter-spacing:-.055em;margin:12px 0}
+.empty p {font-size:16px}
+.page .example {padding:10px 20px;border-radius:25px;margin-top:12px}
+@media(max-width:760px){
+  .page .explorer {--height:max(295px,calc(100svh - 435px));gap:10px}
+  .page .heading {width:min(100%,390px)}
+  .page .heading h1 {font-size:21px;margin:4px 0 12px}
+  .heading p {margin:5px 0 0;font-size:13px}
+  .survey {max-width:450px}
+  .page .stats h2 {font-size:18px}
+  .page .mode {min-height:40px}
+}

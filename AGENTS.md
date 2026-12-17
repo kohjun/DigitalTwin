@@ -1,7 +1,7 @@
 # AGENTS.md — digitaltwin Project Rules
 
 ## 1. Project Overview & Tech Stack
-- **Goal:** 60 FPS browser-based 3D indoor event space simulator (Joinus Party Room) with an extensible external GLB prop catalog and offline Blender rendering support.
+- **Goal:** A browser-based indoor and outdoor spatial design and simulation SaaS. Joinus Party Room is the first reference venue. Design projects support measured geometry, reusable layouts and walkthroughs independently of event operations. Target 60 FPS with an extensible GLB prop catalog and offline Blender assets.
 - **Web Stack:** React 19, React Three Fiber (R3F) 9, Three.js 0.187, TypeScript, pnpm workspace (`apps/web`), GSAP (camera arc glides), Framer Motion (HUD).
 - **3D & Asset Pipeline:** Blender 4.3.2 (headless CLI Python scripts), `room_source.blend` -> `room_static.glb`, `tools/normalize_prop_glb.py`, `apps/web/public/assets/props/catalog.json`.
 - **OS / Shell:** Windows PowerShell / Git Bash. Always quote paths with spaces and set `PYTHONUTF8=1` when running Python scripts on Korean filenames.
@@ -22,6 +22,7 @@
 ## 4. Agent Behavior & Blocker Reporting (GPT-6.2 Astra)
 - **No Silent Workarounds:** If you encounter missing files, permission errors, MCP connection failures, or failing tests, STOP and report the exact blocker and error message before attempting destructive workarounds.
 - **Verify Before Claiming Done:** Never report a task complete until all relevant checks below pass. Keep diffs tightly scoped to the user's request.
+- **Review each work increment:** Inspect the diff and exercise the changed workflow as its intended user. For visual changes, review the rendered result at the relevant screen sizes. Fix issues the review uncovers and repeat the affected checks before reporting the outcome.
 - **MCP Usage:**
   - Use **Context7** before writing unfamiliar Three.js 0.187 / R3F 9 / React 19 / GSAP APIs.
   - Use **Playwright** to verify `http://localhost:4310/playback?run=joinus` (0 console/WebGL errors, 0 failed network requests, screenshot inspection).

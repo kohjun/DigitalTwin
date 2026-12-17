@@ -10,7 +10,7 @@ export const PLAN_FORMATS = [
     name: "DXF",
     grade: "가장 정확",
     gets: "실제 단위 좌표, 실 외곽선. 배율 맞추기가 필요 없습니다.",
-    checks: ["CAD에서 단위(mm 또는 m)를 지정해 내보내기", "외부 참조(xref)는 바인드", "한 파일에 한 층", "치수·실 이름 레이어를 끄지 않기"],
+    checks: ["원본 좌표로 설치 도면을 받으려면 XY 평면과 단위(mm, cm, m, in, ft)를 지정", "외부 참조(xref)는 바인드", "한 파일에 한 층", "치수·실 이름 레이어를 끄지 않기"],
   },
   {
     name: "벡터 PDF",
@@ -66,6 +66,7 @@ export function UploadGuide({ onClose }: { onClose: () => void }) {
                   <li key={check}>{check}</li>
                 ))}
               </ul>
+              {format.name === "DXF" && <a href="/api/v1/examples/plans/hall-cm.dxf" download>12 × 8m 연회 홀 예제 DXF 받기 (cm)</a>}
             </section>
           ))}
           <p className="et-caption et-muted" style={{ margin: 0 }}>

@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/Data";
 import { Textarea } from "@/components/ui/Form";
 import { Banner } from "@/components/ui/Notice";
 import { ApiError, api } from "@/lib/api";
-import type { AgentProposal, AgentSession, AgentStatus, LayoutCommand, LayoutDoc, LayoutOut, LayoutReport } from "@/lib/api";
+import type { AgentProposal, AgentSession, LayoutCommand, LayoutDoc, LayoutOut, LayoutReport } from "@/lib/api";
 
 export type AgentPreview = { proposalId: string; option: number; label: string; doc: LayoutDoc; report: LayoutReport };
 
@@ -177,7 +177,8 @@ export default function AgentPanel({
   onBatch: (batchId: string) => void;
 }) {
   const toast = useToast();
-  const [status, setStatus] = useState<AgentStatus | null>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "unavailable" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
   const [session, setSession] = useState<AgentSession | null>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -186,17 +187,19 @@ export default function AgentPanel({
 
   useEffect(() => {
     let active = true;
-    Promise.all([api.agentStatus(), api.latestAgentSession(layoutId)])
-      .then(([nextStatus, latest]) => {
-        if (!active) return;
-        setStatus(nextStatus);
-        setSession(latest);
-      })
-      .catch(() => active && setStatus({ available: false, model: "", reason: "AI 지시 상태를 확인하지 못했습니다. API 서버를 확인하세요." }));
+    Promise.allSettled([api.agentStatus(), api.latestAgentSession(layoutId)]).then(([availability, history]) => {
+      if (!active) return;
+      if (history.status === "fulfilled") setSession(history.value);
+      if (availability.status === "rejected" || history.status === "rejected") {
+        setStatus("error");
+      } else {
+        setStatus(availability.value.available ? "ready" : "unavailable");
+      }
+    });
     return () => {
       active = false;
     };
-  }, [layoutId]);
+  }, [layoutId, attempt]);
 
   const pending = session?.proposals.find((p) => p.status === "pending") ?? null;
   const pendingId = pending?.id;
@@ -204,7 +207,7 @@ export default function AgentPanel({
 
   const send = useCallback(async () => {
     const trimmed = text.trim();
-    if (!trimmed || sending) return;
+    if (!trimmed || sending || status !== "ready") return;
     setSending(true);
     onPreview(null);
     try {
@@ -213,11 +216,15 @@ export default function AgentPanel({
       setSession(next);
       setText("");
     } catch (caught) {
-      toast.error(message(caught, "지시를 처리하지 못했습니다."));
+      if (caught instanceof ApiError && caught.status >= 500) {
+        toast.error("AI가 지금 응답하지 않습니다. 잠시 후 다시 보내 주세요.");
+      } else {
+        toast.error(message(caught, "지시를 처리하지 못했습니다."));
+      }
     } finally {
       setSending(false);
     }
-  }, [text, sending, session, layoutId, toast, onPreview]);
+  }, [text, sending, status, session, layoutId, toast, onPreview]);
 
   const showPreview = useCallback(
     async (proposal: AgentProposal, index: number | null) => {
@@ -279,15 +286,26 @@ export default function AgentPanel({
     }
   }
 
-  if (!status) return <p className="et-caption et-muted">AI 지시 상태를 확인하는 중…</p>;
   const proposals = new Map((session?.proposals ?? []).map((p) => [p.id, p]));
 
   return (
     <div className="ag-panel">
-      {!status.available && (
-        <Banner tone="info" compact title="AI 지시를 쓸 수 없습니다">
-          {status.reason}
-        </Banner>
+      {status !== "ready" && (
+        <p className="et-caption et-muted" role="status">
+          {status === "loading" && "AI 지시를 불러오는 중…"}
+          {status === "unavailable" && "지금은 AI 지시를 쓸 수 없습니다. 도면에서 가구를 직접 배치하세요."}
+          {status === "error" && "AI 지시를 불러오지 못했습니다. 도면 편집은 계속할 수 있습니다."}
+        </p>
+      )}
+      {status === "error" && (
+        <div>
+          <Button size="sm" onClick={() => {
+            setStatus("loading");
+            setAttempt((previous) => previous + 1);
+          }}>
+            다시 확인
+          </Button>
+        </div>
       )}
       {session && session.turns.length > 0 ? (
         <ol className="ag-log" aria-label="AI 지시 기록">
@@ -313,7 +331,7 @@ export default function AgentPanel({
           })}
         </ol>
       ) : (
-        status.available && (
+        status === "ready" && (
           <div className="ag-examples">
             <span className="et-caption et-muted">예시</span>
             {EXAMPLES.map((example) => (
@@ -345,37 +363,39 @@ export default function AgentPanel({
           acting={acting}
         />
       )}
-      <form
-        className="ag-input"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void send();
-        }}
-      >
-        <Textarea
-          label="지시"
-          rows={3}
-          value={text}
-          maxLength={2000}
-          disabled={!status.available || sending}
-          placeholder="예: 입구 오른쪽에 안내판을 세워줘"
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-              event.preventDefault();
-              void send();
-            }
+      {status === "ready" && (
+        <form
+          className="ag-input"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void send();
           }}
-        />
-        <div className="et-row">
-          <span className="et-caption et-muted">Ctrl+Enter · 승인 전에는 배치안이 바뀌지 않습니다</span>
-          <span className="ed-spacer" />
-          {session && session.turns.length > 0 && <IconButton size="sm" icon={<MessageSquarePlus className="et-ico" />} label="새 대화" onClick={() => void restart()} />}
-          <Button type="submit" size="sm" variant="primary" icon={<Send className="et-ico" />} loading={sending} disabled={!status.available || !text.trim()}>
-            보내기
-          </Button>
-        </div>
-      </form>
+        >
+          <Textarea
+            label="지시"
+            rows={3}
+            value={text}
+            maxLength={2000}
+            disabled={sending}
+            placeholder="예: 입구 오른쪽에 안내판을 세워줘"
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                event.preventDefault();
+                void send();
+              }
+            }}
+          />
+          <div className="et-row">
+            <span className="et-caption et-muted">Ctrl+Enter · 승인 전에는 배치안이 바뀌지 않습니다</span>
+            <span className="ed-spacer" />
+            {session && session.turns.length > 0 && <IconButton size="sm" icon={<MessageSquarePlus className="et-ico" />} label="새 대화" onClick={() => void restart()} />}
+            <Button type="submit" size="sm" variant="primary" icon={<Send className="et-ico" />} loading={sending} disabled={!text.trim()}>
+              보내기
+            </Button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

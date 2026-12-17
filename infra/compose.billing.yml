@@ -1,0 +1,36 @@
+# Optional override for a contracted merchant. Overlay on compose.pilot.yml.
+x-billing: &billing
+  EDT_BILLING_MODE: ${EDT_BILLING_MODE:?set test or live}
+  EDT_TOSS_CLIENT_KEY: ${EDT_TOSS_CLIENT_KEY:?set the matching merchant client key}
+  EDT_TOSS_SECRET_KEY_FILE: /run/secrets/toss_secret
+  EDT_BILLING_ENCRYPTION_KEY_FILE: /run/secrets/billing_vault
+
+services:
+  api:
+    environment:
+      <<: *billing
+      EDT_BILLING_PLAN_NAME: ${EDT_BILLING_PLAN_NAME:-}
+      EDT_BILLING_MONTHLY_KRW: ${EDT_BILLING_MONTHLY_KRW:-}
+      EDT_BILLING_STORAGE_BYTES: ${EDT_BILLING_STORAGE_BYTES:-}
+      EDT_BILLING_MONTHLY_RUNS: ${EDT_BILLING_MONTHLY_RUNS:-}
+    secrets: [toss_secret, billing_vault]
+  billing-worker:
+    image: groundplan-local/backend:${GROUNDPLAN_RELEASE:-pilot}
+    command: ["python", "-m", "edt_api.billing_worker"]
+    restart: unless-stopped
+    stop_grace_period: 3m
+    environment:
+      <<: *billing
+      EDT_DATABASE_URL: postgresql+psycopg://groundplan@db:5432/${GROUNDPLAN_DATABASE:-groundplan}
+      EDT_DATABASE_PASSWORD_FILE: /run/secrets/app_password
+      EDT_WEB_ORIGINS: https://${GROUNDPLAN_HOST:-localhost}
+      EDT_SECURE_COOKIE: "1"
+    secrets: [app_password, toss_secret, billing_vault]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+secrets:
+  toss_secret:
+    file: ${GROUNDPLAN_SECRETS_DIR:-../var/release/secrets}/toss-secret
+  billing_vault:
+    file: ${GROUNDPLAN_SECRETS_DIR:-../var/release/secrets}/billing-vault

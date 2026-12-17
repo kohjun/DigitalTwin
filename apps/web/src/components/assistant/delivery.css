@@ -1,0 +1,53 @@
+.fd-dialog.fd-dialog {padding:0;border:1px solid #e5d9c8;border-radius:18px;color:#302a24;background:#fff;width:min(1020px,96vw);height:min(840px,94dvh);max-width:none;max-height:none;overflow:hidden;margin:auto;box-shadow:0 18px 60px #55321424}
+.fd-dialog[open]{display:flex;flex-direction:column}
+.fd-dialog::backdrop{background:#44250540}
+.fd-dialog :where(div,nav,label,details,summary){min-width:0}
+.fd-dialog .fd-title,.fd-dialog .fd-tools,.fd-dialog .fd-sub,.fd-dialog nav,.fd-dialog .fd-checks {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.fd-dialog .fd-title,.fd-dialog .fd-tools,.fd-dialog .fd-sub {justify-content:space-between}
+.fd-dialog .fd-title,.fd-dialog .fd-tools {padding:12px 20px;border-bottom:1px solid #e5d9c8}
+.fd-dialog .fd-sub {margin:12px 0}
+.fd-dialog h2,.fd-dialog h3{font-size:19px;margin:0;letter-spacing:-.04em}
+.fd-dialog h3{margin:18px 0 4px;font-size:16px}
+.fd-dialog.fd-dialog .fd-body {padding:16px 20px;overflow:auto;overscroll-behavior:contain;flex:1;min-height:0;font-size:14px;line-height:1.5}
+.fd-dialog.fd-dialog p,.fd-dialog.fd-dialog small {font-size:13px;margin:4px 0;line-height:1.6;color:#665d53}
+.fd-dialog.fd-dialog p[role=alert]{color:#7b3804;font-weight:700}
+.fd-dialog.fd-dialog label {display:block;font-size:13px;margin:12px 0 4px;font-weight:600;color:#4a3e32}
+.fd-dialog.fd-dialog button,.fd-dialog.fd-dialog select,.fd-dialog.fd-dialog input:not([type=checkbox]){font:inherit;font-size:14px;color:#4b351e;background:white;border:1px solid #dccbb5;border-radius:9px;padding:7px 11px;min-height:38px;max-width:100%;min-width:0}
+.fd-dialog.fd-dialog button{display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:600}
+.fd-dialog.fd-dialog button[aria-pressed=true]{background:#705331;border-color:#705331;color:white}
+.fd-dialog.fd-dialog button:disabled{opacity:.55}
+.fd-dialog.fd-dialog select,.fd-dialog.fd-dialog input:not([type=checkbox]){width:100%;display:block;font-weight:400;margin:5px 0 0}
+.fd-dialog.fd-dialog .fd-sub select {margin:0;width:min(44%,260px)}
+.fd-dialog.fd-dialog input[type=checkbox]{display:inline;width:16px;height:16px;accent-color:#795b37;margin:0 6px 0 0;vertical-align:middle}
+.fd-dialog .fd-columns,.fd-dialog .fd-prices,.fd-dialog .fd-metrics{display:grid;gap:6px 12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.fd-dialog .fd-columns{gap:20px;align-items:start}
+.fd-dialog .fd-prices{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.fd-dialog .fd-metrics strong{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.fd-dialog .fd-plan{border:1px solid #e5d9c8;border-radius:12px;overflow:hidden}
+.fd-dialog .fd-plan svg {display:block;width:100%;height:auto;max-height:47dvh;cursor:pointer}
+.fd-dialog .fd-estimate {border-top:1px solid #e5d9c8;margin:12px 0;padding:12px 0 0}
+.fd-dialog .fd-estimate summary{cursor:pointer}
+.fd-dialog .fd-estimate summary small{display:block;margin-left:16px}
+.fd-dialog.fd-dialog .fd-filter {margin:4px 0 10px}
+.fd-dialog fieldset{min-width:0;margin:0;padding:0;border:0}
+.fd-dialog .fd-sync{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 20px;border-bottom:1px solid #e5d9c8;background:#fffaf4;font-size:13px}
+.fd-dialog .fd-sync [role=status]{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;flex:1 1 104px}
+.fd-dialog.fd-dialog .fd-sync [role=status] small{font-size:12px;line-height:1.3;margin:0;font-variant-numeric:tabular-nums}
+.fd-dialog .fd-recover{margin:12px 0;padding:12px;border:1px solid #dccbb5;border-radius:12px;background:#fffaf4;overflow-wrap:anywhere}
+.fd-dialog .fd-recover summary{cursor:pointer;font-weight:650}
+.fd-dialog .fd-recover section{margin-top:10px;padding-top:10px;border-top:1px solid #e5d9c8}
+.fd-dialog .fd-choice{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;margin-top:6px}
+.fd-dialog .fd-choice span{white-space:pre-wrap}
+.fd-dialog .fd-old{max-height:150px;overflow:auto;margin:8px 0}
+@media(max-width:700px){
+  .fd-dialog.fd-dialog{width:100vw;height:100dvh;border:0;border-radius:0}
+  .fd-dialog .fd-columns {grid-template-columns:minmax(0,1fr);gap:10px}
+  .fd-dialog .fd-title,.fd-dialog .fd-tools,.fd-dialog.fd-dialog .fd-body{padding:10px 12px}
+  .fd-dialog .fd-tools,.fd-dialog nav{gap:5px}
+  .fd-dialog .fd-sync{gap:5px;padding:6px 12px}
+  .fd-dialog .fd-sync [role=status]{flex-direction:column}
+  .fd-dialog.fd-dialog .fd-sync [role=status] small{font-size:11px}
+  .fd-dialog.fd-dialog button{font-size:13px;padding:6px 8px}
+  .fd-dialog.fd-dialog input:not([type=checkbox]),.fd-dialog.fd-dialog select {font-size:16px}
+  .fd-dialog .fd-plan svg{max-height:30dvh}
+}

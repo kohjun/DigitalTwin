@@ -7,12 +7,15 @@
  */
 
 import { useLoader, useThree } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
+import { applyWatercolorToObject } from "@/lib/watercolorMaterial";
+import type { Floor, LayoutDoc } from "@/lib/api";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { isolate, type Isolated } from "./isolate";
 import { applyBakedTuning, prepareBaked, type BakedParts } from "./profiles/baked";
 import { prepareWhitebox } from "./profiles/whitebox";
+import { useRoomFinishes } from "./profiles/roomFinishes";
 import type { Tuning } from "./tuning";
 import type { LightmapManifest } from "./types";
 
@@ -30,7 +33,7 @@ interface Prepared {
   parts: SceneParts;
 }
 
-function useIsolates(prepared: Prepared, onParts: (parts: SceneParts) => void, dollhouse: boolean) {
+function useIsolates(prepared: Prepared, onParts: ((parts: SceneParts) => void) | undefined, dollhouse: boolean) {
   // 원본 오염 검사(개발 모드)는 준비 직후 한 번, 해제는 언마운트 때
   useEffect(() => {
     for (const iso of prepared.isolates) iso.check("격리 준비 직후");
@@ -38,13 +41,27 @@ function useIsolates(prepared: Prepared, onParts: (parts: SceneParts) => void, d
       for (const iso of prepared.isolates) iso.dispose();
     };
   }, [prepared]);
-  useEffect(() => onParts(prepared.parts), [prepared, onParts]);
+  useEffect(() => onParts?.(prepared.parts), [prepared, onParts]);
   useEffect(() => {
     for (const obj of prepared.parts.dollhouseHidden) obj.visible = !dollhouse;
   }, [prepared, dollhouse]);
 }
 
-export function WhiteboxModel({ url, dollhouse, onParts }: { url: string; dollhouse: boolean; onParts: (parts: SceneParts) => void }) {
+export function wallCutPlanes(height: number, frontY?: number) {
+  const planes = [new THREE.Plane(new THREE.Vector3(0, -1, 0), height)];
+  // 사진으로 만든 공간에서는 정면만 낮춰 나머지 벽의 창과 문이 온전히 보이게 합니다.
+  if (frontY !== undefined) planes.push(new THREE.Plane(new THREE.Vector3(0, 0, -1), -frontY - .001));
+  return planes;
+}
+
+export function WhiteboxModel({ url, dollhouse, onParts, wallCutHeight, cutFrontY, daylight = false, appearance, floor, doc }: {
+  appearance?: LayoutDoc["appearance"];
+  floor?: Floor;
+  doc?: LayoutDoc;
+  daylight?: boolean;
+  cutFrontY?: number;
+  url: string; dollhouse: boolean; onParts?: (parts: SceneParts) => void; wallCutHeight?: number;
+}) {
   const gltf = useLoader(GLTFLoader, url);
   const prepared = useMemo((): Prepared => {
     const iso = isolate(gltf, "whitebox");
@@ -52,6 +69,44 @@ export function WhiteboxModel({ url, dollhouse, onParts }: { url: string; dollho
     return { isolates: [iso], parts: { profile: "whitebox", colliders: parts.colliders, dollhouseHidden: parts.dollhouseHidden, baked: null, isolates: [iso] } };
   }, [gltf]);
   useIsolates(prepared, onParts, dollhouse);
+  useLayoutEffect(() => {
+    if (daylight) return;
+    // 개별 노드에 윤곽선을 붙여 전체 보기에서 천장을 숨기면 윤곽선도 함께 사라진다.
+    const root = prepared.isolates[0].root;
+    const ink = root.children.map((part) => applyWatercolorToObject(part, {
+      layer:1, edgeOpacity:.32, wcOptions:{architectural:true, washNoise:.048, poolStrength:.13},
+    }));
+    return () => { for (const material of ink) material.dispose(); };
+  }, [prepared, daylight]);
+  const rooms=useRoomFinishes(daylight ? null : prepared.isolates[0].root, appearance, false, floor, doc);
+  useLayoutEffect(() => {
+    if (wallCutHeight === undefined) return;
+    const materials = new Set<THREE.Material>();
+    const planes = wallCutPlanes(wallCutHeight, cutFrontY);
+    const root = prepared.isolates[0].root;
+    root.traverse(node => {
+      if (!/^(wall|col)/i.test(node.name)) return;
+      node.traverse(part => {
+        if (part instanceof THREE.Mesh || part instanceof THREE.LineSegments) {
+          for (const mat of Array.isArray(part.material) ? part.material : [part.material]) materials.add(mat);
+        }
+      });
+    });
+    for (const mat of materials) {
+      mat.clippingPlanes = planes;
+      mat.clipIntersection = planes.length > 1;
+      mat.clipShadows = true;
+      mat.needsUpdate = true;
+    }
+    return () => {
+      for (const mat of materials) {
+        mat.clippingPlanes = null;
+        mat.clipIntersection = false;
+        mat.clipShadows = false;
+        mat.needsUpdate = true;
+      }
+    };
+  }, [prepared, wallCutHeight, cutFrontY, daylight, floor, rooms]);
   return <primitive object={prepared.isolates[0].root} />;
 }
 
@@ -62,7 +117,7 @@ interface BakedModelsProps {
   tuning: Tuning;
   dollhouse: boolean;
   showProps: boolean;
-  onParts: (parts: SceneParts) => void;
+  onParts?: (parts: SceneParts) => void;
 }
 
 export function BakedModels({ urls, assetBase, manifest, tuning, dollhouse, showProps, onParts }: BakedModelsProps) {

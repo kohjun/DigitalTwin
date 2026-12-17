@@ -1,5 +1,6 @@
-import type { AssetOut, LayoutObject, Point } from "@/lib/api";
-import { newId } from "@/lib/plan-geometry";
+import type { AssetOut, Floor, LayoutObject, Point } from "@/lib/api";
+import { insideRing } from "../components/walkthrough/collision.ts";
+import { newId, round3 } from "./plan-geometry.ts";
 
 export type CatalogGroupId = "seating" | "tables" | "program" | "entry" | "decor";
 
@@ -12,7 +13,10 @@ export type CatalogItem = {
   modelPreset: string;
   label: string;
   size: Point;
+  shape?: "circle";
   height: number;
+  /** 층 바닥부터 밑면까지의 높이(m). 천장 조명은 설치할 방의 높이를 따릅니다. */
+  mount?: number | "ceiling";
   blocks: boolean;
   color: string;
   group: CatalogGroupId;
@@ -20,6 +24,9 @@ export type CatalogItem = {
   keywords: string[];
   /** 사용자 업로드 커스텀 GLB 자산 ID */
   modelAssetId?: string;
+  edition?: number;
+  seats?: number;
+  seatAccessEdge?: number;
 };
 
 export const CATALOG_GROUPS: { id: CatalogGroupId; label: string }[] = [
@@ -47,6 +54,7 @@ export const CATALOG: CatalogItem[] = [
   // 의자 · 좌석
   {
     id: "chair_wood",
+    seats: 1,
     type: "chair_row",
     modelPreset: "chair_wood",
     label: "우드 다이닝 체어",
@@ -59,6 +67,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     id: "bar_stool",
+    seats: 1,
     type: "chair_row",
     modelPreset: "bar_stool",
     label: "하이 바 스툴",
@@ -71,6 +80,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     id: "armchair",
+    seats: 1,
     type: "chair_row",
     modelPreset: "armchair",
     label: "라운지 암체어",
@@ -83,6 +93,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     id: "sofa_3seat",
+    seats: 3,
     type: "chair_row",
     modelPreset: "sofa_3seat",
     label: "3인용 라운지 소파",
@@ -95,6 +106,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     id: "beanbag",
+    seats: 1,
     type: "prop",
     modelPreset: "beanbag",
     label: "라운지 빈백 쿠션",
@@ -107,6 +119,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     id: "chair_row",
+    seats: 5,
     type: "chair_row",
     modelPreset: "chair_row",
     label: "연회·세미나 의자 열",
@@ -118,6 +131,11 @@ export const CATALOG: CatalogItem[] = [
     keywords: ["의자", "의자열", "객석", "세미나", "강연", "행사장", "chair"],
   },
 
+  {
+    id: "round_plinth", type: "prop", modelPreset: "round_plinth", label: "원형 전시대",
+    shape: "circle", size: [1.4, 1.4], height: .45, blocks: true, color: "#bc9b78",
+    group: "program", keywords: ["야외", "전시", "받침대", "원형", "단상", "plinth"],
+  },
   // 테이블
   {
     id: "table_party",
@@ -130,6 +148,16 @@ export const CATALOG: CatalogItem[] = [
     color: "#9c6d45",
     group: "tables",
     keywords: ["테이블", "식탁", "다이닝", "파티테이블", "책상", "탁자", "table"],
+  },
+  {
+    id: "banquet_round", type: "table", modelPreset: "banquet_round", label: "리넨 연회 원탁",
+    shape: "circle", size: [1.8, 1.8], height: .75, blocks: true, color: "#e9dbbe",
+    group: "tables", keywords: ["연회", "호텔", "테이블", "원형", "웨딩", "banquet"],
+  },
+  {
+    id: "banquet_chair", type: "chair_row", modelPreset: "banquet_chair", label: "패브릭 연회 의자",
+    size: [.46, .50], height: .88, seats: 1, blocks: true, color: "#98a492",
+    group: "seating", keywords: ["연회", "호텔", "의자", "웨딩", "banquet"],
   },
   {
     id: "table_round",
@@ -148,6 +176,7 @@ export const CATALOG: CatalogItem[] = [
     type: "table",
     modelPreset: "table_high_round",
     label: "스탠딩 칵테일 테이블",
+    shape: "circle",
     size: [0.7, 0.7],
     height: 1.08,
     blocks: true,
@@ -172,8 +201,8 @@ export const CATALOG: CatalogItem[] = [
     type: "table",
     modelPreset: "table_poker",
     label: "홀덤·포커 테이블",
-    size: [2.2, 1.15],
-    height: 0.78,
+    size: [2.0, 1.0],
+    height: 0.8,
     blocks: true,
     color: "#1f6347",
     group: "tables",
@@ -222,8 +251,8 @@ export const CATALOG: CatalogItem[] = [
     type: "booth",
     modelPreset: "dj_booth",
     label: "DJ·MC 부스 데스크",
-    size: [1.8, 0.8],
-    height: 1.15,
+    size: [2.2, 0.8],
+    height: 0.95,
     blocks: true,
     color: "#282e3b",
     group: "program",
@@ -244,10 +273,10 @@ export const CATALOG: CatalogItem[] = [
   {
     id: "food",
     type: "food",
-    modelPreset: "food",
+    modelPreset: "bar_counter_oak",
     label: "바·음료 배부대",
-    size: [2.6, 0.9],
-    height: 1.08,
+    size: [0.8, 2.6],
+    height: 1.05,
     blocks: true,
     color: "#4f725c",
     group: "program",
@@ -329,6 +358,36 @@ export const CATALOG: CatalogItem[] = [
   },
 
   // 소품 · 조명 · 장비
+  { id: "trail_map", type: "prop", modelPreset: "trail_map", label: "공원 산책로 안내판",
+    size: [1.22,.40], height: 1.69, blocks: true, color: "#768469", group: "entry", keywords: ["공원", "야외", "지도", "안내판", "trail"] },
+  { id: "platform_bed", type: "prop", modelPreset: "platform_bed", label: "패브릭 더블 침대",
+    size: [1.65, 2.12], height: .9, blocks: true, color: "#acaa94", group: "decor", keywords: ["침실", "침대", "부동산", "bed"] },
+  { id: "portable_hoop", type: "prop", modelPreset: "portable_hoop", label: "이동식 농구대",
+    size: [1.55, 1.88], height: 3.825, blocks: true, color: "#889c91", group: "program", keywords: ["체육관", "농구", "hoop"] },
+  { id: "practice_court", type: "prop", modelPreset: "practice_court", label: "다목적 연습 코트",
+    size: [10, 16], height: .018, blocks: false, color: "#ac9478", group: "program", keywords: ["체육관", "코트", "운동", "court"] },
+  { id: "portable_scoreboard", type: "prop", modelPreset: "portable_scoreboard", label: "이동식 점수판",
+    size: [1.38, .58], height: 1.6, blocks: true, color: "#536e5b", group: "program", keywords: ["체육관", "경기", "점수", "scoreboard"] },
+  { id: "market_stall", type: "booth", modelPreset: "market_stall", label: "차양 마켓 가판대",
+    size: [2.4, 1.38], height: 2.55, blocks: true, color: "#9daa8e", group: "program", keywords: ["공원", "부스", "장터", "마켓", "market"] },
+  {
+    id: "terrace_bench",
+    seats: 3,
+    type: "chair_row",
+    modelPreset: "terrace_bench",
+    label: "테라스 벤치",
+    size: [1.65, 0.57],
+    height: 0.8,
+    blocks: true,
+    color: "#967346",
+    group: "seating",
+    keywords: ["야외", "정원", "좌석", "벤치", "bench"],
+  },
+  {
+    id: "plant_indoor", type: "prop", modelPreset: "plant_indoor", label: "실내 관엽 화분",
+    size: [.7, .7], height: 1.4, blocks: true, color: "#3f704d",
+    group: "decor", keywords: ["화분", "관엽", "잎", "식물", "플랜테리어", "greenery", "plant"],
+  },
   {
     id: "plant_tall",
     type: "prop",
@@ -354,16 +413,41 @@ export const CATALOG: CatalogItem[] = [
     keywords: ["조명", "스탠드", "램프", "무드등", "플로어램프", "소품", "lamp", "light"],
   },
   {
+    id: "pendant_lamp", type: "prop", modelPreset: "pendant_lamp", label: "펜던트 조명",
+    size: [.38, .38], height: .78, mount: "ceiling", blocks: false, color: "#d9a45b",
+    group: "decor", keywords: ["천장등", "천장 조명", "팬던트", "식탁등", "램프", "인테리어", "pendant", "lamp", "light"],
+  },
+  {
+    id: "framed_art", type: "prop", modelPreset: "framed_art", label: "세로형 아트 액자",
+    size: [.78, .055], height: .98, mount: 1.1, blocks: false, color: "#9b6b43",
+    group: "decor", keywords: ["그림", "포스터", "사진", "벽장식", "인테리어", "소품", "frame", "art", "painting"],
+  },
+  {
+    id: "linen_curtain", type: "prop", modelPreset: "linen_curtain", label: "리넨 양쪽 커튼",
+    size: [1.8, .16], height: 2.35, mount: .15, blocks: false, color: "#ded5c7",
+    group: "decor", keywords: ["린넨", "커텐", "창문", "패브릭", "인테리어", "linen", "curtain", "drapes"],
+  },
+  {
+    id: "wall_sconce", type: "prop", modelPreset: "wall_sconce", label: "벽걸이 조명",
+    size: [.2, .17], height: .36, mount: 1.7, blocks: false, color: "#d9a45b",
+    group: "decor", keywords: ["벽등", "벽 조명", "무드등", "램프", "인테리어", "sconce", "lamp", "light"],
+  },
+  {
+    id: "woven_rug", type: "prop", modelPreset: "woven_rug", label: "직조 러그",
+    size: [1.8, 1.2], height: .018, blocks: false, color: "#b86446",
+    group: "decor", keywords: ["카펫", "카페트", "매트", "바닥", "패브릭", "인테리어", "소품", "rug", "carpet"],
+  },
+  {
     id: "screen",
     type: "screen",
     modelPreset: "screen",
-    label: "대형 스크린·스탠드 TV",
+    label: "빔프로젝터 스크린 · TV",
     size: [2.2, 0.45],
     height: 2.1,
     blocks: true,
     color: "#222936",
     group: "decor",
-    keywords: ["스크린", "tv", "모니터", "프로젝터", "화면", "영상", "장비", "screen"],
+    keywords: ["스크린", "대형 스크린", "스탠드 TV", "빔 프로젝터", "빔프로젝터", "유튜브", "youtube", "tv", "모니터", "프로젝터", "화면", "영상", "장비", "screen"],
   },
   {
     id: "speaker",
@@ -426,29 +510,61 @@ export function matchesCatalog(item: CatalogItem, rawQuery: string): boolean {
 
 export function propAssetToCatalogItem(asset: AssetOut): CatalogItem {
   const rawName = typeof asset.meta?.filename === "string" ? asset.meta.filename : "3D 모델";
-  const label = rawName.replace(/\.glb$/i, "");
+  const spec = asset.team_prop?.spec;
+  const label = spec?.name ?? rawName.replace(/\.glb$/i, "");
   return {
     id: `glb_${asset.id}`,
-    type: "prop",
+    type: spec?.category === "seating" ? "chair_row" : spec?.category === "tables" ? "table" : "prop",
     modelPreset: "custom_glb",
     label,
-    size: [1.0, 1.0],
-    height: 1.0,
-    blocks: true,
+    shape: spec?.shape === "circle" ? "circle" : undefined,
+    size: spec ? [spec.width_m, spec.depth_m] : [1, 1],
+    height: spec?.height_m ?? 1,
+    blocks: spec?.blocks_walking ?? true,
     color: "#9b8c7c",
-    group: "decor",
+    group: spec?.category ?? "decor",
+    seats: spec?.seat_count ?? undefined,
+    seatAccessEdge: spec?.seat_access_edge ?? undefined,
+    edition: asset.team_prop?.revision,
     keywords: ["glb", "3d", "커스텀", "내모델", "업로드", label],
     modelAssetId: asset.id,
   };
 }
 
-export function makeObject(item: CatalogItem, center: Point, sameCount: number, rotationDeg = 0): LayoutObject {
+export function catalogMountOffset(item: CatalogItem, [x, y]: Point, floor?: Floor): number {
+  if (item.mount == null) return 0;
+  const room = floor?.spaces.find(s => s.kind !== "outdoor" && insideRing(s.boundary, { x, y }, true));
+  const ceiling = room ? Math.min(room.ceiling_m, room.clear_height_m) : 3;
+  const target = item.mount === "ceiling" ? ceiling - item.height : item.mount;
+  const offset = Math.max(0, round3(Math.min(target, ceiling - item.height)));
+  // Validation compares the top to the clear height without a tolerance.
+  return offset + item.height > ceiling ? Math.max(0, round3(offset - .001)) : offset;
+}
+
+/** Keep ceiling-mounted lights attached when changing their drop. Preserve manual mounts. */
+export function catalogHeightChange(item: LayoutObject, height: number, floor?: Floor) {
+  const preset = findCatalogItem(item.model_preset);
+  if (preset?.mount === "ceiling" && !item.support_zone_id && item.footprint.shape === "rect") {
+    const center = item.footprint.center;
+    const current = catalogMountOffset({ ...preset, height: item.height_m }, center, floor);
+    if (item.mount_offset_m === current) {
+      return { height_m: height, mount_offset_m: catalogMountOffset({ ...preset, height }, center, floor) };
+    }
+  }
+  return { height_m: height };
+}
+
+export function makeObject(item: CatalogItem, center: Point, sameCount: number, rotationDeg = 0, floor?: Floor): LayoutObject {
   return {
     id: newId(item.modelAssetId ? "glb" : item.id),
     type: item.type,
     label: `${item.label} ${sameCount + 1}`,
-    footprint: { shape: "rect", center, size: item.size, rotation_deg: rotationDeg },
+    footprint: item.shape === "circle" ? { shape: "circle", center, radius_m: item.size[0] / 2 }
+      : { shape: "rect", center, size: item.size, rotation_deg: rotationDeg },
     height_m: item.height,
+    mount_offset_m: catalogMountOffset(item, center, floor),
+    seat_count: item.seats ?? (item.modelAssetId ? null : 0),
+    seat_access_edge: item.seatAccessEdge,
     blocks_walking: item.blocks,
     tags: [],
     model_preset: item.modelAssetId ? null : item.modelPreset,

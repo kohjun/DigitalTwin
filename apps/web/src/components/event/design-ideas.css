@@ -1,0 +1,12 @@
+.idea-start { margin: .65rem; border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-paper); padding: .6rem .8rem; color: var(--ui-ink); font: 600 13px/1.5 var(--font-sans); }
+.idea-start summary { cursor: pointer; font-weight: 700; }
+.idea-start summary svg { display: inline-block; vertical-align: middle; }
+.idea-start fieldset { display: grid; gap: .55rem; margin-top: .6rem; }
+.idea-start legend { font-size: .82rem; margin-bottom: .45rem; }
+.idea-start label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem; }
+.idea-start select { padding: .45rem; background: var(--ui-paper); color: inherit; border: 1px solid var(--ui-line); border-radius: 6px; min-height: 40px; }
+.idea-start p { margin-top: .4rem; color: #833918; }
+.studio-context.idea-controls { width: min(30rem, calc(100% - 1rem)); text-align: center; padding: .65rem; }
+.idea-controls strong, .idea-controls small { flex-basis: 100%; }
+.idea-controls small { font-size: .8rem; }
+.studio-context.idea-controls .idea-apply { background: var(--ui-action); color: var(--ui-on-action); }

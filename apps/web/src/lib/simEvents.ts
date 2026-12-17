@@ -7,10 +7,13 @@
  * - 시간 t만 주어지면 어느 프레임으로 점프해도 동일한 결과를 냅니다.
  */
 
-import { formatClock } from "@/lib/playback";
-import type { Coord, Manifest, SceneObject, Trajectory } from "@/lib/playback";
+import { formatClock, STATE_META } from "@/lib/playback";
+import { GroupTalkIndex } from "./groupTalk";
+import type { Coord, EventChat, Manifest, SceneObject, Trajectory } from "@/lib/playback";
+import { indexEventActivities } from "./eventScenes";
 
 export type AgentAction =
+  | "seated" | "standing" | "to_seat" | "circulating" | "talking"
   | "outside"
   | "walking"
   | "checkin_scan"
@@ -18,6 +21,7 @@ export type AgentAction =
   | "pickup_drink"
   | "carrying_drink"
   | "seated_talk"
+  | "group_talk"
   | "watch_dj"
   | "photo_pose"
   | "play_game"
@@ -41,6 +45,7 @@ export interface StationMeta {
 
 export interface AgentLiveState {
   index: number;
+  chat?: EventChat;
   x: number;
   y: number;
   visible: boolean;
@@ -91,6 +96,11 @@ export interface TimelineEvent {
 }
 
 export const ACTION_LABEL: Record<AgentAction, string> = {
+  to_seat: STATE_META.to_seat.label,
+  seated: STATE_META.seated.label,
+  standing: STATE_META.standing.label,
+  circulating: STATE_META.circulating.label,
+  talking: STATE_META.talking.label,
   outside: "입장 대기",
   walking: "공간 이동 중",
   checkin_scan: "QR 체크인 스캔",
@@ -98,6 +108,7 @@ export const ACTION_LABEL: Record<AgentAction, string> = {
   pickup_drink: "음료 수령 중",
   carrying_drink: "음료 들고 이동",
   seated_talk: "착석 · 대화 중",
+  group_talk: "일행과 대화 중",
   watch_dj: "DJ 무대 호응 중",
   photo_pose: "포토존 촬영 중",
   play_game: "게임 체험 중",
@@ -214,6 +225,8 @@ export function seatSlotsForStation(st: StationMeta): { x: number; y: number; ya
  * 를 미리 인덱싱합니다(60명·6,600프레임 기준 < 15ms).
  */
 export class EventBehaviorIndex {
+  private readonly talks: GroupTalkIndex;
+  private readonly activities: ReturnType<typeof indexEventActivities>;
   readonly stations: StationMeta[];
   readonly seatSlots = new Map<string, { x: number; y: number; yaw: number }[]>();
   readonly timelineEvents: TimelineEvent[] = [];
@@ -233,6 +246,8 @@ export class EventBehaviorIndex {
     readonly trajectory: Trajectory,
   ) {
     this.stations = extractStations(manifest);
+    this.talks = new GroupTalkIndex(manifest.conversations);
+    this.activities = indexEventActivities(manifest.event);
     for (const st of this.stations) {
       const slots = seatSlotsForStation(st);
       if (slots.length) this.seatSlots.set(st.id, slots);
@@ -248,9 +263,10 @@ export class EventBehaviorIndex {
     this.stBuf = new Uint8Array(n);
 
     const rec = this.stations.find((s) => s.role === "reception");
-    const bar = this.stations.find((s) => s.role === "bar");
-    const stage = this.stations.find((s) => s.role === "stage");
-    const photo = this.stations.find((s) => s.role === "photo");
+    const venues = manifest.event ? [] : this.stations;
+    const bar = venues.find((s) => s.role === "bar");
+    const stage = venues.find((s) => s.role === "stage");
+    const photo = venues.find((s) => s.role === "photo");
 
     const qIdx = manifest.state_names.indexOf("queued");
     const svcIdx = manifest.state_names.indexOf("in_service");
@@ -318,7 +334,7 @@ export class EventBehaviorIndex {
           kind: "tip",
           severity: "info",
           title: `${rec.label} 입장 러시 (${recSeen.size}명 체크인)`,
-          detail: "QR 체크인이 원활히 처리되며 홀·라운지로 인원이 분산되고 있습니다.",
+          detail: manifest.event ? "접수를 마친 참가자는 행사장 안의 자리로 이동합니다." : "QR 체크인이 원활히 처리되며 홀·라운지로 인원이 분산되고 있습니다.",
           stationId: rec.id,
         });
       }
@@ -381,7 +397,7 @@ export class EventBehaviorIndex {
         clock: formatClock(manifest.clock_start, Math.max(0, firstCheckinS - 10)).slice(0, 5),
         kind: "checkin",
         severity: "live",
-        title: `게이트 오픈 · ${rec.label} QR 체크인 개시`,
+        title: manifest.event ? "입장 및 접수 시작" : `게이트 오픈 · ${rec.label} QR 체크인 개시`,
         detail: `참가자 ${manifest.summary.participants}명 입장이 시작되었습니다.`,
         stationId: rec.id,
       });
@@ -396,7 +412,7 @@ export class EventBehaviorIndex {
         kind: "peak",
         severity: manifest.summary.peak_density_pm2 >= 2.0 ? "warn" : "info",
         title: `[혼잡 피크] 공간 최대 밀도 ${manifest.summary.peak_density_pm2.toFixed(2)}명/㎡ 도달`,
-        detail: "주요 통로와 바·무대 인접 구역의 체류 밀도가 가장 높은 시점입니다.",
+        detail: manifest.event ? "착석한 인원을 제외한 보행 밀도가 가장 높은 시점입니다." : "주요 통로와 바·무대 인접 구역의 체류 밀도가 가장 높은 시점입니다.",
         stationId: bar?.id ?? stage?.id,
       });
     }
@@ -433,6 +449,7 @@ export class EventBehaviorIndex {
   ): { agents: AgentLiveState[]; stations: Map<string, StationLiveActivity>; djActive: boolean } {
     const n = this.manifest.n_agents;
     const names = this.manifest.state_names;
+    const talk = this.talks.at(seconds, xy, states, names.indexOf("lingering"));
     const col = Math.min(this.sampleCols - 1, Math.floor(seconds / this.sampleStepS));
 
     const stationActs = new Map<string, StationLiveActivity>();
@@ -460,7 +477,11 @@ export class EventBehaviorIndex {
       const x = xy[i * 2];
       const y = xy[i * 2 + 1];
       const visible = rawState !== "outside" && rawState !== "gone" && !Number.isNaN(x);
-      const heading = headings[i] || 0;
+      const conversation = talk.get(i);
+      const chat = visible && (rawState === "talking" || rawState === "seated")
+        ? this.activities.chatAt(i, seconds) : undefined;
+      const solo = rawState === "circulating" && this.activities.soloAt(i, seconds);
+      const heading = conversation?.heading ?? (headings[i] || 0);
       const speedMps = speeds[i] || 0;
       const waitAccumS = this.waitBySample[i * this.sampleCols + col] || 0;
 
@@ -477,6 +498,14 @@ export class EventBehaviorIndex {
         action = rawState === "gone" ? "gone" : "outside";
       } else if (rawState === "exiting") {
         action = "exiting";
+      } else if (rawState === "seated" || rawState === "standing" || rawState === "to_seat"
+          || rawState === "circulating" || rawState === "talking") {
+        // Explicit event actions outrank proximity guesses (e.g. someone seated near check-in).
+        action = rawState;
+        if (chat) progress = Math.max(0, Math.min(1, (seconds - chat.start_s) / (chat.end_s - chat.start_s)));
+      } else if (conversation) {
+        action = "group_talk";
+        progress = conversation.progress;
       } else {
         station = this.nearestStation(x, y, rawState === "queued" ? 4.2 : 2.9);
         const stAct = station ? stationActs.get(station.id) : undefined;
@@ -583,12 +612,14 @@ export class EventBehaviorIndex {
         speedMps,
         rawState,
         action,
-        actionLabel: ACTION_LABEL[action],
+        chat,
+        actionLabel: chat ? `${chat.seated ? "착석 대화" : "대화"} 중 · ${chat.members.length}명`
+          : solo ? "혼자 걷는 중" : ACTION_LABEL[action],
         progress,
         holdingItem,
         stationId: station?.id ?? null,
         stationLabel: station?.label ?? null,
-        nextStationLabel:
+        nextStationLabel: this.manifest.event ? null : conversation ? "일행 모임 지점" :
           action === "order_wait" || action === "pickup_drink"
             ? "파티 테이블 / 라운지"
             : action === "checkin_scan"

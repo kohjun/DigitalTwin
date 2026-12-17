@@ -1,0 +1,12 @@
+[
+  {"id":"entrance","label":"입구","x":18.52,"y":2.05,"z":1.5,"targetX":11.8,"targetY":6.1,"links":["foyer"]},
+  {"id":"hall","label":"메인 홀","x":13.53,"y":16.26,"z":1.49,"targetX":13.44,"targetY":6.0,"links":["tables","billiards"]},
+  {"id":"bar","label":"바","x":13.52,"y":7.05,"z":1.49,"targetX":16.1,"targetY":11.9,"links":["aisle","cross","foyer"]},
+  {"id":"lounge","label":"라운지","x":9.86,"y":6.06,"z":1.36,"targetX":15.09,"targetY":11.39,"links":["cross","poker"]},
+  {"id":"poker","label":"포커룸","x":7.42,"y":4.35,"z":1.45,"targetX":5.66,"targetY":6.15,"links":["lounge"]},
+  {"id":"billiards","label":"당구장","x":14.12,"y":17.87,"z":1.49,"targetX":16.09,"targetY":18.96,"links":["hall"]},
+  {"id":"foyer","label":"입구 통로","intermediate":true,"x":15.9,"y":3.94,"z":1.49,"targetX":12.75,"targetY":6.33,"links":["entrance","bar","cross"]},
+  {"id":"cross","label":"갈림길","intermediate":true,"x":12.93,"y":4.95,"z":1.43,"targetX":9.86,"targetY":6.06,"links":["foyer","lounge","bar"]},
+  {"id":"aisle","label":"바 통로","intermediate":true,"x":13.52,"y":10.12,"z":1.49,"targetX":13.53,"targetY":16.26,"links":["bar","tables"]},
+  {"id":"tables","label":"홀 통로","intermediate":true,"x":13.53,"y":13.19,"z":1.49,"targetX":13.53,"targetY":16.26,"links":["aisle","hall"]}
+]

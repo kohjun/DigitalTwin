@@ -4,7 +4,21 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { createWorld, DEFAULT_RADIUS, isInside, moveCircle, nearestWallDistance, teleport, type CollisionDoc, type Ring } from "./collision.ts";
+import { buildingNavigation, buildingSurface, createWorld, DEFAULT_RADIUS, floorLevelAt, isInside, moveCircle, nearestWallDistance, pickFloorSurface, teleport, type CollisionDoc, type Ring } from "./collision.ts";
+import type { BuildingTour } from "@/lib/api";
+import { surveyFootprintLevel } from "../../lib/survey-terrain.ts";
+import { previewStart, screenViewpoint } from "./collision.ts";
+
+test("입구 없는 방에서 가구와 거리를 두고 시작하며 막힌 자리를 피한다", () => {
+  const world = createWorld({ polygons: [{ outer: box(0,0,8,6), holes: [box(0,0,1.5,6), box(3,2,5,4)] }] });
+  const view = previewStart(world, { center: [4,3], size: [8,6] }, { x:4, y:3 });
+  assert.ok(view);
+  const [x, y] = view.pos;
+  assert.ok(x > 1.5 && nearestWallDistance(world,{x,y}) >= .5 && view.pitch_deg < 0);
+  near(view.heading_deg, Math.atan2(3-y,4-x)*180/Math.PI);
+  assert.equal(previewStart(createWorld({ polygons: [{outer:box(0,0,1,1)}] }),
+    {center:[.5,.5],size:[1,1]}, {x:.5,y:.5}), undefined);
+});
 
 const R = DEFAULT_RADIUS;
 const near = (actual: number, expected: number, tol = 1e-3) => assert.ok(Math.abs(actual - expected) <= tol, `${actual} ≉ ${expected} (±${tol})`);
@@ -15,6 +29,69 @@ const box = (x0: number, y0: number, x1: number, y1: number): Ring => [
   [x1, y1],
   [x0, y1],
 ];
+
+test("짧은 층간 통로는 프레임 사이에 양끝을 지나도 올바른 층에 도착한다", () => {
+  const floor = (id: string, elevation_m: number): BuildingTour["floors"][number] => ({
+    id, name: id, elevation_m, layout: { schema_version: "1.0", objects: [], zones: [], staff: [], door_states: [], min_aisle_m: 1 },
+    walk: { schema_version: "1.0", polygons: [{outer: box(-2,-2,2,2), holes: []}], segment_count: 4, area_m2: 16,
+      walkable_area_m2: 16, bounds: { min: [-2,-2], max: [2,2] }, spawn: null, geometry_sha256: "test" }
+  });
+  const navigation = buildingNavigation({ floors: [floor("deck", -.4), floor("hall", -.25)], flights: [
+    { link: { id: "ramp", kind: "ramp", source: "drawing", from_floor: "deck", to_floor: "hall", width_m: 1.2,
+      from_pos: [0,0], to_pos: [.3,0] }, run_m: .3, treads: 1, rise_from_m: -.4, rise_to_m: -.25 }
+  ]});
+  const p = (x: number, y = 0) => ({ x, y });
+  const middle = buildingSurface(navigation, "deck", p(.15));
+  assert.equal(middle.passage, "ramp");
+  near(middle.height, -.325);
+  assert.deepEqual(buildingSurface(navigation, "deck", p(.4), p(-.1)), { floorId: "hall", height: -.25, passage: null });
+  assert.deepEqual(buildingSurface(navigation, "hall", p(-.1), p(.4)), { floorId: "deck", height: -.4, passage: null });
+  assert.equal(buildingSurface(navigation, "hall", p(-.1,1), p(.4,1)).floorId, "hall");
+});
+
+test("측량 능선 양쪽에서 보행·포인터·회전 가구·원형 가구가 같은 지형을 따른다", () => {
+  const survey = {points:[[0,0,0],[2,0,0],[2,2,0],[0,2,0],[1,1,1]], faces:[[0,1,4],[1,2,4],[2,3,4],[3,0,4]]};
+  const terrain = {boundary:box(0,0,2,2),level_m:0,survey};
+  near(floorLevelAt([terrain],{x:.8,y:.5}),.5);
+  near(floorLevelAt([terrain],{x:1,y:1}),1);
+  near(surveyFootprintLevel(survey,[.5,.5],[.4,.4],0,true),.5+.2/Math.sqrt(2));
+  near(surveyFootprintLevel(survey,[.5,.5],[.2,.2],45,false),.5+.1/Math.sqrt(2));
+  near(surveyFootprintLevel(survey,[.9,1],[.3,.3],0,false),1);
+  const ray = {origin:{x:-1,y:1.5,z:-1},direction:{x:1,y:-.5,z:0}};
+  near(pickFloorSurface([terrain],ray)!.x,2/3);
+});
+
+test("경사면은 진행 방향으로 연속 변화하고 겹치는 데크는 가장 높은 면을 따른다", () => {
+  const ramp = { boundary: box(4, 0, 10, 8), level_m: 0, slope: { heading_deg: 0, end_level_m: .6 } };
+  const deck = { boundary: box(8, 2, 11, 4), level_m: .55 };
+  for (const x of [4, 4.001, 5, 6.4, 7, 9.999, 10]) {
+    near(floorLevelAt([ramp], { x, y: 6 }), (x - 4) / 10);
+  }
+  near(floorLevelAt([deck, ramp], { x: 8.1, y: 3 }), .55);
+  const down = { ...ramp, slope: { heading_deg: 90, end_level_m: -.8 } };
+  near(floorLevelAt([down], { x: 8, y: 3 }), -.3);
+  near(floorLevelAt([down], { x: 5, y: 6 }), -.6);
+  near(floorLevelAt([down], { x: 5, y: 8 }), -.8);
+});
+
+test("사선으로 가리킨 마우스가 경사·음수 바닥과 겹치는 데크에서 보이는 면을 선택한다", () => {
+  const ramp = { boundary: box(4, 0, 10, 8), level_m: 0, slope: { heading_deg: 0, end_level_m: .6 } };
+  const ray = { origin: { x: 4, y: 3.3, z: -4 }, direction: { x: 1, y: -1, z: 0 } };
+  near(pickFloorSurface([ramp], ray)!.x, 7);
+  near(pickFloorSurface([], ray)!.x, 7.3);
+  const deck = { boundary: ramp.boundary, level_m: .8 };
+  near(pickFloorSurface([ramp, deck], ray)!.x, 6.5);
+  near(pickFloorSurface([{ ...deck, level_m: -.4 }], ray)!.x, 7.7);
+  assert.equal(pickFloorSurface([ramp], { ...ray, direction: {x: 0, y: 1, z: 0} }), null);
+});
+
+test("보행자 발밑 높이는 단차 안에서만 바뀌고 겹친 단은 위쪽 면을 따른다", () => {
+  const levels = [{ boundary: box(1, 1, 5, 5), level_m: -.2 }, { boundary: box(3, 3, 4, 4), level_m: .15 }];
+  near(floorLevelAt(undefined, { x: 3, y: 3 }), 0);
+  near(floorLevelAt(levels, { x: 0, y: 0 }), 0);
+  near(floorLevelAt(levels, { x: 2, y: 2 }), -.2);
+  near(floorLevelAt(levels, { x: 3.5, y: 3.5 }), .15);
+});
 
 /** 방 A [0,4]×[0,4], 벽 x∈[4,4.25], 방 B [4.25,8.25]×[0,4]. 문은 y 중심 2.0, 폭 doorWidth. */
 function twoRooms(doorWidth: number): CollisionDoc {
@@ -137,4 +214,17 @@ test("실제 번들 collision.json: 무작위 보행 3000걸음 동안 영역을
       p = next;
     }
   }
+});
+
+
+test("스크린을 볼 때 정면 기둥이 가장자리를 가리면 옆으로 이동한다", () => {
+  const empty = createWorld({ polygons: [{ outer: box(0, 0, 16, 14), holes: [] }] });
+  const hall = createWorld({ polygons: [{ outer: box(0, 0, 16, 14), holes: [box(9.7, 7.2, 10.3, 7.8)] }] });
+  const front = screenViewpoint(empty, [8, 8], Math.PI / 2, 2, .45, 4.5);
+  const side = screenViewpoint(hall, [8, 8], Math.PI / 2, 2, .45, 4.5);
+  assert.ok(front && side);
+  near(front.pos.y, 8);
+  assert.ok(side.pos.y > 8);
+  near(side.heading, Math.atan2(8 - side.pos.y, 8 - side.pos.x));
+  assert.equal(screenViewpoint(empty, [1, 0], 0, 2, .45, 4), undefined);
 });

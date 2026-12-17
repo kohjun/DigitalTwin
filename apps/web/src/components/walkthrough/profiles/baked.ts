@@ -12,8 +12,7 @@
  */
 
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import type { Isolated } from "../isolate";
+import { mergeByMaterial, type Isolated } from "../isolate";
 import type { Tuning } from "../tuning";
 import { STATIC_LAYER, type LightmapManifest } from "../types";
 
@@ -113,39 +112,6 @@ function emitterOf(mesh: THREE.Mesh, material: THREE.MeshStandardMaterial): Prop
   const width = axis === "x" ? size.z : size.x;
   const height = axis === "y" ? size.z : size.y;
   return { name: mesh.name, position: center.addScaledVector(normal, 0.006), normal, width: Math.max(width, 0.02), height: Math.max(height, 0.02), color: material.emissive.clone(), base: material.emissiveIntensity };
-}
-
-/** 정적 가구 메시를 월드 좌표로 옮겨 재질(과 정점 속성 구성)별로 합칩니다. 원본 노드는 발광면 계산에만 씁니다. */
-function mergeByMaterial(root: THREE.Object3D, iso: Isolated): THREE.Group {
-  root.updateMatrixWorld(true);
-  const buckets = new Map<string, { material: THREE.Material; geometries: THREE.BufferGeometry[] }>();
-  root.traverse((obj) => {
-    const mesh = obj as THREE.Mesh;
-    if (!mesh.isMesh || Array.isArray(mesh.material)) return;
-    const geometry = mesh.geometry.clone();
-    geometry.applyMatrix4(mesh.matrixWorld);
-    geometry.morphAttributes = {};
-    const signature = Object.keys(geometry.attributes).sort().join(",") + (geometry.index ? ":i" : ":n");
-    const key = `${mesh.material.uuid}|${signature}`;
-    const bucket = buckets.get(key) ?? { material: mesh.material, geometries: [] };
-    bucket.geometries.push(geometry);
-    buckets.set(key, bucket);
-  });
-  const group = new THREE.Group();
-  group.name = "props_merged";
-  for (const [key, { material, geometries }] of buckets) {
-    const merged = geometries.length === 1 ? geometries[0] : mergeGeometries(geometries, false);
-    for (const g of geometries) if (g !== merged) g.dispose();
-    if (!merged) {
-      console.warn("[walkthrough] 가구 합치기 실패:", key);
-      continue;
-    }
-    merged.computeBoundingSphere();
-    const mesh = new THREE.Mesh(iso.own(merged), material);
-    mesh.name = `props_${material.name || "mat"}`;
-    group.add(mesh);
-  }
-  return group;
 }
 
 function enhanceAnisotropy(mat: THREE.MeshStandardMaterial, anisotropy: number): void {

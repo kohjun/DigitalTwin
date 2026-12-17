@@ -11,12 +11,13 @@
  *   충돌 경계를 반영하며, 기본 가구는 숨긴 채 시작하고 HUD 토글로 켤 수 있습니다.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { Component, useCallback, useEffect, useState, type ReactNode } from "react";
 import { ApiError, api } from "@/lib/api";
-import type { LayoutDoc } from "@/lib/api";
+import type { Floor, LayoutDoc, PlacePreview, TourStop } from "@/lib/api";
 import { resolveVenueBundle, type ResolvedVenueBundle } from "./source";
-import type { Mode, WalkSource, WalkthroughDoc } from "./types";
+import { buildingSource, type Mode, type WalkSource, type WalkthroughDoc } from "./types";
 import WalkthroughView from "./WalkthroughView";
+import type { SightView } from "@/components/venue/SightlineReport";
 
 type Load =
   | { state: "loading" }
@@ -89,12 +90,20 @@ function makeSource(glbUrl: string, walk: WalkthroughDoc, bundle: ResolvedVenueB
   return { glb: { static: glbUrl }, walk, layout: layout ?? null, title };
 }
 
-export function VenueWalkthrough({ versionId, glbUrl, initialMode = "fp" }: { versionId: string; glbUrl: string; initialMode?: Mode }) {
-  const fetcher = useCallback(() => api.venueWalkthrough(versionId), [versionId]);
+export function VenueWalkthrough({ versionId, floorId, glbUrl, initialMode = "fp" }: { versionId: string; floorId?: string; glbUrl: string; initialMode?: Mode }) {
+  const fetcher = useCallback(() => api.venueWalkthrough(versionId, floorId), [versionId, floorId]);
   const { load, retry } = useWalk(fetcher, versionId);
   if (load.state !== "ready") return <Status load={load} retry={retry} closeLabel="닫기" />;
   const source = makeSource(glbUrl, load.walk, load.bundle, "공간 둘러보기");
   return <WalkthroughView source={source} initialMode={initialMode} />;
+}
+
+export function DraftWalkthrough({ model, walk, onClose }: {
+  model: PlacePreview; walk: WalkthroughDoc; onClose: () => void;
+}) {
+  const source = makeSource(model.glb_url, walk, null, model.place.name, model.doc);
+  return <WalkthroughView source={source} layoutFloor={model.floor} initialMode="fp"
+    onClose={onClose} closeLabel="대화로 돌아가기" />;
 }
 
 export function LayoutWalkthrough({
@@ -102,23 +111,68 @@ export function LayoutWalkthrough({
   venueVersionId,
   revision,
   doc,
+  floor,
   glbUrl,
   initialMode = "fp",
   onClose,
+  savedRevision = false,
+  sight,
+  onSaveTour,
 }: {
   layoutId: string;
   venueVersionId?: string;
   revision: number;
   doc: LayoutDoc;
+  floor?: Floor;
   glbUrl: string;
   initialMode?: Mode;
   onClose: () => void;
+  savedRevision?: boolean;
+  sight?: SightView;
+  onSaveTour?: (stops: TourStop[]) => Promise<boolean>;
 }) {
-  const fetcher = useCallback(() => api.layoutWalkthrough(layoutId, revision), [layoutId, revision]);
+  const fetcher = useCallback(() => savedRevision ? api.revisionWalkthrough(layoutId, revision) : api.layoutWalkthrough(layoutId, revision),
+    [layoutId, revision, savedRevision]);
   const { load, retry } = useWalk(fetcher, venueVersionId);
-  if (load.state !== "ready") return <Status load={load} retry={retry} onClose={onClose} closeLabel="편집으로 돌아가기" />;
-  const source = makeSource(glbUrl, load.walk, load.bundle, `현재 배치 · 리비전 ${revision}`, doc);
-  return <WalkthroughView source={source} initialMode={initialMode} onClose={onClose} closeLabel="편집으로 돌아가기" />;
+  const closeLabel = savedRevision ? "설치 자료로 돌아가기" : "편집으로 돌아가기";
+  if (load.state !== "ready") return <Status load={load} retry={retry} onClose={onClose} closeLabel={closeLabel} />;
+  const source = makeSource(glbUrl, load.walk, load.bundle, `배치 · 리비전 ${revision}`, doc);
+  return <WalkthroughView source={source} layoutFloor={floor} initialMode={initialMode} onClose={onClose} closeLabel={closeLabel}
+    rehearsalKey={onSaveTour ? `${layoutId}:${revision}` : undefined} onSaveTour={onSaveTour} sight={sight} />;
+}
+
+export function BuildingWalkthrough({ layoutId, revision, floorId, onClose }: {
+  layoutId: string; revision: number; floorId?: string | null; onClose: () => void;
+}) {
+  const [source, setSource] = useState<WalkSource>();
+  const [error, setError] = useState<{ message: string; stale: boolean }>();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setSource(undefined);
+    setError(undefined);
+    api.layoutBuilding(layoutId, revision).then(tour => {
+      const model = `/api/v1/layouts/${layoutId}/building.glb?geometry_revision=${tour.geometry_revision}`;
+      if (alive) setSource(buildingSource(tour, attempt ? model + "&retry=" + attempt : model, "건물 둘러보기", floorId));
+    }).catch(e => {
+      if (alive) setError({ message: e.message, stale: e instanceof ApiError && e.status === 409 });
+    });
+    return () => { alive = false; };
+  }, [layoutId, revision, floorId, attempt]);
+  if (!source) return <Status load={error ? { state: "error", ...error } : { state: "loading" }}
+    retry={() => setAttempt(n => n + 1)} onClose={onClose} closeLabel="편집으로 돌아가기" />;
+  return <BuildingModelBoundary key={source.glb.static} retry={() => setAttempt(n => n + 1)} onClose={onClose}>
+    <WalkthroughView source={source} onClose={onClose} closeLabel="편집으로 돌아가기" />
+  </BuildingModelBoundary>;
+}
+
+class BuildingModelBoundary extends Component<{ children: ReactNode; retry: () => void; onClose: () => void }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    return this.state.failed ? <Status load={{ state: "error", stale: false, message: "건물 모델을 열지 못했습니다. 최신 도면을 다시 불러오세요." }}
+      retry={this.props.retry} onClose={this.props.onClose} closeLabel="편집으로 돌아가기" /> : this.props.children;
+  }
 }
 
 export default VenueWalkthrough;

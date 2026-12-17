@@ -4,6 +4,930 @@
  */
 
 export interface paths {
+    "/v1/billing/offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Billing Offer */
+        get: operations["public_billing_offer_v1_billing_offer_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/workspaces/{workspace_id}/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workspace Subscription */
+        get: operations["workspace_subscription_v1_account_workspaces__workspace_id__subscription_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/workspaces/{workspace_id}/subscription/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Subscription Checkout */
+        post: operations["subscription_checkout_v1_account_workspaces__workspace_id__subscription_checkout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/workspaces/{workspace_id}/subscription/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Subscription Confirm */
+        post: operations["subscription_confirm_v1_account_workspaces__workspace_id__subscription_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/workspaces/{workspace_id}/subscription/renewal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Subscription Renewal */
+        post: operations["subscription_renewal_v1_account_workspaces__workspace_id__subscription_renewal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/workspaces/{workspace_id}/subscription/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Subscription Verify */
+        post: operations["subscription_verify_v1_account_workspaces__workspace_id__subscription_verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/workspaces/{workspace_id}/subscription/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Subscription Retry */
+        post: operations["subscription_retry_v1_account_workspaces__workspace_id__subscription_retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/workspaces/{workspace_id}/upload-budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Upload Budget */
+        put: operations["set_upload_budget_v1_account_workspaces__workspace_id__upload_budget_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/workspaces/{workspace_id}/simulation-budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Simulation Budget */
+        put: operations["set_simulation_budget_v1_account_workspaces__workspace_id__simulation_budget_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/workspaces/{workspace_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Members */
+        get: operations["members_v1_account_workspaces__workspace_id__members_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/workspaces/{workspace_id}/members/{member_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Member */
+        delete: operations["remove_member_v1_account_workspaces__workspace_id__members__member_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change Member Role */
+        patch: operations["change_member_role_v1_account_workspaces__workspace_id__members__member_id__patch"];
+        trace?: never;
+    };
+    "/v1/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Account */
+        get: operations["account_v1_account_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/email-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request Email Code */
+        post: operations["request_email_code_v1_account_email_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify Email */
+        post: operations["verify_email_v1_account_verify_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Signup */
+        post: operations["signup_v1_account_register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Login */
+        post: operations["login_v1_account_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/recovery-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** New Recovery Code */
+        post: operations["new_recovery_code_v1_account_recovery_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset Password */
+        post: operations["reset_password_v1_account_reset_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Logout */
+        post: operations["logout_v1_account_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/workspaces/{workspace_id}/select": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Select Workspace */
+        post: operations["select_workspace_v1_account_workspaces__workspace_id__select_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/workspaces/{workspace_id}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pending Invitations */
+        get: operations["pending_invitations_v1_account_workspaces__workspace_id__invitations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/workspaces/{workspace_id}/invitations/{invitation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke Invitation */
+        delete: operations["revoke_invitation_v1_account_workspaces__workspace_id__invitations__invitation_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Invite */
+        post: operations["invite_v1_account_invitations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/account/invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept */
+        post: operations["accept_v1_account_invitations_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/external-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List External Access */
+        get: operations["list_external_access_v1_studio_external_access_get"];
+        put?: never;
+        /** Issue External Access */
+        post: operations["issue_external_access_v1_studio_external_access_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/external-access/{grant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke External Access */
+        delete: operations["revoke_external_access_v1_studio_external_access__grant_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/external/layouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List External Layouts */
+        get: operations["list_external_layouts_v1_external_layouts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/external/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inspect External Layout */
+        post: operations["inspect_external_layout_v1_external_inspect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/external/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compare External Layouts */
+        post: operations["compare_external_layouts_v1_external_compare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/external/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview External Changes */
+        post: operations["preview_external_changes_v1_external_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/external/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propose External Changes */
+        post: operations["propose_external_changes_v1_external_proposals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/external/proposals/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** External Status */
+        get: operations["external_status_v1_external_proposals__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/external-access/{grant_id}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pending External Proposals */
+        get: operations["pending_external_proposals_v1_studio_external_access__grant_id__proposals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/external-access/{grant_id}/proposals/{proposal_id}/{decision}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide External Proposal */
+        post: operations["decide_external_proposal_v1_studio_external_access__grant_id__proposals__proposal_id___decision__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Browse */
+        get: operations["browse_v1_collections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/collections/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Availability */
+        post: operations["availability_v1_collections_availability_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/collections/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Collection Detail */
+        get: operations["collection_detail_v1_collections__entry_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/collections/{entry_id}/reaction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** React */
+        put: operations["react_v1_collections__entry_id__reaction_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/collections/{entry_id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy Public Layout */
+        post: operations["copy_public_layout_v1_collections__entry_id__copy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/collections/{entry_id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report Duplicate */
+        post: operations["report_duplicate_v1_collections__entry_id__reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/collections/{entry_id}/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suggest */
+        post: operations["suggest_v1_collections__entry_id__suggestions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/publications/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publication Preview */
+        post: operations["publication_preview_v1_studio_publications_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/publications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Publications */
+        get: operations["my_publications_v1_studio_publications_get"];
+        put?: never;
+        /** Publish */
+        post: operations["publish_v1_studio_publications_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/publications/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Withdraw */
+        delete: operations["withdraw_v1_studio_publications__entry_id__delete"];
+        options?: never;
+        head?: never;
+        /** Correct Location */
+        patch: operations["correct_location_v1_studio_publications__entry_id__patch"];
+        trace?: never;
+    };
+    "/v1/studio/publications/{entry_id}/notes/{note_id}/{decision}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Note */
+        post: operations["review_note_v1_studio_publications__entry_id__notes__note_id___decision__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/hosts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Host Desk */
+        get: operations["host_desk_v1_hosts_get"];
+        put?: never;
+        /** Apply Host */
+        post: operations["apply_host_v1_hosts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/hosts/{host_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Host */
+        put: operations["update_host_v1_hosts__host_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/hosts/{host_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Host */
+        post: operations["review_host_v1_hosts__host_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rentals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inbox */
+        get: operations["inbox_v1_rentals_get"];
+        put?: never;
+        /** Inquire */
+        post: operations["inquire_v1_rentals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rentals/{rental_id}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer */
+        post: operations["answer_v1_rentals__rental_id__reply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rentals/{rental_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_v1_rentals__rental_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rentals/{rental_id}/payments/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prepare */
+        post: operations["prepare_v1_rentals__rental_id__payments_prepare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rentals/{rental_id}/payments/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm */
+        post: operations["confirm_v1_rentals__rental_id__payments_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rentals/{rental_id}/payments/recover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recover */
+        post: operations["recover_v1_rentals__rental_id__payments_recover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/events": {
         parameters: {
             query?: never;
@@ -16,6 +940,40 @@ export interface paths {
         put?: never;
         /** Create Event */
         post: operations["create_event_v1_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/design-reviews/{share_id}/booking-source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Approved Source */
+        get: operations["approved_source_v1_design_reviews__share_id__booking_source_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{event_id}/approved-booking-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Approved Sources */
+        get: operations["approved_sources_v1_events__event_id__approved_booking_sources_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -56,6 +1014,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/venue-versions/{version_id}/design-layouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Design Layouts */
+        get: operations["list_design_layouts_v1_venue_versions__version_id__design_layouts_get"];
+        put?: never;
+        /** Create Design Layout */
+        post: operations["create_design_layout_v1_venue_versions__version_id__design_layouts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/venue-versions/{version_id}/studio": {
         parameters: {
             query?: never;
@@ -65,10 +1041,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Open Or Create Studio
-         * @description 승인된 공간 버전의 3D 꾸미기·배치 화면으로 바로 진입합니다. 기존 행사·배치안이 있으면 열고 없으면 기본 배치안을 만듭니다.
-         */
+        /** Open Or Create Studio */
         post: operations["open_or_create_studio_v1_venue_versions__version_id__studio_post"];
         delete?: never;
         options?: never;
@@ -93,6 +1066,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/layouts/{layout_id}/revisions/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Layout Revision */
+        get: operations["layout_revision_v1_layouts__layout_id__revisions__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/layouts/{layout_id}/commands": {
         parameters: {
             query?: never;
@@ -104,6 +1094,1141 @@ export interface paths {
         put?: never;
         /** Apply Layout Commands */
         post: operations["apply_layout_commands_v1_layouts__layout_id__commands_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{event_id}/approval-comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Comparison */
+        get: operations["comparison_v1_events__event_id__approval_comparison_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Projects */
+        get: operations["projects_v1_studio_projects_get"];
+        put?: never;
+        /** Start Project */
+        post: operations["start_project_v1_studio_projects_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/venues/{venue_id}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename */
+        patch: operations["rename_v1_venues__venue_id__name_patch"];
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/revisions/{number}/plan.png": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cover */
+        get: operations["cover_v1_layouts__layout_id__revisions__number__plan_png_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/places/reconstruct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reconstruct */
+        post: operations["reconstruct_v1_places_reconstruct_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/places/event-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compare Event */
+        post: operations["compare_event_v1_places_event_plans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/places/interpret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Understand */
+        post: operations["understand_v1_places_interpret_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/places/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Edit */
+        post: operations["edit_v1_places_actions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/places/interior-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Interior Preview */
+        post: operations["interior_preview_v1_places_interior_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/places/refine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refine Place */
+        post: operations["refine_place_v1_places_refine_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/places/align-level": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Align */
+        post: operations["align_v1_places_align_level_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/places/alternatives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compare */
+        post: operations["compare_v1_places_alternatives_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/place-conversations/{venue_id}/editions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Editions */
+        get: operations["list_editions_v1_studio_place_conversations__venue_id__editions_get"];
+        put?: never;
+        /**
+         * Issue Edition
+         * @deprecated
+         * @description Only recover receipts for old requests. All new issues must include a model.
+         */
+        post: operations["issue_edition_v1_studio_place_conversations__venue_id__editions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/place-conversations/{venue_id}/editions/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive Edition */
+        post: operations["archive_edition_v1_studio_place_conversations__venue_id__editions_archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/place-conversations/{venue_id}/editions/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Edition */
+        get: operations["read_edition_v1_studio_place_conversations__venue_id__editions__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/place-conversations/{venue_id}/editions/{number}/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Edition Model */
+        get: operations["read_edition_model_v1_studio_place_conversations__venue_id__editions__number__model_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/place-conversations/{venue_id}/editions/{number}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Share Edition */
+        post: operations["share_edition_v1_studio_place_conversations__venue_id__editions__number__links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/place-conversations/{venue_id}/editions/{number}/links/{link_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke Edition Link */
+        delete: operations["revoke_edition_link_v1_studio_place_conversations__venue_id__editions__number__links__link_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/edition-reviews/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** View Design Edition */
+        get: operations["view_design_edition_v1_edition_reviews__token__get"];
+        put?: never;
+        /** Review Design Edition */
+        post: operations["review_design_edition_v1_edition_reviews__token__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/place-conversations/{venue_id}/editions/{number}/worksheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Worksheet */
+        get: operations["read_worksheet_v1_studio_place_conversations__venue_id__editions__number__worksheet_get"];
+        /** Save Worksheet */
+        put: operations["save_worksheet_v1_studio_place_conversations__venue_id__editions__number__worksheet_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/place-conversations/{venue_id}/tour-paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Tour Paths */
+        get: operations["read_tour_paths_v1_studio_place_conversations__venue_id__tour_paths_get"];
+        /** Save Tour Path */
+        put: operations["save_tour_path_v1_studio_place_conversations__venue_id__tour_paths_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/place-conversations/{venue_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Place Conversation */
+        get: operations["read_place_conversation_v1_studio_place_conversations__venue_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/place-conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Place Conversation */
+        post: operations["save_place_conversation_v1_studio_place_conversations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/rehearsals/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Access */
+        post: operations["access_v1_studio_rehearsals_access_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/places/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload */
+        post: operations["upload_v1_places_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/places/walkthrough": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Walkthrough */
+        post: operations["walkthrough_v1_places_walkthrough_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/places/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search */
+        post: operations["search_v1_places_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/places/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_v1_places_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/place-projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save */
+        post: operations["save_v1_studio_place_projects_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/joinus/projects/{layout_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["read_v1_joinus_projects__layout_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/joinus/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save */
+        post: operations["save_v1_joinus_projects_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/joinus/projects/{layout_id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run */
+        post: operations["run_v1_joinus_projects__layout_id__runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/examples/roof-house/arrival-trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Arrival Trial */
+        get: operations["public_arrival_trial_v1_examples_roof_house_arrival_trial_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/revisions/{number}/building-flow/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Building Flow Options */
+        get: operations["building_flow_options_v1_layouts__layout_id__revisions__number__building_flow_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/revisions/{number}/building-flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Building Flow */
+        post: operations["run_building_flow_v1_layouts__layout_id__revisions__number__building_flow_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/team-props": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Props */
+        get: operations["list_props_v1_team_props_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/team-props/{asset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Publish */
+        put: operations["publish_v1_team_props__asset_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/venues/{venue_id}/team-props/{asset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Use Prop */
+        post: operations["use_prop_v1_venues__venue_id__team_props__asset_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/revisions/{number}/installation-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Installation Log */
+        get: operations["installation_log_v1_layouts__layout_id__revisions__number__installation_checks_get"];
+        put?: never;
+        /** Record Installation */
+        post: operations["record_installation_v1_layouts__layout_id__revisions__number__installation_checks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/revisions/{number}/booking-stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Booking Stock */
+        get: operations["get_booking_stock_v1_layouts__layout_id__revisions__number__booking_stock_get"];
+        /** Change Booking Stock */
+        put: operations["change_booking_stock_v1_layouts__layout_id__revisions__number__booking_stock_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/furniture-stock/{model_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save */
+        put: operations["save_v1_furniture_stock__model_key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Shares */
+        get: operations["list_shares_v1_layouts__layout_id__shares_get"];
+        put?: never;
+        /** Share */
+        post: operations["share_v1_layouts__layout_id__shares_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/revisions/{number}/share-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Options */
+        get: operations["options_v1_layouts__layout_id__revisions__number__share_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/revisions/{number}/installation.dxf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Revision Drawing */
+        get: operations["revision_drawing_v1_layouts__layout_id__revisions__number__installation_dxf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/revisions/{number}/customer-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview */
+        get: operations["preview_v1_layouts__layout_id__revisions__number__customer_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/revisions/{number}/customer-preview/room.glb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Room */
+        get: operations["preview_room_v1_layouts__layout_id__revisions__number__customer_preview_room_glb_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/shares/{share_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke */
+        delete: operations["revoke_v1_layouts__layout_id__shares__share_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/revisions/{revision}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reviews */
+        get: operations["reviews_v1_layouts__layout_id__revisions__revision__reviews_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shared/{token}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit Review */
+        post: operations["submit_review_v1_shared__token__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/design-reviews/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recent Reviews */
+        get: operations["recent_reviews_v1_design_reviews_recent_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shared/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** View */
+        get: operations["view_v1_shared__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shared/{token}/installation.dxf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shared Drawing */
+        get: operations["shared_drawing_v1_shared__token__installation_dxf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shared/{token}/panorama.jpg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Panorama */
+        get: operations["panorama_v1_shared__token__panorama_jpg_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shared/{token}/render.jpg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Render */
+        get: operations["render_v1_shared__token__render_jpg_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shared/{token}/assets/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Asset */
+        get: operations["asset_v1_shared__token__assets__filename__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/revisions/{number}/render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Render Status */
+        get: operations["render_status_v1_layouts__layout_id__revisions__number__render_get"];
+        put?: never;
+        /** Start Render */
+        post: operations["start_render_v1_layouts__layout_id__revisions__number__render_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/revisions/{number}/render/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Render Image */
+        get: operations["render_image_v1_layouts__layout_id__revisions__number__render_image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/photo-depth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Depth */
+        post: operations["depth_v1_studio_photo_depth_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/examples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Examples */
+        get: operations["list_examples_v1_examples_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/examples/plans/hall-cm.dxf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Example Drawing */
+        get: operations["example_drawing_v1_examples_plans_hall_cm_dxf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/examples/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Example */
+        get: operations["get_example_v1_examples__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/examples/{slug}/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Example Trial */
+        get: operations["get_example_trial_v1_examples__slug__trial_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/examples/{slug}/model.glb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Example Model */
+        get: operations["example_model_v1_examples__slug__model_glb_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/examples/{slug}/building": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Example Building */
+        get: operations["example_building_v1_examples__slug__building_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/examples/{slug}/building.glb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Example Building Model */
+        get: operations["example_building_model_v1_examples__slug__building_glb_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/examples/{slug}/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy Example */
+        post: operations["copy_example_v1_examples__slug__projects_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -145,6 +2270,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/simulation-batches/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Batch */
+        post: operations["preview_batch_v1_simulation_batches_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/simulation-batches": {
         parameters: {
             query?: never;
@@ -171,6 +2313,23 @@ export interface paths {
         };
         /** Get Batch */
         get: operations["get_batch_v1_simulation_batches__batch_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/simulation-batches/{batch_id}/alternatives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Alternatives */
+        get: operations["preview_alternatives_v1_simulation_batches__batch_id__alternatives_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -224,7 +2383,7 @@ export interface paths {
         put?: never;
         /**
          * Compare
-         * @description 같은 시드끼리 짝지어 비교합니다. 참가자 도착과 방문 계획이 같아 배치안의 차이만 남습니다.
+         * @description 같은 행사의 공통 시드를 짝지어 운영 대안을 비교합니다.
          */
         post: operations["compare_v1_comparisons_post"];
         delete?: never;
@@ -244,6 +2403,163 @@ export interface paths {
         get: operations["playback_file_v1_simulation_runs__run_id__playback__name__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/rehearsals/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Rehearsal */
+        post: operations["preview_rehearsal_v1_studio_rehearsals_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/rehearsals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Latest Rehearsal */
+        get: operations["latest_rehearsal_v1_studio_rehearsals_get"];
+        put?: never;
+        /** Start Rehearsal */
+        post: operations["start_rehearsal_v1_studio_rehearsals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/optimization/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate */
+        post: operations["generate_v1_layouts__layout_id__optimization_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/optimization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["read_v1_layouts__layout_id__optimization_get"];
+        put?: never;
+        /** Run */
+        post: operations["run_v1_layouts__layout_id__optimization_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/optimization/{batch_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply */
+        post: operations["apply_v1_layouts__layout_id__optimization__batch_id__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/simulation-batches/{batch_id}/operations-study": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Operations Study */
+        get: operations["read_operations_study_v1_simulation_batches__batch_id__operations_study_get"];
+        put?: never;
+        /** Start Operations Study */
+        post: operations["start_operations_study_v1_simulation_batches__batch_id__operations_study_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{event_id}/operations-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Operations Plan */
+        get: operations["read_operations_plan_v1_events__event_id__operations_plan_get"];
+        /** Confirm Operations Plan */
+        put: operations["confirm_operations_plan_v1_events__event_id__operations_plan_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/predictions/{prediction_id}/reception-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reception Report */
+        get: operations["reception_report_v1_predictions__prediction_id__reception_report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/predictions/{prediction_id}/reception-rerun": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reception Rerun */
+        post: operations["reception_rerun_v1_predictions__prediction_id__reception_rerun_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -381,6 +2697,40 @@ export interface paths {
          * @description 잘못 보정한 모델을 지웁니다. 이미 실행한 결과에는 버전 이름이 남습니다.
          */
         delete: operations["delete_behavior_model_v1_behavior_models__model_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{event_id}/reception-samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Reception Samples */
+        get: operations["list_reception_samples_v1_events__event_id__reception_samples_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{event_id}/reception-samples/{sample_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Write Reception Sample */
+        put: operations["write_reception_sample_v1_events__event_id__reception_samples__sample_id__put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -545,6 +2895,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/layouts/{layout_id}/building": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Layout Building */
+        get: operations["layout_building_v1_layouts__layout_id__building_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/building.glb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Layout Building Model */
+        get: operations["layout_building_model_v1_layouts__layout_id__building_glb_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/revisions/{number}/walkthrough": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Revision Walkthrough */
+        get: operations["revision_walkthrough_v1_layouts__layout_id__revisions__number__walkthrough_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/layouts/{layout_id}/revisions/{number}/room.glb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Revision Room */
+        get: operations["revision_room_v1_layouts__layout_id__revisions__number__room_glb_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/health": {
         parameters: {
             query?: never;
@@ -580,6 +2998,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/venue-versions/{version_id}/floors/{floor_id}/survey-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Survey Preview */
+        post: operations["survey_preview_v1_venue_versions__version_id__floors__floor_id__survey_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/venue-versions/{version_id}/floors/{floor_id}/zones/{zone_id}/survey.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Stations */
+        get: operations["download_stations_v1_venue_versions__version_id__floors__floor_id__zones__zone_id__survey_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/venue-versions/{version_id}/floors/{floor_id}/site-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Site Preview */
+        post: operations["site_preview_v1_venue_versions__version_id__floors__floor_id__site_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/venues/{venue_id}": {
         parameters: {
             query?: never;
@@ -589,6 +3058,57 @@ export interface paths {
         };
         /** Get Venue */
         get: operations["get_venue_v1_venues__venue_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspace/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workspace Storage */
+        get: operations["workspace_storage_v1_workspace_storage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspace/simulation-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workspace Simulations */
+        get: operations["workspace_simulations_v1_workspace_simulation_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/venues/{venue_id}/upload-capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Upload Capacity */
+        get: operations["upload_capacity_v1_venues__venue_id__upload_capacity_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -682,6 +3202,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/venue-versions/{version_id}/floors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Floor */
+        post: operations["create_floor_v1_venue_versions__version_id__floors_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/venue-versions/{version_id}/vertical-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Connections */
+        put: operations["save_connections_v1_venue_versions__version_id__vertical_links_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/venue-versions/{version_id}/geometry": {
         parameters: {
             query?: never;
@@ -710,7 +3264,7 @@ export interface paths {
         put?: never;
         /**
          * Import Draft
-         * @description 도면(DXF)에서 만든 공간 초안으로 이 버전의 구조와 실측값을 바꿉니다. 편집기 상태(밑그림 등)는 유지합니다.
+         * @description Use the selected DXF as the plan and its coordinate reference.
          */
         post: operations["import_draft_v1_venue_versions__version_id__import_draft_post"];
         delete?: never;
@@ -791,6 +3345,21 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AcceptInvitation */
+        AcceptInvitation: {
+            /** Token */
+            token: string;
+        };
+        /** ActionRequest */
+        ActionRequest: {
+            sketch: components["schemas"]["PlaceSketch"];
+            action: components["schemas"]["DraftAction"];
+            /** Keepout */
+            keepout?: [
+                number,
+                number
+            ][][];
+        };
         /** Actor */
         Actor: {
             /**
@@ -811,6 +3380,15 @@ export interface components {
             /** Updated At */
             updated_at: string | null;
         };
+        /** AddDimension */
+        AddDimension: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "add_dimension";
+            dimension: components["schemas"]["ClearanceDimension"];
+        };
         /** AddObject */
         AddObject: {
             /**
@@ -819,6 +3397,19 @@ export interface components {
              */
             op: "add_object";
             object: components["schemas"]["LayoutObject"];
+        };
+        /**
+         * AddServiceStaff
+         * @description 기존 창구의 결원을 채우거나 임시 창구와 전담 인력을 함께 추가한다.
+         */
+        AddServiceStaff: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "add_service_staff";
+            /** Object Id */
+            object_id: string;
         };
         /** AddZone */
         AddZone: {
@@ -829,6 +3420,19 @@ export interface components {
             op: "add_zone";
             zone: components["schemas"]["Zone"];
         };
+        /** Advice */
+        Advice: {
+            /** Verdict */
+            verdict: string;
+            /** Headline */
+            headline: string;
+            /** Reasons */
+            reasons: string[];
+            /** Actions */
+            actions: string[];
+            /** Paired Seeds */
+            paired_seeds: number;
+        };
         /** AgentStatus */
         AgentStatus: {
             /** Available */
@@ -837,6 +3441,109 @@ export interface components {
             model: string;
             /** Reason */
             reason: string | null;
+        };
+        /** AisleMeasurement */
+        AisleMeasurement: {
+            /** Id */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "measured" | "blocked" | "unavailable";
+            /** Width M */
+            width_m?: number | null;
+            /** Meets Minimum */
+            meets_minimum?: boolean | null;
+            /** Along M */
+            along_m?: number | null;
+            /** At */
+            at?: [
+                number,
+                number
+            ] | null;
+            /** Left */
+            left?: [
+                number,
+                number
+            ] | null;
+            /** Right */
+            right?: [
+                number,
+                number
+            ] | null;
+        };
+        /** AislePath */
+        AislePath: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Points */
+            points: [
+                number,
+                number
+            ][];
+        };
+        /** AlignToEdge */
+        AlignToEdge: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "align_to_edge";
+            /** Id */
+            id: string;
+            /** Space Id */
+            space_id: string;
+            /** Edge Index */
+            edge_index: number;
+            /**
+             * Side
+             * @default back
+             * @enum {string}
+             */
+            side: "back" | "front" | "left" | "right";
+            /** Gap M */
+            gap_m: number;
+            /** Offset M */
+            offset_m?: number | null;
+        };
+        /** AlignedPreview */
+        AlignedPreview: {
+            preview: components["schemas"]["PlacePreview"];
+            /** Turn */
+            turn: number;
+            /** Scale */
+            scale: number;
+        };
+        /** Alignment */
+        Alignment: {
+            sketch: components["schemas"]["PlaceSketch"];
+            /** Reference */
+            reference: [
+                number,
+                number
+            ][][];
+            /** Turn */
+            turn?: (0 | 90 | 180 | 270) | null;
+            /**
+             * Scale
+             * @default 1
+             */
+            scale: number;
+        };
+        /** Alternative */
+        Alternative: {
+            /** Title */
+            title: string;
+            /** Detail */
+            detail: string;
+            request: components["schemas"]["BatchCreate"];
+            /** Participants */
+            participants: number;
+            /** Staff Count */
+            staff_count: number;
         };
         /** ApproveIn */
         ApproveIn: {
@@ -853,6 +3560,96 @@ export interface components {
             batch_id: string | null;
             /** Simulation Error */
             simulation_error: string | null;
+        };
+        /** ApprovedBookingBrief */
+        ApprovedBookingBrief: {
+            /**
+             * Share Id
+             * Format: uuid
+             */
+            share_id: string;
+            /** Option */
+            option: ("a" | "b") | null;
+            /** Layout Name */
+            layout_name: string;
+            /** Revision */
+            revision: number;
+            /** Floor Count */
+            floor_count: number;
+            /** Reviewer */
+            reviewer: string;
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+        };
+        /** ApprovedBookingFloor */
+        ApprovedBookingFloor: {
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+            /** Revision */
+            revision: number;
+            /** Floor Id */
+            floor_id: string;
+            /** Floor Name */
+            floor_name: string;
+            /** Layout Name */
+            layout_name: string;
+            /**
+             * Measured Items
+             * @default 0
+             */
+            measured_items: number;
+            /**
+             * Outside Tolerance
+             * @default 0
+             */
+            outside_tolerance: number;
+            /**
+             * Below Minimum
+             * @default 0
+             */
+            below_minimum: number;
+        };
+        /** ApprovedBookingSource */
+        ApprovedBookingSource: {
+            /**
+             * Share Id
+             * Format: uuid
+             */
+            share_id: string;
+            /** Option */
+            option: ("a" | "b") | null;
+            /** Layout Name */
+            layout_name: string;
+            /** Revision */
+            revision: number;
+            /** Floor Count */
+            floor_count: number;
+            /** Reviewer */
+            reviewer: string;
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /**
+             * Venue Version Id
+             * Format: uuid
+             */
+            venue_version_id: string;
+            /** Venue Name */
+            venue_name: string;
+            /** Event Id */
+            event_id: string | null;
+            /** Event Name */
+            event_name: string | null;
+            /** Floors */
+            floors: components["schemas"]["ApprovedBookingFloor"][];
         };
         /** Arrival */
         Arrival: {
@@ -882,6 +3679,17 @@ export interface components {
              * @enum {string}
              */
             source: "measured" | "observed" | "drawing" | "estimated" | "default";
+        };
+        /** ArrivalComparison */
+        ArrivalComparison: {
+            /** Floors */
+            floors: components["schemas"]["TrialFloor"][];
+            /** Plans */
+            plans: components["schemas"]["BuildingFlowPlan"][];
+            flight: components["schemas"]["Flight"];
+            simultaneous: components["schemas"]["BuildingFlowResult"];
+            staggered: components["schemas"]["BuildingFlowResult"];
+            staggered_input: components["schemas"]["BuildingFlowScenario"];
         };
         /** ArtifactOut */
         ArtifactOut: {
@@ -915,6 +3723,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            team_prop?: components["schemas"]["TeamProp"] | null;
         };
         /** AssignStaff */
         AssignStaff: {
@@ -924,6 +3733,11 @@ export interface components {
              */
             op: "assign_staff";
             staff: components["schemas"]["StaffAssignment"];
+        };
+        /** AvailabilityInput */
+        AvailabilityInput: {
+            /** Ids */
+            ids: string[];
         };
         /** Band */
         Band: {
@@ -985,9 +3799,16 @@ export interface components {
              */
             run_count: number;
             scenario?: components["schemas"]["ScenarioIn"] | null;
+            event_plan?: components["schemas"]["EventPlan"] | null;
+            /** Preview Hash */
+            preview_hash?: string | null;
         };
         /** BatchOut */
         BatchOut: {
+            /** Scenario Ops */
+            scenario_ops?: (components["schemas"]["ScaleParticipants"] | components["schemas"]["AddServiceStaff"] | components["schemas"]["ReshapeArrival"] | components["schemas"]["ConcentrateDeparture"] | components["schemas"]["SetVisitProbability"] | components["schemas"]["ScaleServiceTime"] | components["schemas"]["CloseOpening"] | components["schemas"]["SetArrivalBins"] | components["schemas"]["SetServiceTime"])[];
+            /** Event Id */
+            event_id?: string | null;
             /**
              * Id
              * Format: uuid
@@ -1138,6 +3959,52 @@ export interface components {
                 [key: string]: number;
             } | null;
         };
+        /** BillingOffer */
+        BillingOffer: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "off" | "test" | "live";
+            offer: components["schemas"]["PlanTerms"] | null;
+            /** Free Storage Bytes */
+            free_storage_bytes: number | null;
+            /** Free Monthly Runs */
+            free_monthly_runs: number | null;
+        };
+        /** BillingView */
+        BillingView: {
+            /**
+             * State
+             * @default free
+             * @enum {string}
+             */
+            state: "free" | "checkout" | "active" | "past_due" | "canceling" | "ended";
+            terms?: components["schemas"]["PlanTerms"] | null;
+            /** Paid Through */
+            paid_through?: string | null;
+            /**
+             * Cancel At Period End
+             * @default false
+             */
+            cancel_at_period_end: boolean;
+            /** Checkout Id */
+            checkout_id?: string | null;
+            /** Invoices */
+            invoices?: components["schemas"]["InvoiceView"][];
+            /**
+             * Can Retry
+             * @default false
+             */
+            can_retry: boolean;
+            /**
+             * Can Resume
+             * @default false
+             */
+            can_resume: boolean;
+        };
         /** Bin */
         Bin: {
             /** Start */
@@ -1147,12 +4014,139 @@ export interface components {
             /** Count */
             count: number;
         };
+        /** Body_depth_v1_studio_photo_depth_post */
+        Body_depth_v1_studio_photo_depth_post: {
+            /** File */
+            file: string;
+        };
         /** Body_upload_asset_v1_venues__venue_id__assets_post */
         Body_upload_asset_v1_venues__venue_id__assets_post: {
             /** Kind */
             kind: string;
             /** File */
             file: string;
+            /** Upload Id */
+            upload_id?: string | null;
+        };
+        /** Body_upload_v1_places_import_post */
+        Body_upload_v1_places_import_post: {
+            /** Files */
+            files?: string[];
+            /** Plans */
+            plans?: string[];
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Category
+             * @default cafe
+             * @enum {string}
+             */
+            category: "cafe" | "restaurant" | "party" | "hall" | "studio" | "outdoor" | "reading";
+            /** Width M */
+            width_m?: number | null;
+            /** Depth M */
+            depth_m?: number | null;
+        };
+        /** BookingApprovalComparison */
+        BookingApprovalComparison: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /**
+             * Source Kind
+             * @enum {string}
+             */
+            source_kind: "previous_booking" | "design_project" | "unlinked" | "unavailable";
+            current: components["schemas"]["BookingApprovalMetrics"];
+            previous: components["schemas"]["BookingApprovalMetrics"] | null;
+        };
+        /** BookingApprovalMetrics */
+        BookingApprovalMetrics: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Event Name */
+            event_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Approved At */
+            approved_at: string | null;
+            /** Approved Layout Id */
+            approved_layout_id: string | null;
+            /** Approved Layout Name */
+            approved_layout_name: string | null;
+            /** Approved Revision */
+            approved_revision: number | null;
+            /** Approved Option */
+            approved_option: ("a" | "b") | null;
+            /** Approved Review Id */
+            approved_review_id: string | null;
+            /** Elapsed Seconds */
+            elapsed_seconds: number | null;
+            /** Saved Edit Batches */
+            saved_edit_batches: number;
+            /** Change Request Count */
+            change_request_count: number;
+        };
+        /** BookingStockChange */
+        BookingStockChange: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "reserve" | "release";
+            /** Expected Version */
+            expected_version: number;
+            /** Additional Layouts */
+            additional_layouts?: components["schemas"]["LayoutPin"][];
+        };
+        /** BookingStockReport */
+        BookingStockReport: {
+            /** Version */
+            version: number;
+            /** Reserved Layout Id */
+            reserved_layout_id: string | null;
+            /** Reserved Revision */
+            reserved_revision: number | null;
+            /** Selected Scope */
+            selected_scope: components["schemas"]["FloorChoice"][];
+            /** Reserved Scope */
+            reserved_scope: components["schemas"]["FloorChoice"][];
+            /** Options */
+            options: components["schemas"]["FloorChoice"][];
+            /** Rows */
+            rows: components["schemas"]["BookingStockRow"][];
+        };
+        /** BookingStockRow */
+        BookingStockRow: {
+            /** Model Key */
+            model_key: string;
+            /** Label */
+            label: string;
+            /** Required */
+            required: number;
+            /** Quantity */
+            quantity: number | null;
+            /** Stock Revision */
+            stock_revision: number;
+            /** Reserved Elsewhere */
+            reserved_elsewhere: number;
+            /** Reserved Before */
+            reserved_before: number;
+            /** Available */
+            available: number | null;
+            /** Shortfall */
+            shortfall: number | null;
         };
         /**
          * BreakWindow
@@ -1177,6 +4171,118 @@ export interface components {
              */
             source: "measured" | "observed" | "drawing" | "estimated" | "default";
         };
+        /** BudgetChange */
+        BudgetChange: {
+            /** Previous Bytes */
+            previous_bytes: number | null;
+            /** Limit Bytes */
+            limit_bytes: number | null;
+        };
+        /** BuildingFlowGroup */
+        BuildingFlowGroup: {
+            /** From Floor */
+            from_floor: string;
+            /** To Floor */
+            to_floor: string;
+            /** Count */
+            count: number;
+            /**
+             * Start S
+             * @default 0
+             */
+            start_s: number;
+            /**
+             * End S
+             * @default 0
+             */
+            end_s: number;
+            /** From Pos */
+            from_pos?: [
+                number,
+                number
+            ] | null;
+            /** To Pos */
+            to_pos?: [
+                number,
+                number
+            ] | null;
+        };
+        /** BuildingFlowPlan */
+        BuildingFlowPlan: {
+            /** Floor Id */
+            floor_id: string;
+            /** Polygons */
+            polygons: components["schemas"]["CollisionPolygon"][];
+        };
+        /** BuildingFlowRequest */
+        BuildingFlowRequest: {
+            /** Additional Layouts */
+            additional_layouts: components["schemas"]["LayoutPin"][];
+            scenario: components["schemas"]["BuildingFlowScenario"];
+        };
+        /** BuildingFlowResponse */
+        BuildingFlowResponse: {
+            /** Floors */
+            floors: components["schemas"]["FloorChoice"][];
+            /** Flights */
+            flights: components["schemas"]["Flight"][];
+            /** Plans */
+            plans: components["schemas"]["BuildingFlowPlan"][];
+            result: components["schemas"]["BuildingFlowResult"];
+        };
+        /** BuildingFlowResult */
+        BuildingFlowResult: {
+            /** Total */
+            total: number;
+            /** Completed */
+            completed: number;
+            /** Unreachable */
+            unreachable: number;
+            /** Finish S */
+            finish_s: number | null;
+            /** Peak Queue */
+            peak_queue: number;
+            /** Groups */
+            groups: components["schemas"]["FlowGroupResult"][];
+            /** Links */
+            links: components["schemas"]["FlowLinkResult"][];
+            /** Timeline */
+            timeline: components["schemas"]["FlowSample"][];
+        };
+        /** BuildingFlowScenario */
+        BuildingFlowScenario: {
+            /** Groups */
+            groups: components["schemas"]["BuildingFlowGroup"][];
+            /**
+             * Walk Speed M S
+             * @default 1.2
+             */
+            walk_speed_m_s: number;
+            /**
+             * Stairs Speed M S
+             * @default 0.7
+             */
+            stairs_speed_m_s: number;
+            /**
+             * Ramp Speed M S
+             * @default 0.9
+             */
+            ramp_speed_m_s: number;
+            /**
+             * Headway S
+             * @default 1.2
+             */
+            headway_s: number;
+        };
+        /** BuildingTour */
+        BuildingTour: {
+            /** Floors */
+            floors: components["schemas"]["TourFloor"][];
+            /** Flights */
+            flights: components["schemas"]["Flight"][];
+            /** Geometry Revision */
+            geometry_revision?: number | null;
+        };
         /**
          * Calibration
          * @description 도면 이미지 위 두 점(픽셀)과 그 사이의 실제 길이.
@@ -1194,6 +4300,170 @@ export interface components {
             ];
             /** Real M */
             real_m: number;
+        };
+        /** CameraEstimate */
+        CameraEstimate: {
+            /** View */
+            view: number;
+            /** Yaw Deg */
+            yaw_deg: number;
+            /** Assumed Lens */
+            assumed_lens: boolean;
+            /** Matches */
+            matches: number;
+            /** Direction */
+            direction?: [
+                number,
+                number,
+                number
+            ] | null;
+            /** Floor Delta */
+            floor_delta?: [
+                number,
+                number
+            ] | null;
+            /** Parallax Deg */
+            parallax_deg?: number | null;
+            /** Reprojection Px */
+            reprojection_px?: number | null;
+            /**
+             * Floor Matches
+             * @default 0
+             */
+            floor_matches: number;
+        };
+        /** CaptureStation */
+        CaptureStation: {
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+            /** Layout Name */
+            layout_name: string;
+            /** Layout Revision */
+            layout_revision: number;
+            /** Station Id */
+            station_id: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * Change
+         * @description Relative floor coordinates, with the same limits as the place editor.
+         */
+        Change: {
+            /** Object Id */
+            object_id: string;
+            /**
+             * Dx M
+             * @default 0
+             */
+            dx_m: number;
+            /**
+             * Dy M
+             * @default 0
+             */
+            dy_m: number;
+            /**
+             * Rotation Deg
+             * @default 0
+             */
+            rotation_deg: number;
+            furniture_design?: components["schemas"]["FurnitureDesign"] | null;
+        };
+        /** ChangeRenewal */
+        ChangeRenewal: {
+            /** Enabled */
+            enabled: boolean;
+            /** Expected Target */
+            expected_target?: string | null;
+        };
+        /** ChatRequest */
+        ChatRequest: {
+            /** Text */
+            text: string;
+            /**
+             * Active
+             * @default false
+             */
+            active: boolean;
+            /** Selected */
+            selected?: string | null;
+        };
+        /** CheckReceipt */
+        CheckReceipt: {
+            reading: components["schemas"]["FieldReading"];
+            target: components["schemas"]["CheckTarget"];
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Difference */
+            difference: number;
+            /** Within Tolerance */
+            within_tolerance: boolean;
+            /** Meets Minimum */
+            meets_minimum?: boolean | null;
+        };
+        /** CheckTarget */
+        CheckTarget: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "aisle" | "dimension" | "stock";
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "mm" | "count";
+            /** Planned */
+            planned: number;
+            /** Minimum */
+            minimum?: number | null;
+            /** Section */
+            section?: [
+                [
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number
+                ]
+            ] | null;
+            /** Object Ids */
+            object_ids?: string[];
+        };
+        /** CheckoutConsent */
+        CheckoutConsent: {
+            /** Consent */
+            consent: boolean;
+            terms: components["schemas"]["PlanTerms"];
+        };
+        /** CheckoutDetails */
+        CheckoutDetails: {
+            /**
+             * Checkout Id
+             * Format: uuid
+             */
+            checkout_id: string;
+            /** Client Key */
+            client_key: string;
+            /** Customer Key */
+            customer_key: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            terms: components["schemas"]["PlanTerms"];
         };
         /** CircleFootprint */
         CircleFootprint: {
@@ -1220,6 +4490,22 @@ export interface components {
             /** Id */
             id: string;
         };
+        /** ClearanceDimension */
+        ClearanceDimension: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Object Id */
+            object_id: string;
+            /**
+             * Target Kind
+             * @enum {string}
+             */
+            target_kind: "object" | "column" | "fixed" | "boundary";
+            /** Target Id */
+            target_id: string;
+        };
         /** CloseOpening */
         CloseOpening: {
             /**
@@ -1229,6 +4515,84 @@ export interface components {
             op: "close_opening";
             /** Opening Id */
             opening_id: string;
+        };
+        /** ClosedDoorPanel */
+        ClosedDoorPanel: {
+            /** Opening Id */
+            opening_id: string;
+            /** Start */
+            start: [
+                number,
+                number
+            ];
+            /** End */
+            end: [
+                number,
+                number
+            ];
+            /** Height M */
+            height_m: number;
+            /** Base M */
+            base_m: number;
+            /**
+             * Leaves
+             * @default 1
+             */
+            leaves: number;
+        };
+        /** CollectionDetail */
+        CollectionDetail: {
+            item: components["schemas"]["CollectionItem"];
+            /** Related */
+            related: components["schemas"]["CollectionItem"][];
+        };
+        /** CollectionItem */
+        CollectionItem: {
+            /** Likes */
+            likes: number;
+            /** Saved */
+            saved: boolean;
+            /** Liked */
+            liked: boolean;
+            geometry: components["schemas"]["VenueGeometry"];
+            layout: components["schemas"]["LayoutDoc"];
+            /** Tier */
+            tier: string;
+            /** Place */
+            place: string;
+            /**
+             * Branch
+             * @default
+             */
+            branch: string;
+            /** Floor */
+            floor: string;
+            /** Title */
+            title: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "cafe" | "party" | "banquet" | "other";
+            /** Purpose */
+            purpose: string;
+            /** Author */
+            author: string;
+            official?: components["schemas"]["OfficialSpace"] | null;
+            /** Id */
+            id: string;
+            /** Revision */
+            revision: number;
+            /** Place Key */
+            place_key: string;
+            /** Example */
+            example: boolean;
+            /** Mine */
+            mine: boolean;
+            /** Area M2 */
+            area_m2: number;
+            /** Seats */
+            seats: number;
         };
         /**
          * CollisionPolygon
@@ -1274,7 +4638,33 @@ export interface components {
              */
             actor: components["schemas"]["Actor"];
             /** Commands */
-            commands: (components["schemas"]["AddObject"] | components["schemas"]["MoveObject"] | components["schemas"]["RotateObject"] | components["schemas"]["ResizeObject"] | components["schemas"]["UpdateObject"] | components["schemas"]["DeleteObject"] | components["schemas"]["UpdateService"] | components["schemas"]["SetQueuePath"] | components["schemas"]["AssignStaff"] | components["schemas"]["SetDoorState"] | components["schemas"]["SetMinAisle"] | components["schemas"]["ConfigureService"] | components["schemas"]["ClearService"] | components["schemas"]["RemoveStaff"] | components["schemas"]["AddZone"] | components["schemas"]["UpdateZone"] | components["schemas"]["DeleteZone"] | components["schemas"]["RestoreRevision"])[];
+            commands: (components["schemas"]["AddObject"] | components["schemas"]["RepeatObjects"] | components["schemas"]["MoveObject"] | components["schemas"]["RotateObject"] | components["schemas"]["AlignToEdge"] | components["schemas"]["ResizeObject"] | components["schemas"]["UpdateObject"] | components["schemas"]["DeleteObject"] | components["schemas"]["UpdateService"] | components["schemas"]["SetQueuePath"] | components["schemas"]["AssignStaff"] | components["schemas"]["SetDoorState"] | components["schemas"]["SetMinAisle"] | components["schemas"]["AddDimension"] | components["schemas"]["SetAislePath"] | components["schemas"]["DeleteAislePath"] | components["schemas"]["SetSightline"] | components["schemas"]["DeleteSightline"] | components["schemas"]["DeleteDimension"] | components["schemas"]["SetTour"] | components["schemas"]["SetAppearance"] | components["schemas"]["ConfigureService"] | components["schemas"]["ClearService"] | components["schemas"]["RemoveStaff"] | components["schemas"]["AddZone"] | components["schemas"]["UpdateZone"] | components["schemas"]["DeleteZone"] | components["schemas"]["RestoreRevision"])[];
+        };
+        /** CommunityNote */
+        CommunityNote: {
+            /** Message */
+            message: string;
+            change?: components["schemas"]["Change"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "duplicate" | "suggestion";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** CompareInput */
+        CompareInput: {
+            first: components["schemas"]["LayoutRef"];
+            second: components["schemas"]["LayoutRef"];
         };
         /** ComparisonCreate */
         ComparisonCreate: {
@@ -1291,6 +4681,17 @@ export interface components {
         };
         /** ComparisonOut */
         ComparisonOut: {
+            /** Participants A */
+            participants_a: number | null;
+            /** Participants B */
+            participants_b: number | null;
+            /** Staff A */
+            staff_a: number | null;
+            /** Staff B */
+            staff_b: number | null;
+            advice: components["schemas"]["Advice"];
+            /** Layout Changes */
+            layout_changes: string[];
             a: components["schemas"]["BatchBrief"];
             b: components["schemas"]["BatchBrief"];
             /** Same Scenario */
@@ -1308,11 +4709,15 @@ export interface components {
         };
         /** CompileOut */
         CompileOut: {
+            /** Unbuilt Floor Ids */
+            unbuilt_floor_ids: string[];
             report: components["schemas"]["ReportOut"];
             /** Artifacts */
             artifacts: components["schemas"]["ArtifactOut"][];
             /** Walkable Area M2 */
             walkable_area_m2: number | null;
+            /** Closed Doors */
+            closed_doors?: components["schemas"]["ClosedDoorPanel"][];
         };
         /** ConcentrateDeparture */
         ConcentrateDeparture: {
@@ -1327,6 +4732,25 @@ export interface components {
             within_minutes: number;
             /** Anchor */
             anchor?: string | null;
+        };
+        /** Conditions */
+        Conditions: {
+            /** Guests */
+            guests: number;
+            /** Interval */
+            interval: number;
+            /** Seats */
+            seats: number;
+            /**
+             * Desks
+             * @default 2
+             */
+            desks: number;
+            /**
+             * Bar
+             * @default 2
+             */
+            bar: number;
         };
         /**
          * ConfigureService
@@ -1412,6 +4836,45 @@ export interface components {
              */
             source: "measured" | "observed" | "drawing" | "estimated" | "default";
         };
+        /** ConfirmCard */
+        ConfirmCard: {
+            /**
+             * Checkout Id
+             * Format: uuid
+             */
+            checkout_id: string;
+            /** Customer Key */
+            customer_key: string;
+            /** Auth Key */
+            auth_key: string;
+        };
+        /** ConfirmOperationsPlan */
+        ConfirmOperationsPlan: {
+            /**
+             * Baseline Id
+             * Format: uuid
+             */
+            baseline_id: string;
+            /**
+             * Option Key
+             * @enum {string}
+             */
+            option_key: "baseline" | "staff" | "arrival" | "furniture";
+            /** Fingerprint */
+            fingerprint: string;
+            /** Expected Version */
+            expected_version: number;
+            /**
+             * Memo
+             * @default
+             */
+            memo: string;
+        };
+        /** ConfirmPassword */
+        ConfirmPassword: {
+            /** Password */
+            password: string;
+        };
         /** Confirmations */
         Confirmations: {
             /**
@@ -1424,6 +4887,375 @@ export interface components {
              * @default false
              */
             no_corridors: boolean;
+        };
+        /** ConfirmedOperationsPlan */
+        ConfirmedOperationsPlan: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Event Name */
+            event_name: string;
+            /**
+             * Event Date
+             * Format: date
+             */
+            event_date: string;
+            /** Layout Name */
+            layout_name: string;
+            /** Layout Revision */
+            layout_revision: number;
+            /** Version */
+            version: number;
+            /**
+             * Confirmed At
+             * Format: date-time
+             */
+            confirmed_at: string;
+            /**
+             * Baseline Id
+             * Format: uuid
+             */
+            baseline_id: string;
+            /**
+             * Option Key
+             * @enum {string}
+             */
+            option_key: "baseline" | "staff" | "arrival" | "furniture";
+            /** Option Title */
+            option_title: string;
+            /**
+             * Selected Batch Id
+             * Format: uuid
+             */
+            selected_batch_id: string;
+            /** Fingerprint */
+            fingerprint: string;
+            /** Memo */
+            memo: string;
+            /** Paired Seeds */
+            paired_seeds: number;
+            sheet: components["schemas"]["OperationsSheet"];
+        };
+        /**
+         * ConnectedLevel
+         * @description Landing anchors use each floor's own plan coordinates, in metres.
+         */
+        ConnectedLevel: {
+            /** Name */
+            name: string;
+            sketch: components["schemas"]["PlaceSketch"];
+            /** Rise */
+            rise: number;
+            /** Bottom */
+            bottom: [
+                number,
+                number
+            ];
+            /** Top */
+            top: [
+                number,
+                number
+            ];
+            /** Axis */
+            axis: [
+                number,
+                number
+            ];
+            /** Run */
+            run: number;
+            /** Width */
+            width: number;
+            /** Kind */
+            kind?: ("straight" | "turn" | "switchback" | "spiral" | "lift" | "ramp") | null;
+            yard?: components["schemas"]["ConnectedYard"] | null;
+        };
+        /** ConnectedLevelView */
+        ConnectedLevelView: {
+            /** Name */
+            name: string;
+            sketch: components["schemas"]["PlaceSketch"];
+            /** Rise */
+            rise: number;
+            /** Bottom */
+            bottom: [
+                number,
+                number
+            ];
+            /** Top */
+            top: [
+                number,
+                number
+            ];
+            /** Axis */
+            axis: [
+                number,
+                number
+            ];
+            /** Run */
+            run: number;
+            /** Width */
+            width: number;
+            /** Kind */
+            kind?: ("straight" | "turn" | "switchback" | "spiral" | "lift" | "ramp") | null;
+            yard?: components["schemas"]["ConnectedYard"] | null;
+            floor: components["schemas"]["Floor"];
+            doc: components["schemas"]["LayoutDoc"];
+            preview?: components["schemas"]["PlacePreview"] | null;
+        };
+        /** ConnectedPlan */
+        ConnectedPlan: {
+            /** Levels */
+            levels: components["schemas"]["ConnectedLevel"][];
+            yard?: components["schemas"]["ConnectedYard"] | null;
+        };
+        /** ConnectedPlanView */
+        ConnectedPlanView: {
+            /** Levels */
+            levels: components["schemas"]["ConnectedLevelView"][];
+            yard?: components["schemas"]["ConnectedYard"] | null;
+        };
+        /** ConnectedYard */
+        ConnectedYard: {
+            /** Door */
+            door: string;
+            /** Depth */
+            depth: number;
+            /** Width */
+            width: number;
+            /** Kind */
+            kind?: ("yard" | "parking" | "terrace" | "roof") | null;
+            /** Items */
+            items?: components["schemas"]["YardItem"][];
+        };
+        /** ConnectionsSave */
+        ConnectionsSave: {
+            /** Revision */
+            revision: number;
+            /** Links */
+            links: components["schemas"]["VerticalLink"][];
+        };
+        /** ConversationChoice */
+        ConversationChoice: {
+            /**
+             * Key
+             * Format: uuid
+             */
+            key: string;
+            /** Title */
+            title: string;
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+            /** Revision */
+            revision: number;
+            preview: components["schemas"]["PlacePreview"];
+            /** Design Final */
+            design_final?: boolean;
+            /** Design Recheck */
+            design_recheck?: boolean;
+            connections?: components["schemas"]["ConnectedPlanView"] | null;
+            scenario?: components["schemas"]["EventScenario"] | null;
+            assessment?: components["schemas"]["EventAssessment"] | null;
+        };
+        /** ConversationChoiceRef */
+        ConversationChoiceRef: {
+            /**
+             * Key
+             * Format: uuid
+             */
+            key: string;
+            /** Title */
+            title: string;
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+            /** Revision */
+            revision: number;
+        };
+        /** ConversationChoiceSave */
+        ConversationChoiceSave: {
+            /**
+             * Key
+             * Format: uuid
+             */
+            key: string;
+            /** Title */
+            title: string;
+            /** Design Final */
+            design_final?: boolean;
+            sketch?: components["schemas"]["PlaceSketch"] | null;
+            connections?: components["schemas"]["ConnectedPlan"] | null;
+            scenario?: components["schemas"]["EventScenario"] | null;
+            /** Layout Id */
+            layout_id?: string | null;
+            /** Revision */
+            revision?: number | null;
+        };
+        /** ConversationMessage */
+        ConversationMessage: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "agent" | "error";
+            /** Text */
+            text: string;
+            /** Choice Key */
+            choice_key?: string | null;
+            /** Revision */
+            revision?: number | null;
+        };
+        /** ConversationOut */
+        ConversationOut: {
+            /**
+             * Venue Id
+             * Format: uuid
+             */
+            venue_id: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+            /**
+             * Selected
+             * Format: uuid
+             */
+            selected: string;
+            /** Choices */
+            choices: components["schemas"]["ConversationChoice"][];
+            /** Keep Messages */
+            keep_messages: boolean;
+            /** Messages */
+            messages: components["schemas"]["ConversationMessage"][];
+        };
+        /** ConversationReceipt */
+        ConversationReceipt: {
+            /**
+             * Venue Id
+             * Format: uuid
+             */
+            venue_id: string;
+            /** Version */
+            version: number;
+            /**
+             * Selected
+             * Format: uuid
+             */
+            selected: string;
+            /** Choices */
+            choices: components["schemas"]["ConversationChoiceRef"][];
+        };
+        /** ConversationSave */
+        ConversationSave: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Expected Workspace Id */
+            expected_workspace_id?: string | null;
+            /** Venue Id */
+            venue_id?: string | null;
+            /** Expected Version */
+            expected_version: number;
+            /** Name */
+            name?: string | null;
+            /**
+             * Selected
+             * Format: uuid
+             */
+            selected: string;
+            /** Choices */
+            choices: components["schemas"]["ConversationChoiceSave"][];
+            /**
+             * Keep Messages
+             * @default true
+             */
+            keep_messages: boolean;
+            /** Messages */
+            messages: components["schemas"]["ConversationMessage"][];
+        };
+        /** ConversationSummary */
+        ConversationSummary: {
+            /** Version */
+            version: number;
+            /**
+             * Selected Layout Id
+             * Format: uuid
+             */
+            selected_layout_id: string;
+            /** Count */
+            count: number;
+            /** Message Count */
+            message_count: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** CopyReceipt */
+        CopyReceipt: {
+            /**
+             * Venue Id
+             * Format: uuid
+             */
+            venue_id: string;
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+        };
+        /** CopyRequest */
+        CopyRequest: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+        };
+        /** Credentials */
+        Credentials: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+            /**
+             * Invite Token
+             * @default
+             */
+            invite_token: string;
+        };
+        /** Credit */
+        Credit: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "photo" | "video" | "plan";
+            /** Title */
+            title: string;
+            /** Author */
+            author: string;
+            /** License */
+            license: string;
+            /**
+             * Url
+             * @default
+             */
+            url: string;
+            /**
+             * License Url
+             * @default
+             */
+            license_url: string;
         };
         /** Criterion */
         Criterion: {
@@ -1443,6 +5275,37 @@ export interface components {
             /** Detail */
             detail: string;
         };
+        /** CustomerScene */
+        CustomerScene: {
+            floor: components["schemas"]["Floor"];
+            doc: components["schemas"]["LayoutDoc"];
+            yard: components["schemas"]["ConnectedYard"] | null;
+        };
+        /** DecisionOut */
+        DecisionOut: {
+            /** Revision */
+            revision: number | null;
+        };
+        /** DeleteAislePath */
+        DeleteAislePath: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "delete_aisle_path";
+            /** Id */
+            id: string;
+        };
+        /** DeleteDimension */
+        DeleteDimension: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "delete_dimension";
+            /** Id */
+            id: string;
+        };
         /** DeleteObject */
         DeleteObject: {
             /**
@@ -1450,6 +5313,16 @@ export interface components {
              * @enum {string}
              */
             op: "delete_object";
+            /** Id */
+            id: string;
+        };
+        /** DeleteSightline */
+        DeleteSightline: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "delete_sightline";
             /** Id */
             id: string;
         };
@@ -1468,6 +5341,8 @@ export interface components {
             doc: components["schemas"]["DemandPlan"];
             /** Is Default */
             is_default: boolean;
+            /** Revision */
+            revision: string;
         };
         /** DemandPlan */
         DemandPlan: {
@@ -1513,6 +5388,94 @@ export interface components {
              * @enum {string}
              */
             source: "measured" | "observed" | "drawing" | "estimated" | "default";
+        };
+        /** DesignExample */
+        DesignExample: {
+            /** Name */
+            name: string;
+            /**
+             * Has Trial
+             * @default false
+             */
+            has_trial: boolean;
+            layout: components["schemas"]["LayoutDoc"];
+            walkthrough: components["schemas"]["WalkthroughDoc"];
+            /** Floors */
+            floors: components["schemas"]["FloorBrief"][];
+            /**
+             * Has Building Tour
+             * @default false
+             */
+            has_building_tour: boolean;
+            /** Sightlines */
+            sightlines?: components["schemas"]["SightResult"][];
+        };
+        /** DesignOption */
+        DesignOption: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Detail */
+            detail: string;
+            layout: components["schemas"]["LayoutDoc"];
+            /** Seats */
+            seats: number;
+            /** Cost */
+            cost: number;
+            /** Labor */
+            labor: number;
+            /** Added */
+            added: number;
+            /** Batch Id */
+            batch_id?: string | null;
+            /**
+             * Status
+             * @default preview
+             */
+            status: string;
+            /**
+             * Completed
+             * @default 0
+             */
+            completed: number;
+            /** Error */
+            error?: string | null;
+        };
+        /** DesignRanking */
+        DesignRanking: {
+            /** Recommended Id */
+            recommended_id: string | null;
+            /** Headline */
+            headline: string;
+            /** Paired Seeds */
+            paired_seeds: number;
+            /** Rows */
+            rows: components["schemas"]["ScoreRow"][];
+        };
+        /** DesignStudy */
+        DesignStudy: {
+            spec: components["schemas"]["OptimizationSpec"];
+            /** Fingerprint */
+            fingerprint: string;
+            /** Options */
+            options: components["schemas"]["DesignOption"][];
+            /** Repeats */
+            repeats: number;
+            ranking?: components["schemas"]["DesignRanking"] | null;
+            /** Rankings */
+            rankings?: {
+                [key: string]: components["schemas"]["DesignRanking"];
+            };
+            /** Weights */
+            weights?: {
+                [key: string]: number[];
+            };
+            /**
+             * Stale
+             * @default false
+             */
+            stale: boolean;
         };
         /**
          * Discovery
@@ -1616,9 +5579,67 @@ export interface components {
             /** Opening Id */
             opening_id: string;
             /** Passable */
-            passable: boolean;
+            passable: boolean | null;
             /** Use */
             use?: ("entry" | "exit")[] | null;
+        };
+        /** DoorSweep */
+        DoorSweep: {
+            /** Opening Id */
+            opening_id: string;
+            /** Leaves */
+            leaves: components["schemas"]["SwingLeaf"][];
+        };
+        /** DraftAction */
+        DraftAction: {
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "add" | "move" | "rotate" | "remove" | "arrange" | "alternative" | "style" | "lighting" | "customize";
+            /** Space Id */
+            space_id?: string | null;
+            /** Interior Style */
+            interior_style?: ("natural" | "modern" | "lounge" | "gallery" | "none") | null;
+            /** Brightness Pct */
+            brightness_pct?: number | null;
+            /** Temperature K */
+            temperature_k?: number | null;
+            finishes?: components["schemas"]["RoomFinishes"] | null;
+            /** Furniture */
+            furniture?: {
+                [key: string]: components["schemas"]["FurnitureDesign"];
+            } | null;
+            /** Kind */
+            kind?: ("chair" | "table" | "sofa" | "plant" | "bench" | "bed" | "bookcase" | "tv") | null;
+            /** Object Id */
+            object_id?: string | null;
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+            /**
+             * Dx M
+             * @default 0
+             */
+            dx_m: number;
+            /**
+             * Dy M
+             * @default 0
+             */
+            dy_m: number;
+            /**
+             * Rotation Deg
+             * @default 90
+             */
+            rotation_deg: number;
+            /**
+             * Style
+             * @default open
+             * @enum {string}
+             */
+            style: "open" | "social" | "rows";
         };
         /** DraftImport */
         DraftImport: {
@@ -1629,6 +5650,77 @@ export interface components {
             asset_id: string;
             /** Revision */
             revision: number;
+        };
+        /** DraftReview */
+        DraftReview: {
+            /** Fingerprint */
+            fingerprint: string;
+            /** Participants */
+            participants: number;
+            /** Seat Target */
+            seat_target: number;
+            /** Aisle M */
+            aisle_m: number;
+            /** Route */
+            route: string;
+            /** Rows */
+            rows: components["schemas"]["DraftRow"][];
+            /** Recommended Index */
+            recommended_index: number | null;
+            /** Headline */
+            headline: string;
+        };
+        /** DraftReviewPin */
+        DraftReviewPin: {
+            /** Fingerprint */
+            fingerprint: string;
+            spec: components["schemas"]["DraftReviewRequest"];
+        };
+        /** DraftReviewRequest */
+        DraftReviewRequest: {
+            /** Pins */
+            pins: components["schemas"]["LayoutPin"][];
+            /** Participants */
+            participants: number;
+            /** Seat Target */
+            seat_target: number;
+            /** Aisle M */
+            aisle_m: number;
+            /** Route To */
+            route_to?: ("front" | "stage" | "counter") | null;
+            /** Budget Krw */
+            budget_krw?: number | null;
+            /** Room Id */
+            room_id?: string | null;
+        };
+        /** DraftRow */
+        DraftRow: {
+            /** Revision */
+            revision: number;
+            /** Seats */
+            seats: number;
+            /** Accessible */
+            accessible: number;
+            /** Aisle M */
+            aisle_m: number | null;
+            /** Narrowest */
+            narrowest: [
+                number,
+                number
+            ] | null;
+            /** Aisle */
+            aisle: [
+                number,
+                number
+            ][];
+            /** Paths */
+            paths: [
+                number,
+                number
+            ][][];
+            plan: components["schemas"]["MapPlan"];
+            /** Issues */
+            issues: string[];
         };
         /** DxfPreview */
         DxfPreview: {
@@ -1651,8 +5743,247 @@ export interface components {
             /** Truncated */
             truncated: boolean;
         };
+        /**
+         * DxfReference
+         * @description WCS coordinates of the local plan origin, in the source drawing's declared units.
+         */
+        DxfReference: {
+            /** Origin */
+            origin: [
+                number,
+                number
+            ];
+            /**
+             * Unit Code
+             * @enum {integer}
+             */
+            unit_code: 1 | 2 | 4 | 5 | 6;
+        };
+        /** EditInput */
+        EditInput: {
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+            /** Base Revision */
+            base_revision: number;
+            /** Changes */
+            changes: components["schemas"]["Change"][];
+        };
+        /** EditionArchive */
+        EditionArchive: {
+            /**
+             * Format
+             * @constant
+             */
+            format: "glb-v1";
+            /** Sha256 */
+            sha256: string;
+            /** Size */
+            size: number;
+        };
+        /** EditionComment */
+        EditionComment: {
+            /** Author */
+            author: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "comment" | "changes" | "approved";
+            /** Note */
+            note: string;
+            /** Floor */
+            floor?: number | null;
+            /** Room */
+            room?: number | null;
+            /** Item */
+            item?: number | null;
+        };
+        /** EditionDetail */
+        EditionDetail: {
+            /** Number */
+            number: number;
+            /**
+             * Issued At
+             * Format: date-time
+             */
+            issued_at: string;
+            /** Title */
+            title: string;
+            /**
+             * Choice Key
+             * Format: uuid
+             */
+            choice_key: string;
+            /** Revision */
+            revision: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "issued" | "approved" | "changes";
+            /** Note */
+            note: string;
+            /** Images */
+            images: string[];
+            /** Floors */
+            floors: components["schemas"]["EditionFloor"][];
+            /** Estimated */
+            estimated: boolean;
+            archive: components["schemas"]["EditionArchive"] | null;
+            choice: components["schemas"]["ConversationChoice"];
+            /** Reviews */
+            reviews: components["schemas"]["EditionReview"][];
+            /** Links */
+            links: components["schemas"]["EditionShare"][];
+        };
+        /** EditionFloor */
+        EditionFloor: {
+            /** Name */
+            name: string;
+            /** Rooms */
+            rooms: components["schemas"]["EditionRoom"][];
+        };
+        /** EditionItem */
+        EditionItem: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Style */
+            style: string;
+            /** Material */
+            material: string;
+            /** Color */
+            color: string;
+            /** Size */
+            size: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Rotation */
+            rotation: number;
+            /**
+             * Quantity
+             * @constant
+             */
+            quantity: 1;
+        };
+        /** EditionPublicView */
+        EditionPublicView: {
+            /** Number */
+            number: number;
+            /**
+             * Issued At
+             * Format: date-time
+             */
+            issued_at: string;
+            /** Title */
+            title: string;
+            /** Note */
+            note: string;
+            /** Images */
+            images: string[];
+            /** Floors */
+            floors: components["schemas"]["EditionFloor"][];
+            /** Estimated */
+            estimated: boolean;
+            /** Archived */
+            archived: boolean;
+            /** Allow Review */
+            allow_review: boolean;
+            /** Scene */
+            scene: components["schemas"]["CustomerScene"][];
+        };
+        /** EditionReview */
+        EditionReview: {
+            /** Author */
+            author: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "comment" | "changes" | "approved";
+            /** Note */
+            note: string;
+            /** Floor */
+            floor?: number | null;
+            /** Room */
+            room?: number | null;
+            /** Item */
+            item?: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** EditionRoom */
+        EditionRoom: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Style */
+            style: string;
+            /** Floor */
+            floor: string;
+            /** Wall */
+            wall: string;
+            /** Ceiling */
+            ceiling: string;
+            /** Brightness */
+            brightness: number | null;
+            /** Temperature */
+            temperature: number | null;
+            /** Items */
+            items: components["schemas"]["EditionItem"][];
+        };
+        /** EditionShare */
+        EditionShare: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Allow Review */
+            allow_review: boolean;
+        };
+        /** EditionSummary */
+        EditionSummary: {
+            /** Number */
+            number: number;
+            /**
+             * Issued At
+             * Format: date-time
+             */
+            issued_at: string;
+            /** Title */
+            title: string;
+            /**
+             * Choice Key
+             * Format: uuid
+             */
+            choice_key: string;
+            /** Revision */
+            revision: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "issued" | "approved" | "changes";
+        };
         /** EditorState */
         EditorState: {
+            survey_reference?: components["schemas"]["SurveyReference"] | null;
             underlay?: components["schemas"]["Underlay"] | null;
             /** Calibrations */
             calibrations?: components["schemas"]["Calibration"][];
@@ -1670,6 +6001,65 @@ export interface components {
             rerun: number | null;
             /** Input Part */
             input_part: number | null;
+        };
+        /** EventAssessment */
+        EventAssessment: {
+            brief: components["schemas"]["EventBrief"];
+            /** Seats */
+            seats: number;
+            /** Accessible */
+            accessible: number;
+            /** Standing */
+            standing: number;
+            /** Standing Area M2 */
+            standing_area_m2: number;
+            /** Furniture */
+            furniture: number;
+            /** Tables */
+            tables: number;
+            /** Extra Cost Krw */
+            extra_cost_krw: number;
+            route: components["schemas"]["EventRoute"];
+            /** Window Seats */
+            window_seats: number | null;
+            /** Problems */
+            problems: string[];
+            /** Unverified */
+            unverified: string[];
+        };
+        /** EventBrief */
+        EventBrief: {
+            /** Purpose */
+            purpose?: ("lecture" | "workshop" | "banquet" | "meeting" | "networking" | "general") | null;
+            /** Attendees */
+            attendees?: number | null;
+            /** Seats */
+            seats?: number | null;
+            /** Aisle M */
+            aisle_m?: number | null;
+            /** Fixed Ids */
+            fixed_ids?: string[];
+            /** Keep Kinds */
+            keep_kinds?: string[];
+            /**
+             * Prefer Window
+             * @default false
+             */
+            prefer_window: boolean;
+            /** Room Id */
+            room_id?: string | null;
+            /** Route To */
+            route_to?: ("front" | "stage" | "counter") | null;
+            /** Budget Krw */
+            budget_krw?: number | null;
+        };
+        /** EventComparison */
+        EventComparison: {
+            baseline: components["schemas"]["EventAssessment"];
+            /** Proposals */
+            proposals: components["schemas"]["EventProposal"][];
+            /** Guidance */
+            guidance: string[];
         };
         /** EventCreate */
         EventCreate: {
@@ -1710,6 +6100,14 @@ export interface components {
              * @enum {string}
              */
             flow_mode: "free" | "routed" | "team";
+            /** Design Layout Id */
+            design_layout_id?: string | null;
+            /** Design Revision */
+            design_revision?: number | null;
+            /** Approved Review Id */
+            approved_review_id?: string | null;
+            /** Copy Request Id */
+            copy_request_id?: string | null;
         };
         /** EventOut */
         EventOut: {
@@ -1760,6 +6158,242 @@ export interface components {
             /** Layouts */
             layouts: components["schemas"]["LayoutBrief"][];
         };
+        /** EventParticipation */
+        EventParticipation: {
+            seated: components["schemas"]["RehearsalBand"];
+            standing: components["schemas"]["RehearsalBand"];
+            circulated: components["schemas"]["RehearsalBand"];
+            conversations: components["schemas"]["RehearsalBand"];
+            exited: components["schemas"]["RehearsalBand"];
+            seated_conversations?: components["schemas"]["RehearsalBand"] | null;
+            group_conversations?: components["schemas"]["RehearsalBand"] | null;
+            solo_walkers?: components["schemas"]["RehearsalBand"] | null;
+        };
+        /** EventPlan */
+        EventPlan: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "party" | "wedding" | "exhibition" | "sports" | "festival";
+            /** Participants */
+            participants: number;
+            /** Start */
+            start: string;
+            /** End */
+            end: string;
+            /** Staff Count */
+            staff_count: number;
+            /** Program Start */
+            program_start?: string | null;
+            /** Program End */
+            program_end?: string | null;
+            /** Program Target Id */
+            program_target_id?: string | null;
+        };
+        /** EventPlanRequest */
+        EventPlanRequest: {
+            sketch: components["schemas"]["PlaceSketch"];
+            brief: components["schemas"]["EventBrief"];
+        };
+        /** EventProposal */
+        EventProposal: {
+            /** Title */
+            title: string;
+            preview: components["schemas"]["PlacePreview"];
+            assessment: components["schemas"]["EventAssessment"];
+        };
+        /** EventRoute */
+        EventRoute: {
+            /** Label */
+            label: string;
+            /** Width M */
+            width_m?: number | null;
+            /** Bottleneck */
+            bottleneck?: [
+                number,
+                number
+            ] | null;
+            /** Path */
+            path?: [
+                number,
+                number
+            ][];
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /**
+         * EventScenario
+         * @description User inputs only. Derived measurements must be recomputed against current layout heads.
+         */
+        EventScenario: {
+            /**
+             * Base Key
+             * Format: uuid
+             */
+            base_key: string;
+            brief: components["schemas"]["EventBrief"];
+        };
+        /** Evidence */
+        Evidence: {
+            /** Stair Candidates */
+            stair_candidates?: [
+                number,
+                number,
+                number,
+                number,
+                number
+            ][];
+            /** Measured Ceiling M */
+            measured_ceiling_m?: number | null;
+            /** Measured Wall M */
+            measured_wall_m?: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "applied" | "missing" | "unavailable" | "unusable" | "skipped" | "busy";
+            /** Sources */
+            sources?: components["schemas"]["Credit"][];
+            /**
+             * Candidates
+             * @default 0
+             */
+            candidates: number;
+            /**
+             * Reviewed
+             * @default 0
+             */
+            reviewed: number;
+            /**
+             * Frames
+             * @default 0
+             */
+            frames: number;
+            /**
+             * Views
+             * @default 0
+             */
+            views: number;
+            /**
+             * Landmarks
+             * @default 0
+             */
+            landmarks: number;
+            /**
+             * Repeated
+             * @default 0
+             */
+            repeated: number;
+            /**
+             * Duplicates
+             * @default 0
+             */
+            duplicates: number;
+            /**
+             * Observed
+             * @default 0
+             */
+            observed: number;
+            /**
+             * Surface Views
+             * @default 0
+             */
+            surface_views: number;
+            /** Openings */
+            openings?: components["schemas"]["OpeningEstimate"][];
+            /** Decor */
+            decor?: ("pendant_lamp" | "framed_art" | "linen_curtain" | "wall_sconce" | "woven_rug")[];
+            /** Omitted Decor */
+            omitted_decor?: ("pendant_lamp" | "framed_art" | "linen_curtain" | "wall_sconce" | "woven_rug")[];
+            /** Room Width M */
+            room_width_m?: number | null;
+            /** Room Depth M */
+            room_depth_m?: number | null;
+            /** Measured Width M */
+            measured_width_m?: number | null;
+            /** Measured Depth M */
+            measured_depth_m?: number | null;
+            /** Cameras */
+            cameras?: components["schemas"]["CameraEstimate"][];
+            /**
+             * Floor Contacts
+             * @default 0
+             */
+            floor_contacts: number;
+            /**
+             * Floor Aspect
+             * @default false
+             */
+            floor_aspect: boolean;
+            coverage?: components["schemas"]["FloorCoverage"] | null;
+            /**
+             * Scaled
+             * @default false
+             */
+            scaled: boolean;
+            /**
+             * Door Detected
+             * @default false
+             */
+            door_detected: boolean;
+            /**
+             * Aspect Estimated
+             * @default false
+             */
+            aspect_estimated: boolean;
+            /**
+             * Partial
+             * @default false
+             */
+            partial: boolean;
+        };
+        /** ExampleSummary */
+        ExampleSummary: {
+            /**
+             * Has Trial
+             * @default false
+             */
+            has_trial: boolean;
+            /**
+             * Has Building Tour
+             * @default false
+             */
+            has_building_tour: boolean;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Venue Type */
+            venue_type: string;
+            /** Area M2 */
+            area_m2: number;
+            /** Description */
+            description: string;
+        };
+        /** ExampleTrial */
+        ExampleTrial: {
+            /** Name */
+            name: string;
+            /**
+             * Adjustment
+             * @enum {string}
+             */
+            adjustment: "width" | "east" | "west" | "north";
+            floor: components["schemas"]["Floor"];
+            layout: components["schemas"]["LayoutDoc"];
+            report: components["schemas"]["LayoutReport"];
+            control: components["schemas"]["TrialControl"];
+            /** Value Cm */
+            value_cm: number;
+            /** Reading */
+            reading: number | null;
+            /** Initial Reading */
+            initial_reading: number | null;
+        };
         /** ExponentialDist */
         ExponentialDist: {
             /**
@@ -1769,6 +6403,108 @@ export interface components {
             dist: "exponential";
             /** Mean */
             mean: number;
+        };
+        /** ExternalAccessBrief */
+        ExternalAccessBrief: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Venue Id
+             * Format: uuid
+             */
+            venue_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Workspace Id
+             * Format: uuid
+             */
+            workspace_id: string;
+        };
+        /** ExternalAccessCreate */
+        ExternalAccessCreate: {
+            /**
+             * Venue Id
+             * Format: uuid
+             */
+            venue_id: string;
+            /** Name */
+            name: string;
+        };
+        /** ExternalAccessIssued */
+        ExternalAccessIssued: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Venue Id
+             * Format: uuid
+             */
+            venue_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Workspace Id
+             * Format: uuid
+             */
+            workspace_id: string;
+            /** Token */
+            token: string;
+        };
+        /** ExternalDecisionOut */
+        ExternalDecisionOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "approved" | "rejected";
+            /** Revision */
+            revision: number | null;
+        };
+        /** ExternalProposalOut */
+        ExternalProposalOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+            /** Layout Name */
+            layout_name: string;
+            /** Base Revision */
+            base_revision: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Changes */
+            changes: components["schemas"]["ProposedChange"][];
+            report: components["schemas"]["ReviewReport"];
         };
         /** FacilityCheck */
         FacilityCheck: {
@@ -1814,6 +6550,34 @@ export interface components {
             /** Required Staff */
             required_staff: number;
         };
+        /** FieldReading */
+        FieldReading: {
+            /**
+             * Submission Id
+             * Format: uuid
+             */
+            submission_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "aisle" | "dimension" | "stock";
+            /** Key */
+            key: string;
+            /** Planned */
+            planned: number;
+            /** Actual */
+            actual: number;
+            /** Tolerance */
+            tolerance: number;
+            /** Measured By */
+            measured_by: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
         /** FixedDist */
         FixedDist: {
             /**
@@ -1845,6 +6609,18 @@ export interface components {
              */
             source: "measured" | "observed" | "drawing" | "estimated" | "default";
         };
+        /** Flight */
+        Flight: {
+            link: components["schemas"]["VerticalLink"];
+            /** Rise From M */
+            rise_from_m: number;
+            /** Rise To M */
+            rise_to_m: number;
+            /** Run M */
+            run_m: number;
+            /** Treads */
+            treads: number;
+        };
         /** Floor */
         Floor: {
             /** Id */
@@ -1855,6 +6631,9 @@ export interface components {
             elevation_m: number;
             /** Spaces */
             spaces: components["schemas"]["Space"][];
+            /** Wall Thickness M */
+            wall_thickness_m?: number | null;
+            cad_reference?: components["schemas"]["DxfReference"] | null;
             /**
              * Openings
              * @default []
@@ -1891,6 +6670,78 @@ export interface components {
              */
             safety_assets: components["schemas"]["SafetyAsset"][];
         };
+        /** FloorBrief */
+        FloorBrief: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Elevation M */
+            elevation_m: number;
+        };
+        /** FloorChoice */
+        FloorChoice: {
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+            /** Revision */
+            revision: number;
+            /** Floor Id */
+            floor_id: string;
+            /** Floor Name */
+            floor_name: string;
+            /** Layout Name */
+            layout_name: string;
+        };
+        /**
+         * FloorCoverage
+         * @description Photo coverage of the walkable shell. CCW, hole-free rings in metres.
+         */
+        FloorCoverage: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "floor" | "plan" | "unregistered";
+            /** Unseen */
+            unseen: [
+                number,
+                number
+            ][][];
+            /** Visible Percent */
+            visible_percent: number;
+            /** Rooms */
+            rooms: number;
+            /** Partitions */
+            partitions: number;
+            /** Columns */
+            columns: number;
+            /** Connections */
+            connections: number;
+            /**
+             * Shape
+             * @enum {string}
+             */
+            shape: "rectangle" | "l" | "u" | "other";
+        };
+        /** FloorCreate */
+        FloorCreate: {
+            /** Revision */
+            revision: number;
+            /** Name */
+            name: string;
+            /** Elevation M */
+            elevation_m: number;
+        };
+        /** FloorSlope */
+        FloorSlope: {
+            /** Heading Deg */
+            heading_deg: number;
+            /** End Level M */
+            end_level_m: number;
+        };
         /** FloorZone */
         FloorZone: {
             /** Id */
@@ -1904,6 +6755,8 @@ export interface components {
             ][];
             /** Level M */
             level_m: number;
+            slope?: components["schemas"]["FloorSlope"] | null;
+            survey?: components["schemas"]["TerrainSurvey"] | null;
             /** Walkable */
             walkable: boolean;
             /**
@@ -1911,6 +6764,118 @@ export interface components {
              * @enum {string}
              */
             source: "measured" | "observed" | "drawing" | "estimated" | "default";
+        };
+        /** FlowGroupResult */
+        FlowGroupResult: {
+            /** Index */
+            index: number;
+            /** From Floor */
+            from_floor: string;
+            /** To Floor */
+            to_floor: string;
+            /** Count */
+            count: number;
+            /** Completed */
+            completed: number;
+            /** Route M */
+            route_m: number;
+            /** Wait Mean S */
+            wait_mean_s: number;
+            /** Finish S */
+            finish_s: number | null;
+            /** Links */
+            links: string[];
+            /** Legs */
+            legs: components["schemas"]["FlowLeg"][];
+            /** Reason */
+            reason: string | null;
+        };
+        /** FlowLeg */
+        FlowLeg: {
+            /** From Floor */
+            from_floor: string;
+            /** To Floor */
+            to_floor: string;
+            /** Points */
+            points: [
+                number,
+                number
+            ][];
+            /** Link Id */
+            link_id?: string | null;
+            /** Length M */
+            length_m: number;
+        };
+        /** FlowLinkResult */
+        FlowLinkResult: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "stairs" | "ramp";
+            /** Width M */
+            width_m: number;
+            /** Length M */
+            length_m: number;
+            /** Lanes */
+            lanes: number;
+            /** Entered */
+            entered: number;
+            /** Peak Queue */
+            peak_queue: number;
+            /** Max Wait S */
+            max_wait_s: number;
+        };
+        /** FlowSample */
+        FlowSample: {
+            /** Time S */
+            time_s: number;
+            /** Pending */
+            pending: number;
+            /** Walking */
+            walking: number;
+            /** Waiting */
+            waiting: number;
+            /** Crossing */
+            crossing: number;
+            /** Completed */
+            completed: number;
+            /** Unreachable */
+            unreachable: number;
+        };
+        /** FrozenProp */
+        FrozenProp: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Objectids */
+            objectIds: string[];
+            /** Glb */
+            glb: string;
+            /** Washtint */
+            washTint?: string | null;
+            /**
+             * Rotationdeg
+             * @default 0
+             */
+            rotationDeg: number;
+            /**
+             * Edgethresholddeg
+             * @default 30
+             */
+            edgeThresholdDeg: number;
+        };
+        /** FurnitureDesign */
+        FurnitureDesign: {
+            /** Style */
+            style?: ("natural" | "modern" | "lounge" | "gallery") | null;
+            /** Color */
+            color?: string | null;
+            /** Material */
+            material?: ("oak" | "linen" | "stone" | "concrete" | "metal" | "leather") | null;
         };
         /** GeometrySave */
         GeometrySave: {
@@ -1924,6 +6889,268 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HostApplication */
+        HostApplication: {
+            /** Entry Id */
+            entry_id: string;
+            /** Business */
+            business: string;
+            /** Contact */
+            contact: string;
+            /** Evidence */
+            evidence: string;
+        };
+        /** HostDesk */
+        HostDesk: {
+            /** Owner */
+            owner: boolean;
+            /** Reviewer */
+            reviewer: boolean;
+            /** Mine */
+            mine: components["schemas"]["HostRecord"][];
+            /** Review */
+            review: components["schemas"]["HostRecord"][];
+        };
+        /** HostInventoryItem */
+        HostInventoryItem: {
+            /** Name */
+            name: string;
+            /** Quantity */
+            quantity: number;
+        };
+        /** HostRecord */
+        HostRecord: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Entry Id */
+            entry_id: string;
+            /** Business */
+            business: string;
+            /** Inventory */
+            inventory: components["schemas"]["HostInventoryItem"][];
+            /** Notes */
+            notes: string;
+            /** Version */
+            version: number;
+            /** Place */
+            place: string;
+            /** Branch */
+            branch: string;
+            /** Floor */
+            floor: string;
+            /** Place Key */
+            place_key: string;
+            /** Title */
+            title: string;
+            /** Revision */
+            revision: number;
+            /** Tier */
+            tier: string;
+            /** Contact */
+            contact: string;
+            /** Evidence */
+            evidence: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "declined" | "suspended" | "revoked";
+            /** Reason */
+            reason: string;
+            /** Active */
+            active: boolean;
+            /** Can Review */
+            can_review: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** HostReview */
+        HostReview: {
+            /** Version */
+            version: number;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "decline" | "suspend" | "revoke";
+            /** Reason */
+            reason: string;
+        };
+        /** HostUpdate */
+        HostUpdate: {
+            /** Version */
+            version: number;
+            /** Entry Id */
+            entry_id: string;
+            /** Inventory */
+            inventory: components["schemas"]["HostInventoryItem"][];
+            /** Notes */
+            notes: string;
+        };
+        /** Identity */
+        Identity: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "workspace" | "local";
+            /** Email */
+            email?: string | null;
+            /** Active */
+            active?: string | null;
+            /**
+             * Workspaces
+             * @default []
+             */
+            workspaces: components["schemas"]["WorkspaceBrief"][];
+            /**
+             * Has Recovery Code
+             * @default false
+             */
+            has_recovery_code: boolean;
+            /**
+             * Mail Enabled
+             * @default false
+             */
+            mail_enabled: boolean;
+            /**
+             * Email Verified
+             * @default false
+             */
+            email_verified: boolean;
+            /**
+             * Private Beta
+             * @default false
+             */
+            private_beta: boolean;
+        };
+        /** InstallationLog */
+        InstallationLog: {
+            /** Targets */
+            targets: components["schemas"]["CheckTarget"][];
+            /** Records */
+            records: components["schemas"]["CheckReceipt"][];
+        };
+        /** InstallationProp */
+        InstallationProp: {
+            /** Name */
+            name: string;
+            /** Revision */
+            revision: number;
+            /** Width M */
+            width_m: number;
+            /** Depth M */
+            depth_m: number;
+            /** Height M */
+            height_m: number;
+            /** Measurement Basis */
+            measurement_basis?: ("site" | "manufacturer" | "design") | null;
+            /**
+             * Customer Model
+             * @enum {string}
+             */
+            customer_model: "include" | "footprint";
+            /** Model Credit */
+            model_credit?: string | null;
+        };
+        /** Intent */
+        Intent: {
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "search" | "generate" | "walk" | "top" | "render" | "compare" | "select" | "plan" | "undo" | "reset" | "help" | "add" | "move" | "rotate" | "remove" | "arrange" | "alternative" | "style" | "lighting";
+            /** Space Id */
+            space_id?: string | null;
+            /** Interior Style */
+            interior_style?: ("natural" | "modern" | "lounge" | "gallery" | "none") | null;
+            /** Brightness Pct */
+            brightness_pct?: number | null;
+            /** Temperature K */
+            temperature_k?: number | null;
+            finishes?: components["schemas"]["RoomFinishes"] | null;
+            /** Furniture */
+            furniture?: {
+                [key: string]: components["schemas"]["FurnitureDesign"];
+            } | null;
+            /**
+             * Query
+             * @default
+             */
+            query: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Width M */
+            width_m?: number | null;
+            /** Depth M */
+            depth_m?: number | null;
+            /** Category */
+            category?: ("cafe" | "restaurant" | "party" | "hall" | "studio" | "outdoor" | "reading") | null;
+            /** Option */
+            option?: number | null;
+            /** Kind */
+            kind?: ("chair" | "table" | "sofa" | "plant" | "bench" | "bed" | "bookcase" | "tv") | null;
+            /** Object Id */
+            object_id?: string | null;
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+            /**
+             * Dx M
+             * @default 0
+             */
+            dx_m: number;
+            /**
+             * Dy M
+             * @default 0
+             */
+            dy_m: number;
+            /**
+             * Rotation Deg
+             * @default 90
+             */
+            rotation_deg: number;
+            /**
+             * Style
+             * @default open
+             * @enum {string}
+             */
+            style: "open" | "social" | "rows";
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /** Then */
+            then?: ("add" | "arrange" | "compare" | "walk" | "plan") | null;
+            brief?: components["schemas"]["EventBrief"] | null;
+            /**
+             * Via Model
+             * @default false
+             */
+            via_model: boolean;
+        };
+        /** InteriorPreview */
+        InteriorPreview: {
+            doc: components["schemas"]["LayoutDoc"];
+            report: components["schemas"]["LayoutReport"];
+        };
         /** InventoryItem */
         InventoryItem: {
             /** Kind */
@@ -1935,6 +7162,96 @@ export interface components {
             ];
             /** Count */
             count: number;
+        };
+        /** InviteOut */
+        InviteOut: {
+            /** Id */
+            id: string;
+            /** Token */
+            token: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
+        /** InviteRequest */
+        InviteRequest: {
+            /**
+             * Role
+             * @default viewer
+             * @enum {string}
+             */
+            role: "editor" | "viewer";
+            /** Email */
+            email?: string | null;
+        };
+        /** InvoiceView */
+        InvoiceView: {
+            /** Order Id */
+            order_id: string;
+            /** Amount Krw */
+            amount_krw: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "paid" | "declined" | "uncertain" | "void";
+            /**
+             * Period Start
+             * Format: date-time
+             */
+            period_start: string;
+            /**
+             * Period End
+             * Format: date-time
+             */
+            period_end: string;
+            /** Paid At */
+            paid_at: string | null;
+            /** Plan Name */
+            plan_name: string;
+            /** Receipt Url */
+            receipt_url?: string | null;
+            /** Payment Mode */
+            payment_mode?: ("test" | "live") | null;
+        };
+        /** IssueEdition */
+        IssueEdition: {
+            /** Title */
+            title: string;
+            /** Note */
+            note: string;
+            /** Images */
+            images: string[];
+            /** Floors */
+            floors: components["schemas"]["EditionFloor"][];
+            /** Estimated */
+            estimated: boolean;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Expected Version */
+            expected_version: number;
+            /**
+             * Choice Key
+             * Format: uuid
+             */
+            choice_key: string;
+            /** Revision */
+            revision: number;
+        };
+        /** IssueLink */
+        IssueLink: {
+            /** Days */
+            days: number;
+            /**
+             * Allow Review
+             * @default false
+             */
+            allow_review: boolean;
         };
         /** IssueOut */
         IssueOut: {
@@ -1961,6 +7278,53 @@ export interface components {
             /** Ref */
             ref?: string | null;
         };
+        /** IssuedRecoveryCode */
+        IssuedRecoveryCode: {
+            /** Recovery Code */
+            recovery_code: string;
+        };
+        /** IssuedShare */
+        IssuedShare: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Revision */
+            revision: number;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Allow Review */
+            allow_review: boolean;
+            /**
+             * Includes Cad Reference
+             * @default false
+             */
+            includes_cad_reference: boolean;
+            /**
+             * Has Panorama
+             * @default false
+             */
+            has_panorama: boolean;
+            /**
+             * Has Render
+             * @default false
+             */
+            has_render: boolean;
+            /**
+             * Has Rehearsal
+             * @default false
+             */
+            has_rehearsal: boolean;
+            /** Scope */
+            scope?: components["schemas"]["FloorChoice"][];
+            alternative?: components["schemas"]["FloorChoice"] | null;
+            /** Token */
+            token: string;
+        };
         /** Itinerary */
         Itinerary: {
             /**
@@ -1978,6 +7342,67 @@ export interface components {
              * @default []
              */
             suffix: string[];
+            /** Event Minutes */
+            event_minutes?: number;
+            /** Event Room Id */
+            event_room_id?: string | null;
+        };
+        /** JoinusSave */
+        JoinusSave: {
+            /** Layout Id */
+            layout_id?: string | null;
+            /**
+             * Revision
+             * @default 0
+             */
+            revision: number;
+            /** Design */
+            design: {
+                [key: string]: unknown;
+            } | unknown[];
+            event: components["schemas"]["Conditions"];
+        };
+        /** JoinusState */
+        JoinusState: {
+            /** Layout Id */
+            layout_id?: string | null;
+            /**
+             * Revision
+             * @default 0
+             */
+            revision: number;
+            /** Design */
+            design: {
+                [key: string]: unknown;
+            } | unknown[];
+            event: components["schemas"]["Conditions"];
+            /** Batch Id */
+            batch_id?: string | null;
+            /** Notes */
+            notes: string[];
+        };
+        /** LayoutAppearance */
+        LayoutAppearance: {
+            /** Wall Color */
+            wall_color: string;
+            /** Floor Color */
+            floor_color: string;
+            /**
+             * Floor Finish
+             * @enum {string}
+             */
+            floor_finish: "oak" | "stone" | "concrete" | "grass";
+            /**
+             * Light
+             * @enum {string}
+             */
+            light: "day" | "warm" | "evening";
+            /** Exposure */
+            exposure: number;
+            /** Saturation */
+            saturation: number;
+            /** Contrast */
+            contrast: number;
         };
         /** LayoutBrief */
         LayoutBrief: {
@@ -1992,12 +7417,45 @@ export interface components {
             revision: number;
             /** Object Count */
             object_count: number;
+            /** Floor Id */
+            floor_id?: string | null;
+        };
+        /** LayoutChoice */
+        LayoutChoice: {
+            /** Title */
+            title: string;
+            preview: components["schemas"]["PlacePreview"];
         };
         /** LayoutContext */
         LayoutContext: {
+            place_evidence?: components["schemas"]["Evidence"] | null;
+            approved_copy_source?: components["schemas"]["FloorChoice"] | null;
+            /**
+             * Has Building Tour
+             * @default false
+             */
+            has_building_tour: boolean;
             layout: components["schemas"]["LayoutOut"];
-            event: components["schemas"]["EventOut"];
+            event: components["schemas"]["EventOut"] | null;
+            /**
+             * Venue Id
+             * Format: uuid
+             */
+            venue_id: string;
+            /**
+             * Venue Version Id
+             * Format: uuid
+             */
+            venue_version_id: string;
+            /** Venue Name */
+            venue_name: string;
+            /** Venue Tier */
+            venue_tier: string | null;
+            /** Layouts */
+            layouts: components["schemas"]["LayoutBrief"][];
             venue_geometry: components["schemas"]["VenueGeometry"];
+            /** Floors */
+            floors: components["schemas"]["FloorBrief"][];
             /** Glb Artifact Id */
             glb_artifact_id: string | null;
             /**
@@ -2005,6 +7463,11 @@ export interface components {
              * @default []
              */
             prop_assets: components["schemas"]["AssetOut"][];
+            /**
+             * Team Catalog Enabled
+             * @default false
+             */
+            team_catalog_enabled: boolean;
         };
         /** LayoutCreate */
         LayoutCreate: {
@@ -2017,6 +7480,13 @@ export interface components {
         LayoutDoc: {
             /** Schema Version */
             schema_version: string;
+            /** Floor Id */
+            floor_id?: string | null;
+            appearance?: components["schemas"]["LayoutAppearance"] | null;
+            /** Room Interiors */
+            room_interiors?: {
+                [key: string]: components["schemas"]["RoomInterior"];
+            };
             /**
              * Objects
              * @default []
@@ -2042,6 +7512,14 @@ export interface components {
              * @default 1.2
              */
             min_aisle_m: number;
+            /** Dimensions */
+            dimensions?: components["schemas"]["ClearanceDimension"][];
+            /** Tour */
+            tour?: components["schemas"]["TourStop"][];
+            /** Aisle Paths */
+            aisle_paths?: components["schemas"]["AislePath"][];
+            /** Sightlines */
+            sightlines?: components["schemas"]["Sightline"][];
         };
         /** LayoutObject */
         LayoutObject: {
@@ -2055,6 +7533,17 @@ export interface components {
             footprint: components["schemas"]["RectFootprint"] | components["schemas"]["CircleFootprint"] | components["schemas"]["PolygonFootprint"];
             /** Height M */
             height_m: number;
+            /** Support Zone Id */
+            support_zone_id?: string | null;
+            /**
+             * Mount Offset M
+             * @default 0
+             */
+            mount_offset_m: number;
+            /** Seat Count */
+            seat_count?: number | null;
+            /** Seat Access Edge */
+            seat_access_edge?: number | null;
             /**
              * Blocks Walking
              * @default true
@@ -2073,6 +7562,10 @@ export interface components {
             color?: string | null;
             /** Model Asset Id */
             model_asset_id?: string | null;
+            furniture_design?: components["schemas"]["FurnitureDesign"] | null;
+            /** Video Url */
+            video_url?: string | null;
+            repeat_position?: components["schemas"]["RepeatPosition"] | null;
         };
         /** LayoutOut */
         LayoutOut: {
@@ -2081,17 +7574,42 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * Event Id
-             * Format: uuid
-             */
-            event_id: string;
+            /** Event Id */
+            event_id: string | null;
             /** Name */
             name: string;
             /** Revision */
             revision: number;
             doc: components["schemas"]["LayoutDoc"];
             report: components["schemas"]["LayoutReport"];
+            /** Stock */
+            stock?: components["schemas"]["StockLine"][];
+            /** Booking Supply */
+            booking_supply?: components["schemas"]["SupplyLine"][] | null;
+            /** Prop Specs */
+            prop_specs?: {
+                [key: string]: components["schemas"]["InstallationProp"];
+            };
+        };
+        /** LayoutPin */
+        LayoutPin: {
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+            /** Revision */
+            revision: number;
+        };
+        /** LayoutRef */
+        LayoutRef: {
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+            /** Base Revision */
+            base_revision: number;
         };
         /** LayoutReport */
         LayoutReport: {
@@ -2108,6 +7626,96 @@ export interface components {
             walkable_area_m2: number | null;
             /** Blocked */
             blocked: boolean;
+            /** Dimensions */
+            dimensions?: components["schemas"]["MeasuredClearance"][];
+            /** Object Bases M */
+            object_bases_m?: {
+                [key: string]: number;
+            };
+            /** Closed Doors */
+            closed_doors?: components["schemas"]["ClosedDoorPanel"][];
+            /** Door Sweeps */
+            door_sweeps?: components["schemas"]["DoorSweep"][] | null;
+            /** Aisle Paths */
+            aisle_paths?: components["schemas"]["AisleMeasurement"][];
+            /** Sightlines */
+            sightlines?: components["schemas"]["SightResult"][];
+            seat_access?: components["schemas"]["SeatAccess"] | null;
+        };
+        /** LayoutRevisionOut */
+        LayoutRevisionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Event Id */
+            event_id: string | null;
+            /** Name */
+            name: string;
+            /** Revision */
+            revision: number;
+            doc: components["schemas"]["LayoutDoc"];
+            report: components["schemas"]["LayoutReport"];
+            /** Stock */
+            stock?: components["schemas"]["StockLine"][];
+            /** Booking Supply */
+            booking_supply?: components["schemas"]["SupplyLine"][] | null;
+            /** Prop Specs */
+            prop_specs?: {
+                [key: string]: components["schemas"]["InstallationProp"];
+            };
+            venue_geometry: components["schemas"]["VenueGeometry"];
+        };
+        /** MailRequest */
+        MailRequest: {
+            /** Email */
+            email: string;
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "signup" | "reset" | "verify";
+            /**
+             * Invite Token
+             * @default
+             */
+            invite_token: string;
+        };
+        /** MapPlan */
+        MapPlan: {
+            /** Rooms */
+            rooms: [
+                number,
+                number
+            ][][];
+            /** Obstacles */
+            obstacles: [
+                number,
+                number
+            ][][];
+            /** Furniture */
+            furniture: [
+                number,
+                number
+            ][][];
+        };
+        /** MeasuredClearance */
+        MeasuredClearance: {
+            /** Id */
+            id: string;
+            /** Distance M */
+            distance_m?: number | null;
+            /** Start */
+            start?: [
+                number,
+                number
+            ] | null;
+            /** End */
+            end?: [
+                number,
+                number
+            ] | null;
         };
         /** MeasurementInput */
         MeasurementInput: {
@@ -2147,6 +7755,59 @@ export interface components {
                 number
             ];
         };
+        /** MyPublication */
+        MyPublication: {
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+            /** Revision */
+            revision: number;
+            /** Place */
+            place: string;
+            /**
+             * Branch
+             * @default
+             */
+            branch: string;
+            /** Floor */
+            floor: string;
+            /** Title */
+            title: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "cafe" | "party" | "banquet" | "other";
+            /** Purpose */
+            purpose: string;
+            /** Author */
+            author: string;
+            /** Id */
+            id: string;
+            /** Tier */
+            tier: string;
+            /** Notes */
+            notes: components["schemas"]["CommunityNote"][];
+        };
+        /** NewEditionShare */
+        NewEditionShare: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Allow Review */
+            allow_review: boolean;
+            /** Token */
+            token: string;
+        };
         /** NoGoZone */
         NoGoZone: {
             /** Id */
@@ -2174,6 +7835,17 @@ export interface components {
             min?: number | null;
             /** Max */
             max?: number | null;
+        };
+        /** ObjectPosition */
+        ObjectPosition: {
+            /** Center */
+            center: [
+                number,
+                number
+            ];
+            /** Rotation Deg */
+            rotation_deg: number | null;
+            furniture_design?: components["schemas"]["FurnitureDesign"] | null;
         };
         /**
          * Observation
@@ -2214,6 +7886,24 @@ export interface components {
         ObservationSet: {
             /** Observations */
             observations?: components["schemas"]["Observation"][];
+        };
+        /** OfficialSpace */
+        OfficialSpace: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Entry Id */
+            entry_id: string;
+            /** Business */
+            business: string;
+            /** Inventory */
+            inventory: components["schemas"]["HostInventoryItem"][];
+            /** Notes */
+            notes: string;
+            /** Version */
+            version: number;
         };
         /** OpenService */
         OpenService: {
@@ -2280,6 +7970,155 @@ export interface components {
              * @enum {string}
              */
             source: "measured" | "observed" | "drawing" | "estimated" | "default";
+            /** Photo Candidate */
+            photo_candidate?: boolean;
+        };
+        /** OpeningEstimate */
+        OpeningEstimate: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "window" | "door";
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "left" | "rear" | "right";
+            /** Width M */
+            width_m: number;
+            /** Height M */
+            height_m: number;
+            /** Sill M */
+            sill_m: number;
+            /** Views */
+            views: number;
+        };
+        /** OperationsOption */
+        OperationsOption: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "baseline" | "staff" | "arrival" | "furniture";
+            /** Title */
+            title: string;
+            /** Detail */
+            detail: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "preview" | "unavailable" | "queued" | "running" | "succeeded" | "failed" | "degraded";
+            /** Batch Id */
+            batch_id?: string | null;
+            /**
+             * Completed
+             * @default 0
+             */
+            completed: number;
+            /** Wait S */
+            wait_s?: number | null;
+            /** Queue Peak */
+            queue_peak?: number | null;
+            /** Density */
+            density?: number | null;
+            /** Participants */
+            participants: number;
+            /** Staff Count */
+            staff_count: number;
+        };
+        /** OperationsSheet */
+        OperationsSheet: {
+            /** Participants */
+            participants: number;
+            /** Staff Count */
+            staff_count: number;
+            /** Gate Open */
+            gate_open: string;
+            /** Official Start */
+            official_start: string;
+            /** Arrivals */
+            arrivals: components["schemas"]["Bin"][];
+            /** Departures */
+            departures: components["schemas"]["Bin"][];
+            /** Staff Shifts */
+            staff_shifts: components["schemas"]["SheetShift"][];
+            /** Reception */
+            reception: components["schemas"]["SheetCounter"][];
+            /** Furniture Moves */
+            furniture_moves: components["schemas"]["SheetMove"][];
+            baseline_metrics: components["schemas"]["SheetMetrics"];
+            selected_metrics: components["schemas"]["SheetMetrics"];
+            /** Selection Detail */
+            selection_detail: string;
+            /** Comparison Note */
+            comparison_note: string;
+        };
+        /** OperationsStudy */
+        OperationsStudy: {
+            /**
+             * Baseline Id
+             * Format: uuid
+             */
+            baseline_id: string;
+            /** Fingerprint */
+            fingerprint: string;
+            /**
+             * Status
+             * @default preview
+             * @enum {string}
+             */
+            status: "preview" | "running" | "complete" | "failed";
+            /**
+             * Repeats
+             * @default 3
+             */
+            repeats: number;
+            /**
+             * Additional Runs
+             * @default 0
+             */
+            additional_runs: number;
+            /** Options */
+            options: components["schemas"]["OperationsOption"][];
+            /** Recommended Key */
+            recommended_key?: ("baseline" | "staff" | "arrival" | "furniture") | null;
+            /**
+             * Headline
+             * @default 같은 참가자와 시드로 운영안을 비교합니다.
+             */
+            headline: string;
+            /** Reasons */
+            reasons?: string[];
+            /**
+             * Paired Seeds
+             * @default 0
+             */
+            paired_seeds: number;
+        };
+        /** OptimizationSpec */
+        OptimizationSpec: {
+            /** Revision */
+            revision: number;
+            plan: components["schemas"]["EventPlan"];
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "balanced" | "flow" | "capacity" | "cost";
+            /** Seat Target */
+            seat_target: number;
+            /** Budget */
+            budget?: number | null;
+            /** Hourly Wage */
+            hourly_wage: number;
+            /** Seat Price */
+            seat_price: number;
+            /** Table Price */
+            table_price: number;
+            /** Fixture Price */
+            fixture_price: number;
         };
         /** OverheadObstruction */
         OverheadObstruction: {
@@ -2296,6 +8135,186 @@ export interface components {
              * @enum {string}
              */
             source: "measured" | "observed" | "drawing" | "estimated" | "default";
+        };
+        /** PaymentOrder */
+        PaymentOrder: {
+            /** Order Id */
+            order_id: string;
+        };
+        /** PendingInvitation */
+        PendingInvitation: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "editor" | "viewer";
+            /** Id */
+            id: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
+        /** PlaceDraft */
+        PlaceDraft: {
+            /** Name */
+            name: string;
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "cafe" | "restaurant" | "party" | "hall" | "studio" | "outdoor" | "reading";
+            /** Width M */
+            width_m: number;
+            /** Depth M */
+            depth_m: number;
+            /**
+             * Floor Label
+             * @default
+             */
+            floor_label: string;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /**
+             * Source Label
+             * @default
+             */
+            source_label: string;
+        };
+        /** PlaceOption */
+        PlaceOption: {
+            /** Name */
+            name: string;
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "cafe" | "restaurant" | "party" | "hall" | "studio" | "outdoor" | "reading";
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /**
+             * Floor Label
+             * @default
+             */
+            floor_label: string;
+            /** Source Label */
+            source_label: string;
+            /** Width M */
+            width_m?: number | null;
+            /** Depth M */
+            depth_m?: number | null;
+        };
+        /** PlacePreview */
+        PlacePreview: {
+            place: components["schemas"]["PlaceDraft"];
+            /** Reconstruction Id */
+            reconstruction_id?: string | null;
+            evidence?: components["schemas"]["Evidence"] | null;
+            floor: components["schemas"]["Floor"];
+            doc: components["schemas"]["LayoutDoc"];
+            report: components["schemas"]["LayoutReport"];
+            /** Glb Url */
+            glb_url: string;
+        };
+        /** PlaceProject */
+        PlaceProject: {
+            place: components["schemas"]["PlaceDraft"];
+            /** Reconstruction Id */
+            reconstruction_id?: string | null;
+            /** Moves */
+            moves?: components["schemas"]["Placement"][];
+            /** Omitted Decor */
+            omitted_decor?: ("pendant_lamp" | "framed_art" | "linen_curtain" | "wall_sconce" | "woven_rug")[];
+            /** Measured Width M */
+            measured_width_m?: number | null;
+            /** Measured Depth M */
+            measured_depth_m?: number | null;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+        };
+        /** PlaceResults */
+        PlaceResults: {
+            /** Matches */
+            matches: components["schemas"]["PlaceOption"][];
+            /** Name */
+            name: string;
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /** Latitude */
+            latitude: number | null;
+            /** Longitude */
+            longitude: number | null;
+            /** Reference */
+            reference: string;
+            /** Is Link */
+            is_link: boolean;
+        };
+        /** PlaceSketch */
+        PlaceSketch: {
+            place: components["schemas"]["PlaceDraft"];
+            /** Reconstruction Id */
+            reconstruction_id?: string | null;
+            /** Moves */
+            moves?: components["schemas"]["Placement"][];
+            /** Omitted Decor */
+            omitted_decor?: ("pendant_lamp" | "framed_art" | "linen_curtain" | "wall_sconce" | "woven_rug")[];
+            /** Measured Width M */
+            measured_width_m?: number | null;
+            /** Measured Depth M */
+            measured_depth_m?: number | null;
+        };
+        /** Placement */
+        Placement: {
+            /** Id */
+            id: string;
+            /** Center */
+            center: [
+                number,
+                number
+            ];
+        };
+        /** PlanPreview */
+        PlanPreview: {
+            /** Preview Hash */
+            preview_hash: string;
+            demand: components["schemas"]["DemandPlan"];
+            capacity: components["schemas"]["PrecheckReport"];
+            /** Staff Count */
+            staff_count: number;
+            /** Guide Count */
+            guide_count: number;
+        };
+        /** PlanTerms */
+        PlanTerms: {
+            /** Name */
+            name: string;
+            /** Monthly Krw */
+            monthly_krw: number;
+            /** Storage Bytes */
+            storage_bytes: number;
+            /** Monthly Runs */
+            monthly_runs: number;
         };
         /** PolygonFootprint */
         PolygonFootprint: {
@@ -2367,6 +8386,16 @@ export interface components {
             /** Observation Count */
             observation_count: number;
         };
+        /** PreviewInput */
+        PreviewInput: {
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+            /** Revision */
+            revision: number;
+        };
         /**
          * Profile
          * @description 참가자 유형(docs/05 B2). 박람회 바이어·일반 관람객·가족처럼 목적과 머무는 시간이 다른 집단입니다.
@@ -2394,6 +8423,11 @@ export interface components {
             rest_probability: number;
             /** Patience S */
             patience_s: components["schemas"]["FixedDist"] | components["schemas"]["TriangularDist"] | components["schemas"]["NormalDist"] | components["schemas"]["ExponentialDist"];
+            /**
+             * Dwell Factor
+             * @default 1
+             */
+            dwell_factor: number;
             /**
              * Source
              * @enum {string}
@@ -2490,6 +8524,157 @@ export interface components {
              */
             after_food: number;
         };
+        /** ProjectLayout */
+        ProjectLayout: {
+            /**
+             * Joinus Studio
+             * @default false
+             */
+            joinus_studio: boolean;
+            /** Model Review */
+            model_review?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Revision */
+            revision: number;
+            /** Floorplan Version */
+            floorplan_version: number;
+            /** Event Name */
+            event_name: string | null;
+            /**
+             * Saved At
+             * Format: date-time
+             */
+            saved_at: string;
+            /** Object Count */
+            object_count: number;
+        };
+        /** ProjectOpening */
+        ProjectOpening: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "door" | "window";
+            /** Edge Index */
+            edge_index: number;
+            /** Offset M */
+            offset_m: number;
+            /** Width M */
+            width_m: number;
+            /** Height M */
+            height_m: number;
+            /**
+             * Sill M
+             * @default 0
+             */
+            sill_m: number;
+        };
+        /** ProjectStart */
+        ProjectStart: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Name */
+            name: string;
+            /** Venue Type */
+            venue_type: string;
+            /**
+             * Environment
+             * @enum {string}
+             */
+            environment: "indoor" | "outdoor";
+            /** Width M */
+            width_m: number;
+            /** Depth M */
+            depth_m: number;
+            /** Ceiling M */
+            ceiling_m?: number | null;
+            /** Boundary M */
+            boundary_m?: [
+                number,
+                number
+            ][] | null;
+            /** Openings */
+            openings?: components["schemas"]["ProjectOpening"][];
+        };
+        /** ProjectSummary */
+        ProjectSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Venue Type */
+            venue_type: string;
+            /** Address */
+            address: string;
+            /** Declared Area M2 */
+            declared_area_m2: number | null;
+            /** Declared Capacity */
+            declared_capacity: number | null;
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Version */
+            version: number;
+            /** Status */
+            status: string;
+            /** Fidelity Tier */
+            fidelity_tier: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Cover Asset Id */
+            cover_asset_id?: string | null;
+            /** Cover Kind */
+            cover_kind?: ("photo_ref" | "floor_plan") | null;
+            /**
+             * Layouts
+             * @default []
+             */
+            layouts: components["schemas"]["ProjectLayout"][];
+            conversation?: components["schemas"]["ConversationSummary"] | null;
+        };
+        /** ProposalComparison */
+        ProposalComparison: {
+            a: components["schemas"]["ProposalPlan"];
+            b: components["schemas"]["ProposalPlan"];
+            /** Venue Name */
+            venue_name?: string | null;
+        };
+        /** ProposalInput */
+        ProposalInput: {
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+            /** Base Revision */
+            base_revision: number;
+            /** Changes */
+            changes: components["schemas"]["Change"][];
+            /** Preview Id */
+            preview_id: string;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+        };
         /** ProposalOptionOut */
         ProposalOptionOut: {
             /** Label */
@@ -2532,6 +8717,97 @@ export interface components {
             applied_revision: number | null;
             /** Batch Id */
             batch_id: string | null;
+        };
+        /** ProposalPlan */
+        ProposalPlan: {
+            /** Name */
+            name: string;
+            /** Revision */
+            revision: number;
+        };
+        /** ProposedChange */
+        ProposedChange: {
+            /** Object Id */
+            object_id: string;
+            /** Label */
+            label: string;
+            /** Dx M */
+            dx_m: number;
+            /** Dy M */
+            dy_m: number;
+            /** Rotation Deg */
+            rotation_deg: number;
+            before: components["schemas"]["ObjectPosition"];
+            after: components["schemas"]["ObjectPosition"];
+        };
+        /** PublicLocation */
+        PublicLocation: {
+            /** Place */
+            place: string;
+            /**
+             * Branch
+             * @default
+             */
+            branch: string;
+            /** Floor */
+            floor: string;
+        };
+        /** PublicationPreview */
+        PublicationPreview: {
+            geometry: components["schemas"]["VenueGeometry"];
+            layout: components["schemas"]["LayoutDoc"];
+            /** Tier */
+            tier: string;
+            /** Preview Id */
+            preview_id: string;
+        };
+        /** PublicationReceipt */
+        PublicationReceipt: {
+            /** Id */
+            id: string;
+        };
+        /** PublishInput */
+        PublishInput: {
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+            /** Revision */
+            revision: number;
+            /** Place */
+            place: string;
+            /**
+             * Branch
+             * @default
+             */
+            branch: string;
+            /** Floor */
+            floor: string;
+            /** Title */
+            title: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "cafe" | "party" | "banquet" | "other";
+            /** Purpose */
+            purpose: string;
+            /** Author */
+            author: string;
+            /** Preview Id */
+            preview_id: string;
+        };
+        /** PublishProp */
+        PublishProp: {
+            /** Base Revision */
+            base_revision: number;
+            /**
+             * Listed
+             * @default true
+             */
+            listed: boolean;
+            spec: components["schemas"]["TeamPropSpec"];
         };
         /** QualityCheck */
         QualityCheck: {
@@ -2577,6 +8853,197 @@ export interface components {
              */
             on_full: "balk" | "wait_outside";
         };
+        /** ReactionInput */
+        ReactionInput: {
+            /** Liked */
+            liked?: boolean | null;
+            /** Saved */
+            saved?: boolean | null;
+        };
+        /** ReactionOut */
+        ReactionOut: {
+            /** Likes */
+            likes: number;
+            /** Saved */
+            saved: boolean;
+            /** Liked */
+            liked: boolean;
+        };
+        /** RecentReview */
+        RecentReview: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approved" | "changes_requested";
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /** Option */
+            option?: ("a" | "b") | null;
+            /**
+             * Share Id
+             * Format: uuid
+             */
+            share_id: string;
+            /** Revision */
+            revision: number;
+            /** Reviewer */
+            reviewer: string;
+            /** Note */
+            note: string;
+            /** Scope */
+            scope?: components["schemas"]["FloorChoice"][];
+            /** Compared */
+            compared?: components["schemas"]["FloorChoice"][];
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+            /** Layout Name */
+            layout_name: string;
+            /** Venue Name */
+            venue_name: string;
+        };
+        /** ReceptionCaptureOut */
+        ReceptionCaptureOut: {
+            /**
+             * Event Date
+             * Format: date
+             */
+            event_date: string;
+            /** Utc Offset Minutes */
+            utc_offset_minutes: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "field" | "practice";
+            /** Stations */
+            stations: components["schemas"]["CaptureStation"][];
+            /** Samples */
+            samples: components["schemas"]["ReceptionSampleOut"][];
+        };
+        /** ReceptionMetric */
+        ReceptionMetric: {
+            /** Samples */
+            samples: number;
+            /** Observed */
+            observed: number | null;
+            /** Predicted */
+            predicted: number | null;
+            /** Error */
+            error: number | null;
+            /** Adjusted */
+            adjusted: number | null;
+            /** Adjusted Error */
+            adjusted_error: number | null;
+        };
+        /** ReceptionReport */
+        ReceptionReport: {
+            /** Stations */
+            stations: components["schemas"]["ReceptionStationReport"][];
+            /** Blind */
+            blind: boolean;
+            reception_rerun: components["schemas"]["BatchBrief"] | null;
+            /** Can Rerun */
+            can_rerun: boolean;
+            /** Stale */
+            stale: boolean;
+            /** Synthetic */
+            synthetic: boolean;
+            /** Run Count */
+            run_count: number;
+            /** Excluded Samples */
+            excluded_samples: number;
+            /** Reason */
+            reason: string | null;
+        };
+        /** ReceptionSampleOut */
+        ReceptionSampleOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            /** Version */
+            version: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "field" | "practice";
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+            /** Layout Revision */
+            layout_revision: number;
+            /** Station Id */
+            station_id: string;
+            /** Station Label */
+            station_label: string;
+            /**
+             * Arrived At
+             * Format: date-time
+             */
+            arrived_at: string;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Voided */
+            voided: boolean;
+        };
+        /** ReceptionSampleWrite */
+        ReceptionSampleWrite: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "field" | "practice";
+            /** Expected Version */
+            expected_version: number;
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+            /** Expected Layout Revision */
+            expected_layout_revision?: number | null;
+            /** Station Id */
+            station_id: string;
+            /**
+             * Arrived At
+             * Format: date-time
+             */
+            arrived_at: string;
+            /** Started At */
+            started_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /**
+             * Voided
+             * @default false
+             */
+            voided: boolean;
+        };
+        /** ReceptionStationReport */
+        ReceptionStationReport: {
+            /** Station Id */
+            station_id: string;
+            /** Label */
+            label: string;
+            arrival: components["schemas"]["ReceptionMetric"];
+            wait: components["schemas"]["ReceptionMetric"];
+            service: components["schemas"]["ReceptionMetric"];
+        };
         /** RectFootprint */
         RectFootprint: {
             /**
@@ -2600,6 +9067,315 @@ export interface components {
              */
             rotation_deg: number;
         };
+        /** RefinedPreview */
+        RefinedPreview: {
+            preview: components["schemas"]["PlacePreview"];
+            /** Added */
+            added: number;
+            /** Skipped */
+            skipped: number;
+        };
+        /** Refinement */
+        Refinement: {
+            sketch: components["schemas"]["PlaceSketch"];
+            /** Ceiling M */
+            ceiling_m?: number | null;
+            /** Wall Thickness M */
+            wall_thickness_m?: number | null;
+            observation?: components["schemas"]["PlaceSketch"] | null;
+            /** Region */
+            region?: [
+                [
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number
+                ]
+            ] | null;
+            /**
+             * Turn
+             * @default 0
+             * @enum {integer}
+             */
+            turn: 0 | 90 | 180 | 270;
+            /** Keepout */
+            keepout?: [
+                number,
+                number
+            ][][];
+        };
+        /** RegisteredIdentity */
+        RegisteredIdentity: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "workspace" | "local";
+            /** Email */
+            email?: string | null;
+            /** Active */
+            active?: string | null;
+            /**
+             * Workspaces
+             * @default []
+             */
+            workspaces: components["schemas"]["WorkspaceBrief"][];
+            /**
+             * Has Recovery Code
+             * @default false
+             */
+            has_recovery_code: boolean;
+            /**
+             * Mail Enabled
+             * @default false
+             */
+            mail_enabled: boolean;
+            /**
+             * Email Verified
+             * @default false
+             */
+            email_verified: boolean;
+            /**
+             * Private Beta
+             * @default false
+             */
+            private_beta: boolean;
+            /** Recovery Code */
+            recovery_code?: string | null;
+        };
+        /** Registration */
+        Registration: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+            /**
+             * Invite Token
+             * @default
+             */
+            invite_token: string;
+            /**
+             * Workspace Name
+             * @default
+             */
+            workspace_name: string;
+            /**
+             * Issue Recovery Code
+             * @default false
+             */
+            issue_recovery_code: boolean;
+            /**
+             * Email Code
+             * @default
+             */
+            email_code: string;
+        };
+        /**
+         * RehearsalBand
+         * @description 반복 실험 간 분포. 개인별 대기시간의 백분위와는 다르다.
+         */
+        RehearsalBand: {
+            /** Mean */
+            mean: number;
+            /** P10 */
+            p10: number;
+            /** P90 */
+            p90: number;
+        };
+        /** RehearsalBottleneck */
+        RehearsalBottleneck: {
+            /** Bbox */
+            bbox: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /** Occurrence Rate */
+            occurrence_rate: number;
+            delay_person_s: components["schemas"]["RehearsalBand"];
+        };
+        /** RehearsalMetrics */
+        RehearsalMetrics: {
+            event?: components["schemas"]["EventParticipation"] | null;
+            wait_s: components["schemas"]["RehearsalBand"];
+            entry_wait_s?: components["schemas"]["RehearsalBand"] | null;
+            queue_peak: components["schemas"]["RehearsalBand"];
+            density_pm2: components["schemas"]["RehearsalBand"];
+            bottleneck_count: components["schemas"]["RehearsalBand"];
+            exit_s: components["schemas"]["RehearsalBand"] | null;
+            reneged: components["schemas"]["RehearsalBand"];
+            /** Service Wait P90 S */
+            service_wait_p90_s: number | null;
+            /** Distance M */
+            distance_m: number | null;
+            /** Representative Seed */
+            representative_seed: number | null;
+            /** Paths */
+            paths: [
+                number,
+                number
+            ][][];
+            /** Bottlenecks */
+            bottlenecks: components["schemas"]["RehearsalBottleneck"][];
+            /** Needs More Runs */
+            needs_more_runs: boolean;
+        };
+        /** RehearsalOption */
+        RehearsalOption: {
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+            /** Revision */
+            revision: number;
+            /** Title */
+            title: string;
+            /** Seats */
+            seats: number;
+            /** Accessible */
+            accessible: number;
+            /** Cost */
+            cost: number;
+            /** Aisle M */
+            aisle_m: number | null;
+            /** Issues */
+            issues: string[];
+            plan: components["schemas"]["MapPlan"];
+            /**
+             * Status
+             * @default preview
+             * @enum {string}
+             */
+            status: "preview" | "queued" | "running" | "succeeded" | "failed" | "degraded";
+            /**
+             * Completed
+             * @default 0
+             */
+            completed: number;
+            /** Batch Id */
+            batch_id?: string | null;
+            /** Error */
+            error?: string | null;
+            metrics?: components["schemas"]["RehearsalMetrics"] | null;
+        };
+        /** RehearsalPin */
+        RehearsalPin: {
+            /** Fingerprint */
+            fingerprint: string;
+        };
+        /**
+         * RehearsalRanking
+         * @description 최소 좌석 수, 통로 등 운영 조건을 충족한 배치안의 공통 시드 비교.
+         */
+        RehearsalRanking: {
+            /** Recommended Id */
+            recommended_id: string | null;
+            /** Headline */
+            headline: string;
+            /** Paired Seeds */
+            paired_seeds: number;
+            /** Rows */
+            rows: components["schemas"]["ScoreRow"][];
+        };
+        /** RehearsalRequest */
+        RehearsalRequest: {
+            spec: components["schemas"]["RehearsalSpec"];
+            /** Fingerprint */
+            fingerprint: string;
+        };
+        /** RehearsalSpec */
+        RehearsalSpec: {
+            /** Layouts */
+            layouts: components["schemas"]["LayoutPin"][];
+            /** Participants */
+            participants: number;
+            /**
+             * Arrival Minutes
+             * @default 10
+             */
+            arrival_minutes: number;
+            /** Event Minutes */
+            event_minutes?: number;
+            /**
+             * Service Seconds
+             * @default 20
+             */
+            service_seconds: number;
+            /**
+             * Servers
+             * @default 2
+             */
+            servers: number;
+            /**
+             * Seat Target
+             * @default 0
+             */
+            seat_target: number;
+            /**
+             * Min Aisle M
+             * @default 0
+             */
+            min_aisle_m: number;
+            /** Room Id */
+            room_id?: string | null;
+            /** Route To */
+            route_to?: ("front" | "stage" | "counter") | null;
+            /**
+             * Priority
+             * @default balanced
+             * @enum {string}
+             */
+            priority: "balanced" | "flow" | "capacity" | "cost";
+            /** Budget Krw */
+            budget_krw?: number | null;
+        };
+        /** RehearsalStudy */
+        RehearsalStudy: {
+            spec: components["schemas"]["RehearsalSpec"];
+            /** Fingerprint */
+            fingerprint: string;
+            /** Check In */
+            check_in: [
+                number,
+                number
+            ];
+            /** Assumptions */
+            assumptions: string[];
+            /** Estimated Runs */
+            estimated_runs: number;
+            /**
+             * Repeats
+             * @default 3
+             */
+            repeats: number;
+            /**
+             * Seeds
+             * @default [
+             *       1001,
+             *       1002,
+             *       1003
+             *     ]
+             */
+            seeds: number[];
+            /**
+             * Stale
+             * @default false
+             */
+            stale: boolean;
+            /**
+             * Status
+             * @default preview
+             * @enum {string}
+             */
+            status: "preview" | "queued" | "running" | "succeeded" | "failed" | "degraded";
+            /** Options */
+            options: components["schemas"]["RehearsalOption"][];
+            ranking?: components["schemas"]["RehearsalRanking"] | null;
+        };
         /** RemoveStaff */
         RemoveStaff: {
             /**
@@ -2609,6 +9385,245 @@ export interface components {
             op: "remove_staff";
             /** Staff Id */
             staff_id: string;
+        };
+        /** RenameProject */
+        RenameProject: {
+            /** Expected Name */
+            expected_name: string;
+            /** Name */
+            name: string;
+        };
+        /** RenderStatus */
+        RenderStatus: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "unavailable" | "idle" | "running" | "ready" | "failed";
+            /** Detail */
+            detail?: string | null;
+            /** Legacy */
+            legacy?: boolean | null;
+        };
+        /** RentalApproval */
+        RentalApproval: {
+            /** Amount Krw */
+            amount_krw: number;
+            /** Order Id */
+            order_id: string;
+            /** Payment Key */
+            payment_key?: string | null;
+            /** Demo Result */
+            demo_result?: ("success" | "failure") | null;
+        };
+        /** RentalAttachment */
+        RentalAttachment: {
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+            /** Revision */
+            revision: number;
+            /** Preview Id */
+            preview_id: string;
+        };
+        /** RentalCheckout */
+        RentalCheckout: {
+            /** Amount Krw */
+            amount_krw: number;
+            /**
+             * Workspace Id
+             * Format: uuid
+             */
+            workspace_id: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "demo" | "test" | "live";
+            /** Order Id */
+            order_id: string;
+            /** Customer Key */
+            customer_key: string;
+            /** Client Key */
+            client_key: string;
+        };
+        /** RentalInquiry */
+        RentalInquiry: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /**
+             * Host Id
+             * Format: uuid
+             */
+            host_id: string;
+            /** Host Version */
+            host_version: number;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Guests */
+            guests: number;
+            /** Contact */
+            contact: string;
+            /** Message */
+            message: string;
+            /** Equipment */
+            equipment?: components["schemas"]["HostInventoryItem"][];
+            attachment?: components["schemas"]["RentalAttachment"] | null;
+        };
+        /** RentalPaymentRequest */
+        RentalPaymentRequest: {
+            /** Amount Krw */
+            amount_krw: number;
+        };
+        /** RentalPaymentResult */
+        RentalPaymentResult: {
+            /** Order Id */
+            order_id: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "demo" | "test" | "live";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "paid" | "failed" | "pending";
+        };
+        /** RentalReceipt */
+        RentalReceipt: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Incoming */
+            incoming: boolean;
+            /** Current */
+            current: boolean;
+            venue: components["schemas"]["RentalVenue"];
+            attachment: components["schemas"]["SharedRentalPlan"];
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Guests */
+            guests: number;
+            /** Contact */
+            contact: string;
+            /** Message */
+            message: string;
+            /** Equipment */
+            equipment: components["schemas"]["HostInventoryItem"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "requested" | "quoted" | "paying" | "paid" | "declined" | "cancelled";
+            /** Reply */
+            reply: string;
+            /** Amount Krw */
+            amount_krw: number | null;
+            /** Payment Mode */
+            payment_mode: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Paid At */
+            paid_at: string | null;
+        };
+        /** RentalReply */
+        RentalReply: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "quote" | "decline";
+            /** Message */
+            message: string;
+            /** Amount Krw */
+            amount_krw?: number | null;
+        };
+        /** RentalVenue */
+        RentalVenue: {
+            /** Place */
+            place: string;
+            /**
+             * Branch
+             * @default
+             */
+            branch: string;
+            /** Floor */
+            floor: string;
+            /** Business */
+            business: string;
+            /** Title */
+            title: string;
+            /** Revision */
+            revision: number;
+        };
+        /** RepeatObjects */
+        RepeatObjects: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "repeat_objects";
+            /** Ids */
+            ids: string[];
+            /** Key */
+            key: string;
+            /** Rows */
+            rows: number;
+            /** Columns */
+            columns: number;
+            /** Column Gap M */
+            column_gap_m: number;
+            /** Row Gap M */
+            row_gap_m: number;
+            /** Heading Deg */
+            heading_deg: number;
+            /**
+             * Row Side
+             * @default left
+             * @enum {string}
+             */
+            row_side: "left" | "right";
+        };
+        /** RepeatPosition */
+        RepeatPosition: {
+            /** Source Id */
+            source_id: string;
+            /** Row */
+            row: number;
+            /** Column */
+            column: number;
+        };
+        /** ReportInput */
+        ReportInput: {
+            /** Message */
+            message: string;
         };
         /** ReportOut */
         ReportOut: {
@@ -2641,6 +9656,21 @@ export interface components {
              * @default false
              */
             trivial: boolean;
+        };
+        /** ResetPassword */
+        ResetPassword: {
+            /** Email */
+            email: string;
+            /** Recovery Code */
+            recovery_code: string;
+            /** New Password */
+            new_password: string;
+            /**
+             * Method
+             * @default recovery
+             * @enum {string}
+             */
+            method: "recovery" | "email";
         };
         /** ReshapeArrival */
         ReshapeArrival: {
@@ -2699,6 +9729,91 @@ export interface components {
             /** Number */
             number: number;
         };
+        /** RetryPayment */
+        RetryPayment: {
+            /** Order Id */
+            order_id?: string | null;
+        };
+        /** ReviewInput */
+        ReviewInput: {
+            /**
+             * Submission Id
+             * Format: uuid
+             */
+            submission_id: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approved" | "changes_requested";
+            /** Option */
+            option?: ("a" | "b") | null;
+            /** Reviewer */
+            reviewer: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** ReviewIssue */
+        ReviewIssue: {
+            /** Code */
+            code: string;
+            /** Severity */
+            severity: string;
+            /** Message */
+            message: string;
+        };
+        /** ReviewReceipt */
+        ReviewReceipt: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approved" | "changes_requested";
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /** Option */
+            option?: ("a" | "b") | null;
+        };
+        /** ReviewReport */
+        ReviewReport: {
+            /** Blocked */
+            blocked: boolean;
+            /** Issues */
+            issues: components["schemas"]["ReviewIssue"][];
+        };
+        /** RoomFinishes */
+        RoomFinishes: {
+            /** Floor Finish */
+            floor_finish?: ("oak" | "walnut" | "stone" | "concrete" | "plaster" | "sand") | null;
+            /** Wall Finish */
+            wall_finish?: ("oak" | "walnut" | "stone" | "concrete" | "plaster" | "sand") | null;
+            /** Ceiling Finish */
+            ceiling_finish?: ("oak" | "walnut" | "stone" | "concrete" | "plaster" | "sand") | null;
+        };
+        /** RoomInterior */
+        RoomInterior: {
+            /** Floor Finish */
+            floor_finish?: ("oak" | "walnut" | "stone" | "concrete" | "plaster" | "sand") | null;
+            /** Wall Finish */
+            wall_finish?: ("oak" | "walnut" | "stone" | "concrete" | "plaster" | "sand") | null;
+            /** Ceiling Finish */
+            ceiling_finish?: ("oak" | "walnut" | "stone" | "concrete" | "plaster" | "sand") | null;
+            /**
+             * Style
+             * @enum {string}
+             */
+            style: "natural" | "modern" | "lounge" | "gallery";
+            /** Brightness Pct */
+            brightness_pct: number;
+            /** Temperature K */
+            temperature_k: number;
+        };
         /** RotateObject */
         RotateObject: {
             /**
@@ -2717,6 +9832,13 @@ export interface components {
             target: string;
             /** Width M */
             width_m: number;
+        };
+        /** RunBudgetChange */
+        RunBudgetChange: {
+            /** Previous Runs */
+            previous_runs: number | null;
+            /** Limit Runs */
+            limit_runs: number | null;
         };
         /** RunOut */
         RunOut: {
@@ -2785,7 +9907,89 @@ export interface components {
             /** Name */
             name: string;
             /** Ops */
-            ops: (components["schemas"]["ScaleParticipants"] | components["schemas"]["ReshapeArrival"] | components["schemas"]["ConcentrateDeparture"] | components["schemas"]["SetVisitProbability"] | components["schemas"]["ScaleServiceTime"] | components["schemas"]["CloseOpening"] | components["schemas"]["SetArrivalBins"] | components["schemas"]["SetServiceTime"])[];
+            ops: (components["schemas"]["ScaleParticipants"] | components["schemas"]["AddServiceStaff"] | components["schemas"]["ReshapeArrival"] | components["schemas"]["ConcentrateDeparture"] | components["schemas"]["SetVisitProbability"] | components["schemas"]["ScaleServiceTime"] | components["schemas"]["CloseOpening"] | components["schemas"]["SetArrivalBins"] | components["schemas"]["SetServiceTime"])[];
+        };
+        /** ScoreRow */
+        ScoreRow: {
+            /** Id */
+            id: string;
+            /** Score */
+            score: number | null;
+            /** Eligible */
+            eligible: boolean;
+            /** Reasons */
+            reasons: string[];
+            /** Wait S */
+            wait_s: number | null;
+            /** Density */
+            density: number | null;
+            /** Reneged */
+            reneged: number | null;
+        };
+        /** SearchInput */
+        SearchInput: {
+            /** Query */
+            query: string;
+        };
+        /** SeatAccess */
+        SeatAccess: {
+            /** Entry Id */
+            entry_id: string | null;
+            /** Diameter M */
+            diameter_m: number;
+            /** Reachable */
+            reachable: number;
+            /** Blocked */
+            blocked: number;
+            /** Unassessed */
+            unassessed: number;
+            /** Rows */
+            rows: components["schemas"]["SeatRowAccess"][];
+        };
+        /** SeatCircle */
+        SeatCircle: {
+            /** Center */
+            center: [
+                number,
+                number
+            ];
+            /** Radius M */
+            radius_m: number;
+            /** First Deg */
+            first_deg: number;
+        };
+        /** SeatRowAccess */
+        SeatRowAccess: {
+            /** Object Id */
+            object_id: string;
+            /** Seats */
+            seats: number;
+            /** Edge Index */
+            edge_index: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "measured" | "edge_needed" | "placement_needed" | "entry_needed" | "first_seat_needed";
+            /** Reachable */
+            reachable?: number | null;
+            /** Reachable Ranges */
+            reachable_ranges?: [
+                number,
+                number
+            ][];
+            /** Approach Line */
+            approach_line?: [
+                [
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number
+                ]
+            ] | null;
+            approach_circle?: components["schemas"]["SeatCircle"] | null;
         };
         /** ServersService */
         ServersService: {
@@ -2856,6 +10060,24 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** SetAislePath */
+        SetAislePath: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "set_aisle_path";
+            path: components["schemas"]["AislePath"];
+        };
+        /** SetAppearance */
+        SetAppearance: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "set_appearance";
+            appearance: components["schemas"]["LayoutAppearance"] | null;
+        };
         /**
          * SetArrivalBins
          * @description 실측 입장 곡선으로 바꿉니다. 참가자 수와 퇴장 인원도 그 합계에 맞춥니다.
@@ -2914,6 +10136,25 @@ export interface components {
             /** Distribution */
             distribution: components["schemas"]["FixedDist"] | components["schemas"]["TriangularDist"] | components["schemas"]["NormalDist"] | components["schemas"]["ExponentialDist"];
         };
+        /** SetSightline */
+        SetSightline: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "set_sightline";
+            sightline: components["schemas"]["Sightline"];
+        };
+        /** SetTour */
+        SetTour: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "set_tour";
+            /** Stops */
+            stops: components["schemas"]["TourStop"][];
+        };
         /** SetVisitProbability */
         SetVisitProbability: {
             /**
@@ -2926,12 +10167,431 @@ export interface components {
             /** Value */
             value: number;
         };
+        /** ShareBrief */
+        ShareBrief: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Revision */
+            revision: number;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Allow Review */
+            allow_review: boolean;
+            /**
+             * Includes Cad Reference
+             * @default false
+             */
+            includes_cad_reference: boolean;
+            /**
+             * Has Panorama
+             * @default false
+             */
+            has_panorama: boolean;
+            /**
+             * Has Render
+             * @default false
+             */
+            has_render: boolean;
+            /**
+             * Has Rehearsal
+             * @default false
+             */
+            has_rehearsal: boolean;
+            /** Scope */
+            scope?: components["schemas"]["FloorChoice"][];
+            alternative?: components["schemas"]["FloorChoice"] | null;
+        };
+        /** ShareRequest */
+        ShareRequest: {
+            /** Revision */
+            revision: number;
+            /**
+             * Days
+             * @default 7
+             */
+            days: number;
+            /**
+             * Allow Review
+             * @default false
+             */
+            allow_review: boolean;
+            /**
+             * Include Cad Reference
+             * @default false
+             */
+            include_cad_reference: boolean;
+            /**
+             * Include Panorama
+             * @default false
+             */
+            include_panorama: boolean;
+            /**
+             * Include Render
+             * @default false
+             */
+            include_render: boolean;
+            rehearsal?: components["schemas"]["RehearsalPin"] | null;
+            draft_review?: components["schemas"]["DraftReviewPin"] | null;
+            /** Additional Layouts */
+            additional_layouts?: components["schemas"]["LayoutPin"][];
+            alternative?: components["schemas"]["LayoutPin"] | null;
+            /** Booking Version */
+            booking_version?: number | null;
+        };
+        /** SharedBuilding */
+        SharedBuilding: {
+            /** Venue Name */
+            venue_name?: string | null;
+            /** Flights */
+            flights: components["schemas"]["Flight"][];
+            /** Additional Floors */
+            additional_floors: components["schemas"]["SharedFloor"][];
+        };
+        /** SharedDraftReview */
+        SharedDraftReview: {
+            /** Fingerprint */
+            fingerprint: string;
+            /** Participants */
+            participants: number;
+            /** Seat Target */
+            seat_target: number;
+            /** Aisle M */
+            aisle_m: number;
+            /** Route */
+            route: string;
+            /** Rows */
+            rows: components["schemas"]["DraftRow"][];
+            /** Recommended Index */
+            recommended_index: number | null;
+            /** Headline */
+            headline: string;
+            /** Selected Index */
+            selected_index: number;
+        };
+        /** SharedFloor */
+        SharedFloor: {
+            /** Name */
+            name: string;
+            /** Revision */
+            revision: number;
+            layout: components["schemas"]["LayoutDoc"];
+            walkthrough: components["schemas"]["WalkthroughDoc"];
+            /** Catalog */
+            catalog: components["schemas"]["FrozenProp"][];
+            floor?: components["schemas"]["Floor"] | null;
+            report?: components["schemas"]["LayoutReport"] | null;
+            /** Inventory Models */
+            inventory_models?: {
+                [key: string]: string;
+            };
+            /** Prop Specs */
+            prop_specs?: {
+                [key: string]: components["schemas"]["InstallationProp"];
+            };
+        };
+        /** SharedRehearsal */
+        SharedRehearsal: {
+            spec: components["schemas"]["SharedRehearsalSpec"];
+            /** Repeats */
+            repeats: number;
+            /** Check In */
+            check_in: [
+                number,
+                number
+            ];
+            /** Assumptions */
+            assumptions: string[];
+            /** Options */
+            options: components["schemas"]["SharedRehearsalOption"][];
+            /** Selected Index */
+            selected_index: number;
+            /** Recommended Index */
+            recommended_index: number | null;
+            /** Headline */
+            headline: string;
+            /** Paired Seeds */
+            paired_seeds: number;
+        };
+        /** SharedRehearsalOption */
+        SharedRehearsalOption: {
+            /** Title */
+            title: string;
+            /** Revision */
+            revision: number;
+            /** Seats */
+            seats: number;
+            /** Accessible */
+            accessible: number;
+            /** Aisle M */
+            aisle_m: number | null;
+            plan: components["schemas"]["MapPlan"];
+            metrics: components["schemas"]["RehearsalMetrics"];
+            /** Score */
+            score: number | null;
+            /** Eligible */
+            eligible: boolean;
+            /** Reasons */
+            reasons: string[];
+            /** Issues */
+            issues: string[];
+        };
+        /** SharedRehearsalSpec */
+        SharedRehearsalSpec: {
+            /** Participants */
+            participants: number;
+            /** Arrival Minutes */
+            arrival_minutes: number;
+            /** Event Minutes */
+            event_minutes?: number;
+            /** Service Seconds */
+            service_seconds: number;
+            /** Servers */
+            servers: number;
+            /** Seat Target */
+            seat_target: number;
+            /** Min Aisle M */
+            min_aisle_m: number;
+            /** Route To */
+            route_to?: ("front" | "stage" | "counter") | null;
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "balanced" | "flow" | "capacity" | "cost";
+        };
+        /** SharedRentalPlan */
+        SharedRentalPlan: {
+            geometry: components["schemas"]["VenueGeometry"];
+            layout: components["schemas"]["LayoutDoc"];
+            /** Tier */
+            tier: string;
+            /** Revision */
+            revision: number;
+            /** Custom */
+            custom: boolean;
+        };
+        /** SharedView */
+        SharedView: {
+            /** Name */
+            name: string;
+            /** Revision */
+            revision: number;
+            layout: components["schemas"]["LayoutDoc"];
+            walkthrough: components["schemas"]["WalkthroughDoc"];
+            /** Catalog */
+            catalog: components["schemas"]["FrozenProp"][];
+            floor?: components["schemas"]["Floor"] | null;
+            report?: components["schemas"]["LayoutReport"] | null;
+            /** Inventory Models */
+            inventory_models?: {
+                [key: string]: string;
+            };
+            /** Prop Specs */
+            prop_specs?: {
+                [key: string]: components["schemas"]["InstallationProp"];
+            };
+            /**
+             * Has Panorama
+             * @default false
+             */
+            has_panorama: boolean;
+            /**
+             * Has Render
+             * @default false
+             */
+            has_render: boolean;
+            rehearsal?: components["schemas"]["SharedRehearsal"] | null;
+            draft_review?: components["schemas"]["SharedDraftReview"] | null;
+            /** Supply */
+            supply?: components["schemas"]["SupplyLine"][];
+            /** Supply Basis */
+            supply_basis?: "booking_window" | null;
+            /** Supply As Of */
+            supply_as_of?: string | null;
+            /**
+             * Allow Review
+             * @default false
+             */
+            allow_review: boolean;
+            receipt?: components["schemas"]["ReviewReceipt"] | null;
+            building?: components["schemas"]["SharedBuilding"] | null;
+            comparison?: components["schemas"]["ProposalComparison"] | null;
+            /** Room Glb */
+            room_glb?: string | null;
+        };
+        /** SheetCounter */
+        SheetCounter: {
+            /** Station */
+            station: string;
+            /** Units */
+            units: number;
+            /** Previous Units */
+            previous_units: number;
+        };
+        /** SheetMetrics */
+        SheetMetrics: {
+            /** Wait S */
+            wait_s: number | null;
+            /** Queue Peak */
+            queue_peak: number | null;
+            /** Density */
+            density: number | null;
+        };
+        /** SheetMove */
+        SheetMove: {
+            /** Object Id */
+            object_id: string;
+            /** Label */
+            label: string;
+            /** From M */
+            from_m: [
+                number,
+                number
+            ];
+            /** To M */
+            to_m: [
+                number,
+                number
+            ];
+        };
+        /** SheetShift */
+        SheetShift: {
+            /** Role */
+            role: string;
+            /** Station */
+            station: string;
+            /** Start */
+            start: string;
+            /** End */
+            end: string;
+            /** Count */
+            count: number;
+        };
         /** Shift */
         Shift: {
             /** Start */
             start: string;
             /** End */
             end: string;
+        };
+        /** SightPoint */
+        SightPoint: {
+            /** Object Id */
+            object_id: string;
+            /** Height M */
+            height_m: number;
+            /**
+             * Offset M
+             * @default [
+             *       0,
+             *       0
+             *     ]
+             */
+            offset_m: [
+                number,
+                number
+            ];
+        };
+        /** SightResult */
+        SightResult: {
+            /** Id */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "clear" | "blocked" | "unassessed";
+            /** Observer */
+            observer?: [
+                number,
+                number,
+                number
+            ] | null;
+            /** Target */
+            target?: [
+                number,
+                number,
+                number
+            ] | null;
+            /** Distance M */
+            distance_m?: number | null;
+            /** Contact */
+            contact?: [
+                number,
+                number,
+                number
+            ] | null;
+            /** Blocker */
+            blocker?: string | null;
+            /** Blocker Id */
+            blocker_id?: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** Sightline */
+        Sightline: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            observer: components["schemas"]["SightPoint"];
+            target: components["schemas"]["SightPoint"];
+        };
+        /** SimulationUsage */
+        SimulationUsage: {
+            /** Workspace Id */
+            workspace_id: string | null;
+            /** Month */
+            month: string;
+            /** Completed */
+            completed: number;
+            /** Reserved */
+            reserved: number;
+            /** Failed */
+            failed: number;
+            /** Skipped */
+            skipped: number;
+            /** Completed Wall Seconds */
+            completed_wall_seconds: number;
+            /** Team Limit */
+            team_limit: number | null;
+            /** Service Limit */
+            service_limit: number | null;
+            /** Plan Limit */
+            plan_limit: number | null;
+            /** Limit */
+            limit: number | null;
+            /** Remaining */
+            remaining: number | null;
+        };
+        /** SiteSurveyDraft */
+        SiteSurveyDraft: {
+            /** Points */
+            points: [
+                number,
+                number,
+                number
+            ][];
+            /** Boundary Indices */
+            boundary_indices: number[];
+            frame?: components["schemas"]["SurveyInputFrame"] | null;
+        };
+        /** SiteSurveyPreview */
+        SiteSurveyPreview: {
+            /** Boundary */
+            boundary: [
+                number,
+                number
+            ][];
+            survey: components["schemas"]["TerrainSurvey"];
+            /** Area M2 */
+            area_m2: number;
         };
         /** Space */
         Space: {
@@ -2976,13 +10636,61 @@ export interface components {
             ];
             shift: components["schemas"]["Shift"];
         };
-        /** StudioOut */
-        StudioOut: {
+        /** StartOperationsStudy */
+        StartOperationsStudy: {
+            /** Fingerprint */
+            fingerprint: string;
+        };
+        /** StartOptimization */
+        StartOptimization: {
+            spec: components["schemas"]["OptimizationSpec"];
+            /** Fingerprint */
+            fingerprint: string;
+        };
+        /** StartedProject */
+        StartedProject: {
             /**
-             * Event Id
+             * Venue Id
              * Format: uuid
              */
-            event_id: string;
+            venue_id: string;
+            /**
+             * Venue Version Id
+             * Format: uuid
+             */
+            venue_version_id: string;
+            /**
+             * Layout Id
+             * Format: uuid
+             */
+            layout_id: string;
+        };
+        /** StockLine */
+        StockLine: {
+            /** Label */
+            label: string;
+            /** Quantity */
+            quantity: number | null;
+            /** Revision */
+            revision: number;
+            /** Model Key */
+            model_key: string;
+            /** Required */
+            required: number;
+        };
+        /** StockValue */
+        StockValue: {
+            /** Label */
+            label: string;
+            /** Quantity */
+            quantity: number | null;
+            /** Revision */
+            revision: number;
+        };
+        /** StudioOut */
+        StudioOut: {
+            /** Event Id */
+            event_id: string | null;
             /**
              * Layout Id
              * Format: uuid
@@ -2990,6 +10698,101 @@ export interface components {
             layout_id: string;
             /** Created */
             created: boolean;
+        };
+        /** SubscriptionStatus */
+        SubscriptionStatus: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "off" | "test" | "live";
+            offer: components["schemas"]["PlanTerms"] | null;
+            /** Free Storage Bytes */
+            free_storage_bytes: number | null;
+            /** Free Monthly Runs */
+            free_monthly_runs: number | null;
+            billing: components["schemas"]["BillingView"];
+            effective_plan: components["schemas"]["PlanTerms"] | null;
+        };
+        /** SuggestionInput */
+        SuggestionInput: {
+            /** Message */
+            message: string;
+            change?: components["schemas"]["Change"] | null;
+        };
+        /** SupplyLine */
+        SupplyLine: {
+            /** Label */
+            label: string;
+            /** Required */
+            required: number;
+            /** Shortfall */
+            shortfall: number;
+        };
+        /** SurveyDraft */
+        SurveyDraft: {
+            /** Boundary */
+            boundary: [
+                number,
+                number
+            ][];
+            /** Points */
+            points: [
+                number,
+                number,
+                number
+            ][];
+            frame?: components["schemas"]["SurveyInputFrame"] | null;
+        };
+        /** SurveyInputFrame */
+        SurveyInputFrame: {
+            /**
+             * Crs
+             * @enum {string}
+             */
+            crs: "EPSG:5179" | "EPSG:5186" | "EPSG:4326";
+            reference: components["schemas"]["SurveyReference"];
+        };
+        /** SurveyPreview */
+        SurveyPreview: {
+            /** Points */
+            points: [
+                number,
+                number,
+                number
+            ][];
+            /** Faces */
+            faces: [
+                number,
+                number,
+                number
+            ][];
+            /** Max Corner Adjustment M */
+            max_corner_adjustment_m?: number | null;
+            /** Max Edge Adjustment M */
+            max_edge_adjustment_m?: number | null;
+        };
+        /** SurveyReference */
+        SurveyReference: {
+            /**
+             * Crs
+             * @enum {string}
+             */
+            crs: "EPSG:5179" | "EPSG:5186" | "EPSG:4326";
+            /** Anchor */
+            anchor: [
+                number,
+                number
+            ];
+            /** Local M */
+            local_m: [
+                number,
+                number
+            ];
+            /** Rotation Deg */
+            rotation_deg: number;
         };
         /** Swing */
         Swing: {
@@ -3009,12 +10812,317 @@ export interface components {
              */
             leaves: number;
         };
+        /** SwingContact */
+        SwingContact: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "object" | "fixed" | "column" | "platform" | "overhead";
+            /** Ref */
+            ref: string;
+            /** Label */
+            label: string;
+            /** Angle Deg */
+            angle_deg: number;
+        };
+        /** SwingLeaf */
+        SwingLeaf: {
+            /** Hinge */
+            hinge: [
+                number,
+                number
+            ];
+            /** Closed Tip */
+            closed_tip: [
+                number,
+                number
+            ];
+            /** Open Tip */
+            open_tip: [
+                number,
+                number
+            ];
+            /** Contacts */
+            contacts: components["schemas"]["SwingContact"][];
+        };
+        /** TeamMember */
+        TeamMember: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Email */
+            email: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "editor" | "viewer";
+        };
+        /** TeamProp */
+        TeamProp: {
+            /**
+             * Source Asset Id
+             * Format: uuid
+             */
+            source_asset_id: string;
+            /** Revision */
+            revision: number;
+            /** Listed */
+            listed: boolean;
+            spec: components["schemas"]["TeamPropSpec"];
+        };
+        /** TeamPropSpec */
+        TeamPropSpec: {
+            /** Name */
+            name: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "seating" | "tables" | "program" | "entry" | "decor";
+            /**
+             * Shape
+             * @enum {string}
+             */
+            shape: "rect" | "circle";
+            /** Width M */
+            width_m: number;
+            /** Depth M */
+            depth_m: number;
+            /** Height M */
+            height_m: number;
+            /** Seat Count */
+            seat_count?: number | null;
+            /** Seat Access Edge */
+            seat_access_edge?: number | null;
+            /**
+             * Blocks Walking
+             * @default true
+             */
+            blocks_walking: boolean;
+            /** Measurement Basis */
+            measurement_basis?: ("site" | "manufacturer" | "design") | null;
+            /** Measurement Note */
+            measurement_note?: string | null;
+            /** Model Credit */
+            model_credit?: string | null;
+            /**
+             * Customer Model
+             * @default include
+             * @enum {string}
+             */
+            customer_model: "include" | "footprint";
+        };
+        /** TeamReview */
+        TeamReview: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approved" | "changes_requested";
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /** Option */
+            option?: ("a" | "b") | null;
+            /**
+             * Share Id
+             * Format: uuid
+             */
+            share_id: string;
+            /** Revision */
+            revision: number;
+            /** Reviewer */
+            reviewer: string;
+            /** Note */
+            note: string;
+            /** Scope */
+            scope?: components["schemas"]["FloorChoice"][];
+            /** Compared */
+            compared?: components["schemas"]["FloorChoice"][];
+        };
+        /** TeamRole */
+        TeamRole: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "editor" | "viewer";
+        };
+        /** TerrainSurvey */
+        TerrainSurvey: {
+            /** Points */
+            points: [
+                number,
+                number,
+                number
+            ][];
+            /** Faces */
+            faces: [
+                number,
+                number,
+                number
+            ][];
+        };
         /** TimeWindow */
         TimeWindow: {
             /** Start */
             start: string;
             /** End */
             end: string;
+        };
+        /** TourFloor */
+        TourFloor: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Elevation M */
+            elevation_m: number;
+            walk: components["schemas"]["WalkthroughDoc"];
+            layout: components["schemas"]["LayoutDoc"];
+            /** Layout Name */
+            layout_name?: string | null;
+            /** Layout Revision */
+            layout_revision?: number | null;
+        };
+        /** TourFrame */
+        TourFrame: {
+            point: components["schemas"]["TourPoint"];
+            /** Time */
+            time: number;
+            /** Heading */
+            heading: number;
+            /** Pitch */
+            pitch: number;
+            /** Cut */
+            cut?: boolean;
+            /** Mark */
+            mark?: boolean;
+        };
+        /** TourLibrary */
+        TourLibrary: {
+            /**
+             * Actor
+             * Format: uuid
+             */
+            actor: string;
+            /** Can Edit */
+            can_edit: boolean;
+            mine: components["schemas"]["TourRecord"] | null;
+            /** Team */
+            team: components["schemas"]["TourRecord"][];
+        };
+        /** TourPath */
+        TourPath: {
+            /** Duration */
+            duration: number;
+            /** Frames */
+            frames: components["schemas"]["TourFrame"][];
+        };
+        /** TourPoint */
+        TourPoint: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Height */
+            height: number;
+            /** Level */
+            level: number;
+            /** Stairprogress */
+            stairProgress?: number | null;
+            /** Pathheading */
+            pathHeading?: number | null;
+        };
+        /** TourRecord */
+        TourRecord: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Author */
+            author: string;
+            /** Revision */
+            revision: number;
+            path: components["schemas"]["TourPath"];
+            /** Shared */
+            shared: boolean;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** TourStop */
+        TourStop: {
+            /** Label */
+            label: string;
+            /** Pos */
+            pos: [
+                number,
+                number
+            ];
+            /** Heading Deg */
+            heading_deg: number;
+            /** Pitch Deg */
+            pitch_deg: number;
+        };
+        /** TourWrite */
+        TourWrite: {
+            /**
+             * Actor
+             * Format: uuid
+             */
+            actor: string;
+            /** Expected Revision */
+            expected_revision: number;
+            path: components["schemas"]["TourPath"];
+            /** Shared */
+            shared: boolean;
+        };
+        /** TrialControl */
+        TrialControl: {
+            /** Label */
+            label: string;
+            /**
+             * Minimum Cm
+             * @default 0
+             */
+            minimum_cm: number;
+            /** Maximum Cm */
+            maximum_cm: number;
+            /** Step Cm */
+            step_cm: number;
+            /**
+             * Initial Cm
+             * @default 0
+             */
+            initial_cm: number;
+            /** Object Ids */
+            object_ids: string[];
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "aisle" | "distance" | "visible";
+            /** Metric Label */
+            metric_label: string;
+            /** Measurement Id */
+            measurement_id?: string | null;
+        };
+        /** TrialFloor */
+        TrialFloor: {
+            /** Floor Id */
+            floor_id: string;
+            /** Floor Name */
+            floor_name: string;
         };
         /** TriangularDist */
         TriangularDist: {
@@ -3099,6 +11207,14 @@ export interface components {
             label?: string | null;
             /** Height M */
             height_m?: number | null;
+            /** Support Zone Id */
+            support_zone_id?: string | null;
+            /** Mount Offset M */
+            mount_offset_m?: number | null;
+            /** Seat Count */
+            seat_count?: number | null;
+            /** Seat Access Edge */
+            seat_access_edge?: number | null;
             /** Blocks Walking */
             blocks_walking?: boolean | null;
             /** Tags */
@@ -3107,8 +11223,11 @@ export interface components {
             model_preset?: string | null;
             /** Color */
             color?: string | null;
+            furniture_design?: components["schemas"]["FurnitureDesign"] | null;
             /** Model Asset Id */
             model_asset_id?: string | null;
+            /** Video Url */
+            video_url?: string | null;
         };
         /** UpdateService */
         UpdateService: {
@@ -3140,6 +11259,18 @@ export interface components {
                 number,
                 number
             ][] | null;
+        };
+        /** UploadCapacity */
+        UploadCapacity: {
+            /** Remaining Bytes */
+            remaining_bytes: number | null;
+            /** File Limit Bytes */
+            file_limit_bytes: number;
+        };
+        /** UseProp */
+        UseProp: {
+            /** Revision */
+            revision: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -3178,6 +11309,10 @@ export interface components {
         };
         /** VenueCreate */
         VenueCreate: {
+            /** Expected Workspace Id */
+            expected_workspace_id?: string | null;
+            /** Request Id */
+            request_id?: string | null;
             /** Name */
             name: string;
             /** Venue Type */
@@ -3257,6 +11392,11 @@ export interface components {
             /** Assets */
             assets: components["schemas"]["AssetOut"][];
         };
+        /** VerifyAddress */
+        VerifyAddress: {
+            /** Email Code */
+            email_code: string;
+        };
         /** VersionBrief */
         VersionBrief: {
             /**
@@ -3283,6 +11423,10 @@ export interface components {
         };
         /** VersionOut */
         VersionOut: {
+            /** Unbuilt Floor Ids */
+            unbuilt_floor_ids: string[];
+            /** Vertical Links */
+            vertical_links: components["schemas"]["VerticalLink"][];
             /**
              * Id
              * Format: uuid
@@ -3302,6 +11446,8 @@ export interface components {
             /** Parent Version Id */
             parent_version_id: string | null;
             geometry: components["schemas"]["VenueGeometry"];
+            /** Floors */
+            floors: components["schemas"]["FloorBrief"][];
             editor: components["schemas"]["EditorState"];
             /** Measurements */
             measurements: components["schemas"]["MeasurementInput"][];
@@ -3335,6 +11481,16 @@ export interface components {
              * @enum {string}
              */
             source: "measured" | "observed" | "drawing" | "estimated" | "default";
+            /** From Pos */
+            from_pos?: [
+                number,
+                number
+            ] | null;
+            /** To Pos */
+            to_pos?: [
+                number,
+                number
+            ] | null;
         };
         /** WalkBounds */
         WalkBounds: {
@@ -3387,12 +11543,110 @@ export interface components {
             bounds: components["schemas"]["WalkBounds"];
             /** Geometry Sha256 */
             geometry_sha256: string;
+            /** Object Bases M */
+            object_bases_m?: {
+                [key: string]: number;
+            };
+            /** Walk Levels */
+            walk_levels?: components["schemas"]["FloorZone"][];
+            /** Closed Doors */
+            closed_doors?: components["schemas"]["ClosedDoorPanel"][];
         };
         /** WalkthroughOut */
         WalkthroughOut: {
             /** Revision */
             revision: number;
             walkthrough: components["schemas"]["WalkthroughDoc"];
+        };
+        /** WorksheetOut */
+        WorksheetOut: {
+            /**
+             * Actor
+             * Format: uuid
+             */
+            actor: string;
+            /** Can Edit */
+            can_edit: boolean;
+            /** Revision */
+            revision: number;
+            /** Values */
+            values: {
+                [key: string]: string;
+            };
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** WorksheetWrite */
+        WorksheetWrite: {
+            /**
+             * Actor
+             * Format: uuid
+             */
+            actor: string;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Values */
+            values: {
+                [key: string]: string;
+            };
+        };
+        /** WorkspaceBrief */
+        WorkspaceBrief: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Role */
+            role: string;
+        };
+        /** WorkspaceUsage */
+        WorkspaceUsage: {
+            /** Workspace Id */
+            workspace_id: string;
+            /** Source Bytes */
+            source_bytes: number;
+            /** Source Files */
+            source_files: number;
+            /** Missing Sizes */
+            missing_sizes: number;
+            /** By Kind */
+            by_kind: {
+                [key: string]: number;
+            };
+            /** Team Limit Bytes */
+            team_limit_bytes: number | null;
+            /** Service Limit Bytes */
+            service_limit_bytes: number | null;
+            /** Plan Limit Bytes */
+            plan_limit_bytes: number | null;
+            /** Limit Bytes */
+            limit_bytes: number | null;
+            /** Venue Files Bytes */
+            venue_files_bytes: number;
+            /** Share Files Bytes */
+            share_files_bytes: number;
+            /** Simulation Files Bytes */
+            simulation_files_bytes: number;
+        };
+        /** YardItem */
+        YardItem: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "chair" | "table" | "sofa" | "bench" | "plant";
+            /** Center */
+            center: [
+                number,
+                number
+            ];
+            /** Angle */
+            angle: number;
         };
         /**
          * Zone
@@ -3440,6 +11694,1887 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    public_billing_offer_v1_billing_offer_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingOffer"];
+                };
+            };
+        };
+    };
+    workspace_subscription_v1_account_workspaces__workspace_id__subscription_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    subscription_checkout_v1_account_workspaces__workspace_id__subscription_checkout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckoutConsent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    subscription_confirm_v1_account_workspaces__workspace_id__subscription_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmCard"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    subscription_renewal_v1_account_workspaces__workspace_id__subscription_renewal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeRenewal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    subscription_verify_v1_account_workspaces__workspace_id__subscription_verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentOrder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    subscription_retry_v1_account_workspaces__workspace_id__subscription_retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RetryPayment"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_upload_budget_v1_account_workspaces__workspace_id__upload_budget_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_simulation_budget_v1_account_workspaces__workspace_id__simulation_budget_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunBudgetChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    members_v1_account_workspaces__workspace_id__members_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMember"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_member_v1_account_workspaces__workspace_id__members__member_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_member_role_v1_account_workspaces__workspace_id__members__member_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamRole"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    account_v1_account_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Identity"];
+                };
+            };
+        };
+    };
+    request_email_code_v1_account_email_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_email_v1_account_verify_email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyAddress"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Identity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    signup_v1_account_register_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Registration"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredIdentity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    login_v1_account_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Credentials"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Identity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_recovery_code_v1_account_recovery_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmPassword"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedRecoveryCode"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_password_v1_account_reset_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPassword"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    logout_v1_account_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    select_workspace_v1_account_workspaces__workspace_id__select_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Identity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pending_invitations_v1_account_workspaces__workspace_id__invitations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingInvitation"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_invitation_v1_account_workspaces__workspace_id__invitations__invitation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    invite_v1_account_invitations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_v1_account_invitations_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptInvitation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Identity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_external_access_v1_studio_external_access_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalAccessBrief"][];
+                };
+            };
+        };
+    };
+    issue_external_access_v1_studio_external_access_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalAccessCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalAccessIssued"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_external_access_v1_studio_external_access__grant_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                grant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_external_layouts_v1_external_layouts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    inspect_external_layout_v1_external_inspect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutRef"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_external_layouts_v1_external_compare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompareInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_external_changes_v1_external_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    propose_external_changes_v1_external_proposals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    external_status_v1_external_proposals__request_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pending_external_proposals_v1_studio_external_access__grant_id__proposals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                grant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalProposalOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_external_proposal_v1_studio_external_access__grant_id__proposals__proposal_id___decision__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                grant_id: string;
+                proposal_id: string;
+                decision: "approve" | "reject";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalDecisionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    browse_v1_collections_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                category?: ("cafe" | "party" | "banquet" | "other") | null;
+                place_key?: string | null;
+                saved?: boolean;
+                liked?: boolean;
+                official_only?: boolean;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    availability_v1_collections_availability_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvailabilityInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    collection_detail_v1_collections__entry_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    react_v1_collections__entry_id__reaction_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReactionInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReactionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    copy_public_layout_v1_collections__entry_id__copy_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_duplicate_v1_collections__entry_id__reports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_v1_collections__entry_id__suggestions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestionInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publication_preview_v1_studio_publications_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_publications_v1_studio_publications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPublication"][];
+                };
+            };
+        };
+    };
+    publish_v1_studio_publications_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_v1_studio_publications__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_location_v1_studio_publications__entry_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicLocation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_note_v1_studio_publications__entry_id__notes__note_id___decision__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+                note_id: string;
+                decision: "accept" | "reject";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    host_desk_v1_hosts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostDesk"];
+                };
+            };
+        };
+    };
+    apply_host_v1_hosts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostApplication"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_host_v1_hosts__host_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                host_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_host_v1_hosts__host_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                host_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostReview"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inbox_v1_rentals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RentalReceipt"][];
+                };
+            };
+        };
+    };
+    inquire_v1_rentals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RentalInquiry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RentalReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_v1_rentals__rental_id__reply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rental_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RentalReply"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RentalReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_v1_rentals__rental_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rental_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RentalReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    prepare_v1_rentals__rental_id__payments_prepare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rental_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RentalPaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RentalCheckout"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_v1_rentals__rental_id__payments_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rental_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RentalApproval"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RentalPaymentResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recover_v1_rentals__rental_id__payments_recover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rental_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RentalPaymentResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_events_v1_events_get: {
         parameters: {
             query?: never;
@@ -3480,6 +13615,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approved_source_v1_design_reviews__share_id__booking_source_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                share_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovedBookingSource"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approved_sources_v1_events__event_id__approved_booking_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovedBookingBrief"][];
                 };
             };
             /** @description Validation Error */
@@ -3559,9 +13756,77 @@ export interface operations {
             };
         };
     };
-    open_or_create_studio_v1_venue_versions__version_id__studio_post: {
+    list_design_layouts_v1_venue_versions__version_id__design_layouts_get: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutBrief"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_design_layout_v1_venue_versions__version_id__design_layouts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutBrief"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_or_create_studio_v1_venue_versions__version_id__studio_post: {
+        parameters: {
+            query?: {
+                floor_id?: string | null;
+            };
             header?: never;
             path: {
                 version_id: string;
@@ -3621,6 +13886,38 @@ export interface operations {
             };
         };
     };
+    layout_revision_v1_layouts__layout_id__revisions__number__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutRevisionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     apply_layout_commands_v1_layouts__layout_id__commands_post: {
         parameters: {
             query?: never;
@@ -3643,6 +13940,2435 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LayoutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    comparison_v1_events__event_id__approval_comparison_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingApprovalComparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    projects_v1_studio_projects_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSummary"][];
+                };
+            };
+        };
+    };
+    start_project_v1_studio_projects_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartedProject"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_v1_venues__venue_id__name_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameProject"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cover_v1_layouts__layout_id__revisions__number__plan_png_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reconstruct_v1_places_reconstruct_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_event_v1_places_event_plans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventComparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    understand_v1_places_interpret_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Intent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_v1_places_actions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    interior_preview_v1_places_interior_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InteriorPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refine_place_v1_places_refine_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Refinement"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefinedPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    align_v1_places_align_level_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Alignment"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlignedPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_v1_places_alternatives_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceSketch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutChoice"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_editions_v1_studio_place_conversations__venue_id__editions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    issue_edition_v1_studio_place_conversations__venue_id__editions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueEdition"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_edition_v1_studio_place_conversations__venue_id__editions_archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    body: string;
+                    /** Format: binary */
+                    model: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_edition_v1_studio_place_conversations__venue_id__editions__number__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_edition_model_v1_studio_place_conversations__venue_id__editions__number__model_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "model/gltf-binary": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    share_edition_v1_studio_place_conversations__venue_id__editions__number__links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueLink"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewEditionShare"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_edition_link_v1_studio_place_conversations__venue_id__editions__number__links__link_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: string;
+                number: number;
+                link_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    view_design_edition_v1_edition_reviews__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionPublicView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_design_edition_v1_edition_reviews__token__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditionComment"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_worksheet_v1_studio_place_conversations__venue_id__editions__number__worksheet_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorksheetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_worksheet_v1_studio_place_conversations__venue_id__editions__number__worksheet_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorksheetWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorksheetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_tour_paths_v1_studio_place_conversations__venue_id__tour_paths_get: {
+        parameters: {
+            query: {
+                scene: string;
+                edition?: number | null;
+                choice?: string | null;
+                layout?: string | null;
+                revision?: number | null;
+            };
+            header?: never;
+            path: {
+                venue_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TourLibrary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_tour_path_v1_studio_place_conversations__venue_id__tour_paths_put: {
+        parameters: {
+            query: {
+                scene: string;
+                edition?: number | null;
+                choice?: string | null;
+                layout?: string | null;
+                revision?: number | null;
+            };
+            header?: never;
+            path: {
+                venue_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TourWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TourRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_place_conversation_v1_studio_place_conversations__venue_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_place_conversation_v1_studio_place_conversations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    access_v1_studio_rehearsals_access_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftReview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_v1_places_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_v1_places_import_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    walkthrough_v1_places_walkthrough_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceSketch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalkthroughOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_v1_places_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceResults"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_v1_places_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceSketch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_v1_studio_place_projects_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceProject"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartedProject"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_v1_joinus_projects__layout_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinusState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_v1_joinus_projects_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinusSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinusState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_v1_joinus_projects__layout_id__runs_post: {
+        parameters: {
+            query: {
+                revision: number;
+            };
+            header?: never;
+            path: {
+                layout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_arrival_trial_v1_examples_roof_house_arrival_trial_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArrivalComparison"];
+                };
+            };
+        };
+    };
+    building_flow_options_v1_layouts__layout_id__revisions__number__building_flow_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FloorChoice"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_building_flow_v1_layouts__layout_id__revisions__number__building_flow_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuildingFlowRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildingFlowResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_props_v1_team_props_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamProp"][];
+                };
+            };
+        };
+    };
+    publish_v1_team_props__asset_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishProp"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamProp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_prop_v1_venues__venue_id__team_props__asset_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: string;
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseProp"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    installation_log_v1_layouts__layout_id__revisions__number__installation_checks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallationLog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_installation_v1_layouts__layout_id__revisions__number__installation_checks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldReading"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_booking_stock_v1_layouts__layout_id__revisions__number__booking_stock_get: {
+        parameters: {
+            query?: {
+                include?: string[] | null;
+                use_reserved?: boolean;
+            };
+            header?: never;
+            path: {
+                layout_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingStockReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_booking_stock_v1_layouts__layout_id__revisions__number__booking_stock_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingStockChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingStockReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_v1_furniture_stock__model_key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockValue"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockValue"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_shares_v1_layouts__layout_id__shares_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareBrief"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    share_v1_layouts__layout_id__shares_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedShare"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    options_v1_layouts__layout_id__revisions__number__share_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FloorChoice"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revision_drawing_v1_layouts__layout_id__revisions__number__installation_dxf_get: {
+        parameters: {
+            query?: {
+                floor_id?: string | null;
+                coordinates?: "local" | "source";
+                include?: string[] | null;
+                alternative?: string | null;
+                option?: "a" | "b";
+            };
+            header?: never;
+            path: {
+                layout_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/dxf": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_v1_layouts__layout_id__revisions__number__customer_preview_get: {
+        parameters: {
+            query?: {
+                include_cad_reference?: boolean;
+                include?: string[] | null;
+                alternative?: string | null;
+                option?: "a" | "b";
+            };
+            header?: never;
+            path: {
+                layout_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_room_v1_layouts__layout_id__revisions__number__customer_preview_room_glb_get: {
+        parameters: {
+            query?: {
+                include?: string[] | null;
+                alternative?: string | null;
+                option?: "a" | "b";
+            };
+            header?: never;
+            path: {
+                layout_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_v1_layouts__layout_id__shares__share_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+                share_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reviews_v1_layouts__layout_id__revisions__revision__reviews_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamReview"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_review_v1_shared__token__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recent_reviews_v1_design_reviews_recent_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentReview"][];
+                };
+            };
+        };
+    };
+    view_v1_shared__token__get: {
+        parameters: {
+            query?: {
+                option?: "a" | "b";
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shared_drawing_v1_shared__token__installation_dxf_get: {
+        parameters: {
+            query?: {
+                floor_id?: string | null;
+                coordinates?: "local" | "source";
+                option?: "a" | "b";
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/dxf": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    panorama_v1_shared__token__panorama_jpg_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    render_v1_shared__token__render_jpg_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    asset_v1_shared__token__assets__filename__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                filename: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    render_status_v1_layouts__layout_id__revisions__number__render_get: {
+        parameters: {
+            query?: {
+                panorama?: boolean;
+                stop?: number;
+            };
+            header?: never;
+            path: {
+                layout_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_render_v1_layouts__layout_id__revisions__number__render_post: {
+        parameters: {
+            query?: {
+                panorama?: boolean;
+                stop?: number;
+            };
+            header?: never;
+            path: {
+                layout_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    render_image_v1_layouts__layout_id__revisions__number__render_image_get: {
+        parameters: {
+            query?: {
+                panorama?: boolean;
+                stop?: number;
+            };
+            header?: never;
+            path: {
+                layout_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    depth_v1_studio_photo_depth_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_depth_v1_studio_photo_depth_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number[][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_examples_v1_examples_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExampleSummary"][];
+                };
+            };
+        };
+    };
+    example_drawing_v1_examples_plans_hall_cm_dxf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/dxf": string;
+                };
+            };
+        };
+    };
+    get_example_v1_examples__slug__get: {
+        parameters: {
+            query?: {
+                floor_id?: string | null;
+                trial_cm?: number | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignExample"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_example_trial_v1_examples__slug__trial_get: {
+        parameters: {
+            query?: {
+                trial_cm?: number | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExampleTrial"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    example_model_v1_examples__slug__model_glb_get: {
+        parameters: {
+            query?: {
+                floor_id?: string | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    example_building_v1_examples__slug__building_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildingTour"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    example_building_model_v1_examples__slug__building_glb_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    copy_example_v1_examples__slug__projects_post: {
+        parameters: {
+            query?: {
+                floor_id?: string | null;
+                trial_cm?: number | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioOut"];
                 };
             };
             /** @description Validation Error */
@@ -3689,7 +16415,9 @@ export interface operations {
     };
     put_demand_v1_events__event_id__demand_put: {
         parameters: {
-            query?: never;
+            query?: {
+                expected_revision?: string | null;
+            };
             header?: never;
             path: {
                 event_id: string;
@@ -3740,6 +16468,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PrecheckReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_batch_v1_simulation_batches_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPreview"];
                 };
             };
             /** @description Validation Error */
@@ -3804,6 +16565,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_alternatives_v1_simulation_batches__batch_id__alternatives_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Alternative"][];
                 };
             };
             /** @description Validation Error */
@@ -3930,6 +16722,439 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_rehearsal_v1_studio_rehearsals_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RehearsalSpec"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RehearsalStudy"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    latest_rehearsal_v1_studio_rehearsals_get: {
+        parameters: {
+            query: {
+                layout_id: string;
+                fingerprint?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RehearsalStudy"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_rehearsal_v1_studio_rehearsals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RehearsalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RehearsalStudy"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_v1_layouts__layout_id__optimization_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptimizationSpec"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignStudy"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_v1_layouts__layout_id__optimization_get: {
+        parameters: {
+            query?: {
+                fingerprint?: string | null;
+            };
+            header?: never;
+            path: {
+                layout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignStudy"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_v1_layouts__layout_id__optimization_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartOptimization"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignStudy"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_v1_layouts__layout_id__optimization__batch_id__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_operations_study_v1_simulation_batches__batch_id__operations_study_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationsStudy"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_operations_study_v1_simulation_batches__batch_id__operations_study_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartOperationsStudy"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationsStudy"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_operations_plan_v1_events__event_id__operations_plan_get: {
+        parameters: {
+            query?: {
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmedOperationsPlan"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_operations_plan_v1_events__event_id__operations_plan_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmOperationsPlan"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmedOperationsPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reception_report_v1_predictions__prediction_id__reception_report_get: {
+        parameters: {
+            query?: {
+                mode?: "field" | "practice";
+            };
+            header?: never;
+            path: {
+                prediction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceptionReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reception_rerun_v1_predictions__prediction_id__reception_rerun_post: {
+        parameters: {
+            query?: {
+                mode?: "field" | "practice";
+            };
+            header?: never;
+            path: {
+                prediction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -4216,6 +17441,75 @@ export interface operations {
             };
         };
     };
+    list_reception_samples_v1_events__event_id__reception_samples_get: {
+        parameters: {
+            query?: {
+                mode?: "field" | "practice";
+            };
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceptionCaptureOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_reception_sample_v1_events__event_id__reception_samples__sample_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+                sample_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceptionSampleWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceptionSampleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     agent_status_v1_agent_status_get: {
         parameters: {
             query?: never;
@@ -4432,7 +17726,9 @@ export interface operations {
     };
     venue_walkthrough_v1_venue_versions__version_id__walkthrough_get: {
         parameters: {
-            query?: never;
+            query?: {
+                floor_id?: string | null;
+            };
             header?: never;
             path: {
                 version_id: string;
@@ -4482,6 +17778,132 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WalkthroughOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    layout_building_v1_layouts__layout_id__building_get: {
+        parameters: {
+            query: {
+                revision: number;
+            };
+            header?: never;
+            path: {
+                layout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildingTour"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    layout_building_model_v1_layouts__layout_id__building_glb_get: {
+        parameters: {
+            query: {
+                geometry_revision: number;
+            };
+            header?: never;
+            path: {
+                layout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revision_walkthrough_v1_layouts__layout_id__revisions__number__walkthrough_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalkthroughOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revision_room_v1_layouts__layout_id__revisions__number__room_glb_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -4569,6 +17991,115 @@ export interface operations {
             };
         };
     };
+    survey_preview_v1_venue_versions__version_id__floors__floor_id__survey_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+                floor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurveyDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_stations_v1_venue_versions__version_id__floors__floor_id__zones__zone_id__survey_csv_get: {
+        parameters: {
+            query: {
+                crs: ("EPSG:5179" | "EPSG:5186" | "EPSG:4326") | "local";
+                height?: "floor" | "project";
+                include_boundary?: boolean;
+            };
+            header?: never;
+            path: {
+                version_id: string;
+                floor_id: string;
+                zone_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    site_preview_v1_venue_versions__version_id__floors__floor_id__site_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+                floor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteSurveyDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteSurveyPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_venue_v1_venues__venue_id__get: {
         parameters: {
             query?: never;
@@ -4587,6 +18118,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VenueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    workspace_storage_v1_workspace_storage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceUsage"];
+                };
+            };
+        };
+    };
+    workspace_simulations_v1_workspace_simulation_usage_get: {
+        parameters: {
+            query?: {
+                previous_month?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationUsage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_capacity_v1_venues__venue_id__upload_capacity_get: {
+        parameters: {
+            query: {
+                kind: string;
+            };
+            header?: never;
+            path: {
+                venue_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadCapacity"];
                 };
             };
             /** @description Validation Error */
@@ -4732,7 +18347,9 @@ export interface operations {
     };
     get_version_v1_venue_versions__version_id__get: {
         parameters: {
-            query?: never;
+            query?: {
+                floor_id?: string | null;
+            };
             header?: never;
             path: {
                 version_id: string;
@@ -4761,9 +18378,83 @@ export interface operations {
             };
         };
     };
-    save_geometry_v1_venue_versions__version_id__geometry_put: {
+    create_floor_v1_venue_versions__version_id__floors_post: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FloorCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_connections_v1_venue_versions__version_id__vertical_links_put: {
+        parameters: {
+            query?: {
+                floor_id?: string | null;
+            };
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionsSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_geometry_v1_venue_versions__version_id__geometry_put: {
+        parameters: {
+            query?: {
+                floor_id?: string | null;
+            };
             header?: never;
             path: {
                 version_id: string;
@@ -4798,7 +18489,9 @@ export interface operations {
     };
     import_draft_v1_venue_versions__version_id__import_draft_post: {
         parameters: {
-            query?: never;
+            query?: {
+                floor_id?: string | null;
+            };
             header?: never;
             path: {
                 version_id: string;
@@ -4833,7 +18526,9 @@ export interface operations {
     };
     save_measurements_v1_venue_versions__version_id__measurements_put: {
         parameters: {
-            query?: never;
+            query?: {
+                floor_id?: string | null;
+            };
             header?: never;
             path: {
                 version_id: string;
@@ -4868,7 +18563,10 @@ export interface operations {
     };
     compile_version_v1_venue_versions__version_id__compile_post: {
         parameters: {
-            query?: never;
+            query?: {
+                floor_id?: string | null;
+                design_preview?: boolean;
+            };
             header?: never;
             path: {
                 version_id: string;
@@ -4928,7 +18626,9 @@ export interface operations {
     };
     approve_version_v1_venue_versions__version_id__approve_post: {
         parameters: {
-            query?: never;
+            query?: {
+                floor_id?: string | null;
+            };
             header?: never;
             path: {
                 version_id: string;

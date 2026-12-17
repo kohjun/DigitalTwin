@@ -103,7 +103,7 @@ def doors(venue: VenueGeometry, layout: LayoutDoc | None = None) -> list[Door]:
                 width_m=opening.width_m,
                 center=frame.midpoint,
                 inward=(-nx, -ny),
-                passable=state.passable if state else opening.passable,
+                passable=opening.allows_passage(state),
             )
         )
     return result

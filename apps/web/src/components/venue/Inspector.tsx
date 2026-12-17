@@ -1,8 +1,12 @@
 "use client";
 
 import { NumberField, SelectField, TextField } from "@/components/venue/Fields";
-import type { Floor, Measurement, Opening, Point, RectFootprint, Space } from "@/lib/api";
-import { dist, edgeOf, round3, signedArea } from "@/lib/plan-geometry";
+import OpeningPlacement from "./OpeningPlacement";
+import { SlopeEditor } from "./SlopeEditor";
+import SurveyEditor from "./SurveyEditor";
+import { surfaceName } from "@/lib/installation";
+import type { Floor, Measurement, Opening, Point, RectFootprint, Space, SurveyFrame, SurveyPreview, SurveyReference, TerrainSurvey } from "@/lib/api";
+import { dist, edgeOf, newId, round3, signedArea } from "@/lib/plan-geometry";
 import type { Selection } from "@/lib/plan-types";
 
 type Role = NonNullable<Opening["roles"]>[number];
@@ -49,22 +53,38 @@ export default function Inspector({
   onFloor,
   onSelect,
   onMeasure,
+  previewSurvey,
+  surveyReference,
+  surveyCsvUrl,
   onRemoved,
 }: {
   floor: Floor;
   selection: Selection;
   measurements: Measurement[];
   readOnly: boolean;
-  onFloor: (next: Floor) => void;
+  onFloor: (next: Floor, reference?: SurveyReference) => void;
   onSelect: (selection: Selection) => void;
   onMeasure: (ref: string, value: number | null) => void;
+  previewSurvey: (boundary: Point[], points: TerrainSurvey["points"], frame?: SurveyFrame) => Promise<SurveyPreview>;
+  surveyReference?: SurveyReference | null;
+  surveyCsvUrl: (zone: string, crs: SurveyReference["crs"] | "local", height: string, includeBoundary?: boolean) => string;
   /** 지운 뒤 실행 취소 토스트를 띄울 수 있게 무엇을 지웠는지 알려 줍니다. */
   onRemoved?: (what: string) => void;
 }) {
   if (!selection) {
-    return <p className="et-caption et-muted">도면에서 공간, 변, 문, 기둥을 선택하면 속성과 실측값을 입력할 수 있습니다.</p>;
+    return <div className="fields"><p className="et-caption et-muted">도면에서 공간, 변, 문, 기둥을 선택하면 속성과 실측값을 입력할 수 있습니다.</p>
+      {!!floor.spaces.length && <SelectField label="공간 선택" value="" options={[["", "공간을 선택하세요"], ...floor.spaces.map(s => [s.id, s.name] as const)]}
+        onChange={id => { if (id) onSelect({ kind: "space", id }); }} />}
+      {!!floor.floor_zones?.length && <SelectField label="바닥면 선택" value=""
+        options={[["", "바닥면을 선택하세요"], ...floor.floor_zones.map(z => [z.id, surfaceName(floor, z.id)] as const)]}
+        onChange={id => { if (id) onSelect({ kind: "zone", id }); }} />}</div>;
   }
   const spaces = floor.spaces as Space[];
+  function saveOpening(next: Opening) {
+    const existing = floor.openings ?? [];
+    onFloor({ ...floor, openings: existing.some(o => o.id === next.id) ? existing.map(o => o.id === next.id ? next : o) : [...existing, next] });
+    onSelect({ kind: "opening", id: next.id });
+  }
   const measureProps = { measurements, onMeasure, readOnly };
 
   const REMOVED: Record<string, string> = { space: "공간", edge: "공간", opening: "문·창문", column: "기둥", fixed: "고정 시설", nogo: "금지 구역", zone: "바닥 단차", safety: "안전 시설" };
@@ -115,6 +135,8 @@ export default function Inspector({
     if (!space) return null;
     const boundary = space.boundary as Point[];
     const setSpace = (patch: Partial<Space>) => onFloor({ ...floor, spaces: spaces.map((s) => (s.id === space.id ? { ...s, ...patch } : s)) });
+    const addOpening = !readOnly && <OpeningPlacement key={space.id + (selection.kind === "edge" ? selection.index : "-room")} space={space} floor={floor}
+      initialEdge={selection.kind === "edge" ? selection.index : 0} readOnly={false} onSave={saveOpening} />;
 
     if (selection.kind === "edge") {
       const [a, b] = edgeOf(boundary, selection.index);
@@ -133,6 +155,7 @@ export default function Inspector({
           </h3>
           <NumberField label="모델 길이(m)" value={round3(length)} disabled={readOnly} onCommit={setLength} />
           <MeasureField label="실측 길이(m)" target={`space/${space.id}/edge/${selection.index}`} {...measureProps} />
+          {addOpening}
           <button type="button" className="et-link" onClick={() => onSelect({ kind: "space", id: space.id })}>
             공간 전체 속성 보기
           </button>
@@ -140,6 +163,15 @@ export default function Inspector({
       );
     }
 
+    const siteSurface = (floor.floor_zones ?? []).find(zone => {
+      const n = boundary.length;
+      if (zone.boundary.length !== n) return false;
+      const start = zone.boundary.findIndex(([x,y]) => x === boundary[0][0] && y === boundary[0][1]);
+      return start >= 0 && [1,-1].some(direction => boundary.every(([x,y],i) => {
+        const p = zone.boundary[(start+direction*i+n)%n];
+        return p[0] === x && p[1] === y;
+      }));
+    });
     return (
       <div className="fields">
         <h3>공간</h3>
@@ -152,15 +184,32 @@ export default function Inspector({
             ["hall", "홀"],
             ["corridor", "복도·로비"],
             ["room", "방"],
+            ["outdoor", "야외 마당·테라스"],
           ]}
           onChange={(kind) => setSpace({ kind })}
         />
         <p className="readout">면적 {Math.abs(signedArea(boundary)).toFixed(1)}㎡</p>
-        <div className="row">
+        <SelectField label="편집할 변" value="" options={[["", "변을 선택하세요"], ...boundary.map((_, i) =>
+          [String(i), `${i + 1}번 변 · ${round3(dist(...edgeOf(boundary, i)))} m`] as const)]}
+          onChange={value => { if (value !== "") onSelect({ kind: "edge", id: space.id, index: Number(value) }); }} />
+        {(floor.openings ?? []).some(o => o.space_id === space.id) && <SelectField label="편집할 문·창문" value=""
+          options={[["", "문·창문 선택"], ...(floor.openings ?? []).filter(o => o.space_id === space.id).map(o =>
+            [o.id, `${o.kind === "door" ? "문" : "창문"} · ${o.edge_index + 1}번 변 · 시작에서 ${round3(o.offset_m)} m`] as const)]}
+          onChange={id => { if (id) onSelect({ kind: "opening", id }); }} />}
+        {addOpening}
+        {space.kind === "outdoor" && (!readOnly || siteSurface) && <button type="button" className="et-btn et-btn--secondary" onClick={() => {
+          const id = siteSurface?.id ?? newId("terrain");
+          if (!siteSurface) onFloor({...floor, floor_zones:[...(floor.floor_zones ?? []), {
+            id, kind:space.name+" 지형", boundary, level_m:0, source:space.source, walkable:true,
+          }]});
+          onSelect({kind:"zone",id});
+        }}>{siteSurface ? "부지 바닥면 열기" : "부지 경계로 바닥면 추가"}</button>}
+        {space.kind !== "outdoor" && <><div className="row">
           <NumberField label="천장 높이(m)" value={space.ceiling_m} disabled={readOnly} onCommit={(v) => v && setSpace({ ceiling_m: v })} />
           <NumberField label="사용 가능 높이(m)" value={space.clear_height_m} disabled={readOnly} onCommit={(v) => v && setSpace({ clear_height_m: v })} />
         </div>
         <MeasureField label="천장 높이 실측(m)" target={`space/${space.id}/ceiling`} {...measureProps} />
+        </>}
         {!readOnly && remove}
       </div>
     );
@@ -171,20 +220,31 @@ export default function Inspector({
     if (!opening) return null;
     const set = (patch: Partial<Opening>) =>
       onFloor({ ...floor, openings: (floor.openings ?? []).map((o) => (o.id === opening.id ? { ...o, ...patch } : o)) });
+    const owner = spaces.find(s => s.id === opening.space_id);
+    const position = owner && <OpeningPlacement key={[opening.id, opening.edge_index, opening.offset_m, opening.width_m].join("-")}
+      space={owner} floor={floor} opening={opening} readOnly={readOnly} onSave={saveOpening} />;
+    const back = owner && <button type="button" className="et-link" onClick={() => onSelect({ kind: "space", id: owner.id })}>공간 전체 속성 보기</button>;
 
     if (opening.kind === "window") {
       return (
         <div className="fields">
           <h3>창문</h3>
-          <NumberField label="폭(m)" value={opening.width_m} disabled={readOnly} onCommit={(v) => v && set({ width_m: v })} />
+          {position}
           <div className="row">
             <NumberField label="높이(m)" value={opening.height_m} disabled={readOnly} onCommit={(v) => v && set({ height_m: v })} />
             <NumberField label="창턱(m)" value={opening.sill_m} min={0} disabled={readOnly} onCommit={(v) => set({ sill_m: v })} />
           </div>
-          {!readOnly && remove}
+          {back}{!readOnly && remove}
         </div>
       );
     }
+
+    if (opening.photo_candidate) return <div className="fields">
+      <h3>사진에서 추정한 문</h3>
+      <p>어디로 연결되는지 확인할 수 없어 통행할 수 없습니다. 현장에서 확인한 문은 이 후보를 지우고 새로 추가하세요.</p>
+      {position}
+      {back}{!readOnly && remove}
+    </div>;
 
     const swing = opening.swing ?? { hinge: "start" as const, direction: "into_space" as const, leaves: 1 };
     const targets: readonly (readonly [string, string])[] = [["outside", "건물 밖"], ...spaces.filter((s) => s.id !== opening.space_id).map((s) => [s.id, s.name] as const)];
@@ -192,11 +252,12 @@ export default function Inspector({
     return (
       <div className="fields">
         <h3>문</h3>
+        {position}
         <div className="row">
-          <NumberField label="폭(m)" value={opening.width_m} disabled={readOnly} onCommit={(v) => v && set({ width_m: v })} />
           <NumberField label="높이(m)" value={opening.height_m} disabled={readOnly} onCommit={(v) => v && set({ height_m: v })} />
         </div>
         <MeasureField label="폭 실측(m)" target={`opening/${opening.id}/width`} {...measureProps} />
+        {back}
         <SelectField label="연결" value={opening.connects_to ?? "outside"} options={targets} disabled={readOnly} onChange={(connects_to) => set({ connects_to })} />
         <fieldset>
           <legend>용도</legend>
@@ -216,7 +277,9 @@ export default function Inspector({
           <input type="checkbox" disabled={readOnly} checked={opening.passable} onChange={(event) => set({ passable: event.target.checked })} />
           실제로 통행 가능
         </label>
-        <div className="row">
+        <label className="check"><input type="checkbox" checked={Boolean(opening.swing)} disabled={readOnly}
+          onChange={e => set({ swing: e.target.checked ? swing : null })} />여닫이 정보 입력</label>
+        {opening.swing && <><div className="row">
           <SelectField
             label="개방 방향"
             value={swing.direction}
@@ -249,7 +312,7 @@ export default function Inspector({
             ]}
             onChange={(hinge) => set({ swing: { ...swing, hinge } })}
           />
-        )}
+        )}</>}
         {!readOnly && remove}
       </div>
     );
@@ -339,11 +402,20 @@ export default function Inspector({
   if (selection.kind === "zone") {
     const zone = (floor.floor_zones ?? []).find((z) => z.id === selection.id);
     if (!zone) return null;
-    const set = (patch: Partial<typeof zone>) => onFloor({ ...floor, floor_zones: (floor.floor_zones ?? []).map((z) => (z.id === zone.id ? { ...z, ...patch } : z)) });
+    const set = (patch: Partial<typeof zone>, reference?: SurveyReference) => onFloor({
+      ...floor, floor_zones: (floor.floor_zones ?? []).map(z => z.id === zone.id ? { ...z, ...patch } : z),
+    }, reference);
     return (
       <div className="fields">
-        <h3>바닥 단차</h3>
-        <NumberField label="바닥 높이(m)" value={zone.level_m} min={-5} disabled={readOnly} onCommit={(v) => set({ level_m: v ?? 0 })} />
+        <h3>{surfaceName(floor, zone.id)}</h3>
+        {!zone.survey && <>
+          <NumberField label={zone.slope ? "시작 높이(m)" : "바닥 높이(m)"} value={zone.level_m} min={-Infinity} disabled={readOnly} onCommit={(v) => set({ level_m: v ?? 0 })} />
+          <SlopeEditor key={JSON.stringify([zone.id, zone.slope])} zone={zone} disabled={readOnly} onApply={slope => set({ slope })} />
+        </>}
+        <SurveyEditor key={JSON.stringify([floor.id, floor.elevation_m, zone, surveyReference])} zone={zone} elevation={floor.elevation_m}
+          reference={surveyReference} csvUrl={(crs, height, perimeter) => surveyCsvUrl(zone.id, crs, height, perimeter)}
+          disabled={readOnly} preview={(points, frame) => previewSurvey(zone.boundary, points, frame)}
+          apply={(survey, ref) => set({survey, slope: null}, ref)} />
         <label className="check">
           <input type="checkbox" disabled={readOnly} checked={zone.walkable} onChange={(event) => set({ walkable: event.target.checked })} />
           걸어서 지나갈 수 있음

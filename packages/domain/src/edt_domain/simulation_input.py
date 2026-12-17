@@ -32,6 +32,9 @@ if TYPE_CHECKING:
 
 ENGINE_NAME = "jupedsim"
 ENGINE_VERSION = "1.4.2"
+# 0.6부터 필수 접수와 시간대별 프로그램 집결 순서를 반영한다.
+# 0.7은 일행, 대기 이탈, 안내와 성향별 체류를 반영한다.
+WALKABLE_COMPILER_VERSION = "0.7.0"
 GATE_LEAD_MIN = 30
 ARRIVAL_BIN_MIN = 10
 ARRIVAL_WEIGHTS = (0.15, 0.25, 0.25, 0.2, 0.1, 0.05)
@@ -62,7 +65,7 @@ class SimulationInput(Doc):
     scenario_name: str | None = None
     seeds: list[int]
     # 결과 형식이 바뀌면 올립니다. 입력이 같아도 새 형식으로 다시 실행되게 합니다 (2: 5분 시계열 추가).
-    metrics_version: int = 2
+    metrics_version: int = 3  # 접수 줄에 실제로 합류한 평균 시각을 추가했습니다.
 
 
 # 처리 능력을 입력받기 전(M4)까지 쓰는 시설 유형별 기본값입니다: 방문 확률, 체류 시간, 주변 이용 범위(m).
@@ -89,6 +92,20 @@ def _split(total: int, weights: tuple[float, ...]) -> list[int]:
     for i in order[: total - sum(counts)]:
         counts[i] += 1
     return counts
+
+
+def _bins(start: int, end: int, total: int, weights: tuple[float, ...]) -> list[Bin]:
+    """분 단위로 나누고 1분 미만 구간에 배정된 인원은 다음 구간에 합칩니다."""
+    bins = []
+    left = start
+    count = 0
+    for index, allocated in enumerate(_split(total, weights), start=1):
+        count += allocated
+        right = start + (end - start) * index // len(weights)
+        if right > left:
+            bins.append(Bin(start=_clock(left), end=_clock(right), count=count))
+            left, count = right, 0
+    return bins
 
 
 def expo_profiles() -> list[Profile]:
@@ -156,15 +173,15 @@ def default_demand(starts_at: str, ends_at: str, participants: int, event_type: 
     start = clock_to_s(starts_at) // 60
     end = clock_to_s(ends_at) // 60
     gate = max(0, start - GATE_LEAD_MIN)
-    arrival_bins = [
-        Bin(start=_clock(gate + i * ARRIVAL_BIN_MIN), end=_clock(gate + (i + 1) * ARRIVAL_BIN_MIN), count=count)
-        for i, count in enumerate(_split(participants, ARRIVAL_WEIGHTS))
-    ]
     last_arrival = gate + len(ARRIVAL_WEIGHTS) * ARRIVAL_BIN_MIN
     leave_from = max(last_arrival, end - 60)
-    middle = (leave_from + max(end, leave_from + 2)) // 2
-    close = max(end, leave_from + 2)
-    counts = _split(participants, DEPARTURE_WEIGHTS)
+    if end - leave_from < len(DEPARTURE_WEIGHTS):
+        # 짧은 행사에서는 공식 행사 시간의 첫 1/3까지 입장하고 마지막 1/3에 퇴장합니다.
+        # 00:00~00:01처럼 나눌 수 없는 경우에는 같은 분에 두 계획이 겹칠 수 있습니다.
+        third = (end - start) // 3
+        last_arrival = max(gate + 1, min(start + third, end - 1))
+        leave_from = end - max(1, third)
+    arrival_bins = _bins(gate, last_arrival, participants, ARRIVAL_WEIGHTS)
     return DemandPlan(
         schema_version="1.0",
         total_participants=participants,
@@ -177,10 +194,7 @@ def default_demand(starts_at: str, ends_at: str, participants: int, event_type: 
         ),
         departure=Departure(
             mode="bins",
-            bins=[
-                Bin(start=_clock(leave_from), end=_clock(middle), count=counts[0]),
-                Bin(start=_clock(middle), end=_clock(close), count=counts[1]),
-            ],
+            bins=_bins(leave_from, end, participants, DEPARTURE_WEIGHTS),
             source="default",
         ),
         profiles=expo_profiles()
@@ -275,6 +289,7 @@ def prepare_for_simulation(
     """처리 능력이 없는 시설에 유형별 기본값을 채웁니다. 무엇을 채웠는지 함께 돌려줍니다.
 
     behavior는 같은 유형 행사에서 보정한 값이며, 사용자가 입력한 값은 덮어쓰지 않습니다."""
+    layout = layout.without_video_links()
     demand = _apply_behavior_v2(demand, behavior)
     gate_open = demand.arrival.gate_open
     last_end = max(clock_to_s(b.end) for b in demand.departure.bins) // 60

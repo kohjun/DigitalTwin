@@ -102,9 +102,12 @@ def precheck(venue: VenueGeometry, layout: LayoutDoc, demand: DemandPlan) -> Pre
     prefix = set(demand.itinerary.prefix)
     total = demand.total_participants
     visits: dict[str, float] = {}
+    dwell_weights: dict[str, float] = {}
     for profile in demand.profiles:
         for object_id, probability in profile.visit_probability.items():
-            visits[object_id] = visits.get(object_id, 0.0) + probability * profile.share
+            weight = probability * profile.share
+            visits[object_id] = visits.get(object_id, 0.0) + weight
+            dwell_weights[object_id] = dwell_weights.get(object_id, 0.0) + weight * profile.dwell_factor
 
     facilities: list[FacilityLoad] = []
     issues: list[IssueReport] = []
@@ -119,7 +122,12 @@ def precheck(venue: VenueGeometry, layout: LayoutDoc, demand: DemandPlan) -> Pre
             units = None
             # 개방 영역은 시설 자체를 뺀 면적과 목표 밀도로 정한 정원이 체류 시간마다 한 번 순환합니다.
             usable = Polygon(service.area).difference(footprint_polygon(item.footprint) if item.blocks_walking else Polygon()).area
-            capacity = usable * service.density_target_pm2 / max(1.0, mean_seconds(service.dwell_time_s)) * 3600
+            # 일반 방문자는 방문 확률로 가중하고, 필수 경유지는 모든 유형이 이용한다.
+            factor = (
+                sum(p.share * p.dwell_factor for p in demand.profiles)
+                if item.id in prefix else dwell_weights[item.id] / visits[item.id]
+            )
+            capacity = usable * service.density_target_pm2 / max(1.0, mean_seconds(service.dwell_time_s) * factor) * 3600
         else:
             units = effective_units(service, assigned, has_staff)
             per_round = service.capacity_per_unit if isinstance(service, BatchService) else 1

@@ -1,12 +1,13 @@
-/** 이동 키 상태. 텍스트 입력 중이거나 슬라이더에서 방향키를 쓸 때는 이동으로 받지 않습니다. */
+/** A navigator typing, choosing a tool or scrolling an open list keeps keyboard control. */
 
 const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft", "ShiftRight"]);
 
 export const pressed = new Set<string>();
 
-export function isTextTarget(target: EventTarget | null, code = ""): boolean {
+export function isControlTarget(target: EventTarget | null, code = ""): boolean {
   const el = target as HTMLElement | null;
   if (!el || !el.tagName) return false;
+  if (el.closest(".wt-menu[open], .wt-route[open]")) return true;
   if (el.isContentEditable || el.tagName === "TEXTAREA" || el.tagName === "SELECT") return true;
   if (el.tagName !== "INPUT") return false;
   const type = (el as HTMLInputElement).type;
@@ -16,7 +17,7 @@ export function isTextTarget(target: EventTarget | null, code = ""): boolean {
 
 export function attachKeyboard(): () => void {
   const down = (e: KeyboardEvent) => {
-    if (!MOVE_KEYS.has(e.code) || isTextTarget(e.target, e.code)) return;
+    if (!MOVE_KEYS.has(e.code) || e.ctrlKey || e.altKey || e.metaKey || isControlTarget(e.target, e.code)) return;
     pressed.add(e.code);
     if (e.code.startsWith("Arrow")) e.preventDefault();
   };

@@ -1,24 +1,26 @@
 """행사에서 실행, 워커 처리, 재생 파일까지의 흐름. 로컬 PostgreSQL의 별도 시험 DB를 사용합니다."""
 
 import json
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from importlib.metadata import version
 from pathlib import Path
 
 import pytest
-from alembic import command
-from alembic.config import Config
 from edt_api.main import create_app
 from edt_api.settings import Settings
-from edt_api.sim_models import SimulationRun
+from edt_api.sim_models import SimulationBatch, SimulationRun
+from edt_api.simulation_usage import KST, month_window
+from edt_api.workspaces import scoped_engine
 from edt_domain.simulation_input import ENGINE_VERSION, EngineSettings
 from edt_sim.engine import EngineConfig
 from edt_worker.main import Worker
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session
 
 ROOT = Path(__file__).parents[3]
-ADMIN_URL = "postgresql+psycopg://edt:edt@127.0.0.1:5445/postgres"
-TEST_URL = "postgresql+psycopg://edt:edt@127.0.0.1:5445/digitaltwin_sim_test"
 SAMPLE = json.loads((ROOT / "fixtures" / "venues" / "sample_hall" / "venue.json").read_text(encoding="utf-8"))
 STANDARD = {
     "space/sp_hall/edge/0": 20.0,
@@ -36,16 +38,8 @@ EVENT = {"name": "시험", "event_type": "festival", "event_date": "2026-12-20",
 
 
 @pytest.fixture(scope="module")
-def settings(tmp_path_factory):
-    admin = create_engine(ADMIN_URL, isolation_level="AUTOCOMMIT")
-    with admin.connect() as connection:
-        connection.execute(text("DROP DATABASE IF EXISTS digitaltwin_sim_test WITH (FORCE)"))
-        connection.execute(text("CREATE DATABASE digitaltwin_sim_test"))
-    admin.dispose()
-    config = Config(str(ROOT / "apps" / "api" / "alembic.ini"))
-    config.set_main_option("sqlalchemy.url", TEST_URL)
-    command.upgrade(config, "head")
-    return Settings(database_url=TEST_URL, storage_dir=tmp_path_factory.mktemp("storage"))
+def settings(database_url, tmp_path_factory):
+    return Settings(database_url=database_url, storage_dir=tmp_path_factory.mktemp("storage"))
 
 
 @pytest.fixture(scope="module")
@@ -95,6 +89,81 @@ def place(client, layout_id, commands):
     assert response.status_code == 200, response.text
 
 
+def new_rooftop_event(client, surveyed=False):
+    venue = client.post("/v1/venues", json={"name": "옥상 행사장", "venue_type": "hall"}).json()
+    version_id = venue["versions"][0]["id"]
+    url = f"/v1/venue-versions/{version_id}"
+    editor = {"confirmations": {"fixtures_reviewed": True}}
+    ground = client.put(url + "/geometry", json={"revision": 0, "geometry": SAMPLE, "editor": editor})
+    ground.raise_for_status()
+    created = client.post(url + "/floors", json={"revision": ground.json()["revision"], "name": "옥상", "elevation_m": 3.6})
+    created.raise_for_status()
+    roof = created.json()["geometry"]["floors"][0]
+    upper = json.loads(json.dumps(SAMPLE))
+    floor = upper["floors"][0]
+    floor.update(id=roof["id"], name=roof["name"], elevation_m=roof["elevation_m"])
+    # 지상층은 x=20m에서 끝난다. 부스와 그곳을 방문한 보행자의 좌표로 실행 층을 판별한다.
+    floor["spaces"][0]["boundary"] = [[0, 0], [30, 0], [30, 15], [0, 15]]
+    floor["floor_zones"] = [*floor.get("floor_zones", []), {
+        "id": "east_ramp", "kind": "부스 경사로", "boundary": [[22, 4], [28, 4], [28, 11], [22, 11]],
+        "level_m": 0, "slope": {"heading_deg": 0, "end_level_m": .6}, "walkable": True, "source": "drawing",
+    }]
+    query = {"floor_id": roof["id"]}
+    if surveyed:
+        ramp = floor["floor_zones"][-1]
+        ramp.pop("slope")
+        ramp["survey"] = {"points": [[22,4,0],[28,4,.1],[28,11,.2],[22,11,0],[26,7,.85]],
+                          "faces": [[0,1,4],[1,2,4],[2,3,4],[3,0,4]]}
+    client.put(url + "/geometry", params=query, json={"revision": created.json()["revision"],
+               "geometry": upper, "editor": editor}).raise_for_status()
+    for scope, lengths in [({}, STANDARD), (query, {**STANDARD, "space/sp_hall/edge/0": 30.0})]:
+        measurements = [{"target_ref": key, "measured_m": value} for key, value in lengths.items()]
+        client.put(url + "/measurements", params=scope, json={"measurements": measurements}).raise_for_status()
+        assert client.post(url + "/compile", params=scope).json()["artifacts"]
+    client.post(url + "/approve").raise_for_status()
+    design_id = client.post(url + "/studio", params=query).json()["layout_id"]
+    place(client, design_id, [add("booth", "roof_booth", [26, 7])])
+    event = client.post("/v1/events", json={**EVENT, "expected_participants": 3, "venue_version_id": version_id,
+                                         "design_layout_id": design_id, "design_revision": 1})
+    event.raise_for_status()
+    event_data = event.json()
+    demand_url = f"/v1/events/{event_data['id']}/demand"
+    demand = client.get(demand_url).json()["doc"]
+    demand["itinerary"] = {"prefix": ["roof_booth"], "free_visit": False}
+    client.put(demand_url, json=demand).raise_for_status()
+    return event_data, roof["id"]
+
+
+@pytest.mark.parametrize("surveyed", [False, True])
+def test_rooftop_event_keeps_its_floor_in_alternatives_and_worker_playback(client, worker, surveyed):
+    event, floor_id = new_rooftop_event(client, surveyed)
+    layout_id = event["layouts"][0]["id"]
+    empty = client.post(f"/v1/events/{event['id']}/layouts", json={"name": "빈 대안"})
+    empty.raise_for_status()
+    alternative = client.get("/v1/layouts/" + empty.json()["id"]).json()
+    assert alternative["layout"]["doc"]["floor_id"] == floor_id
+    assert alternative["layout"]["doc"]["objects"] == []
+    assert alternative["venue_geometry"]["floors"][0]["elevation_m"] == 3.6
+    batch = client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1})
+    batch.raise_for_status()
+    assert worker.run_once()
+    result = client.get("/v1/simulation-batches/" + batch.json()["id"]).json()
+    assert result["status"] == "succeeded", result
+    run = result["runs"][0]
+    manifest = client.get(f"/v1/simulation-runs/{run['id']}/playback/manifest.json").json()
+    assert manifest["n_agents"] == 3
+    assert manifest["scene"]["bounds"][2] > 29
+    ramp = next(zone for zone in manifest["scene"]["floor_levels"] if zone["id"] == "east_ramp")
+    if surveyed:
+        assert ramp["survey"]["points"][-1] == [26,7,.85]
+        assert len(ramp["survey"]["faces"]) == 4
+    else:
+        assert ramp["slope"] == {"heading_deg": 0, "end_level_m": .6}
+    booth = next(item for item in manifest["scene"]["objects"] if item["id"] == "roof_booth")
+    assert booth["base_m"] == pytest.approx(.85 if surveyed else .55)
+    assert run["metrics"]["stations"]["roof_booth"]["served"] == 3
+
+
 def test_engine_settings_match_the_installed_engine():
     assert version("jupedsim") == ENGINE_VERSION
     settings, config = EngineSettings(), EngineConfig()
@@ -136,6 +205,132 @@ def test_empty_layout_cannot_run(client):
     assert client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1}).status_code == 422
 
 
+def test_workspace_worker_serves_the_result_only_to_its_organization(settings):
+    private = replace(settings, workspace_required=True)
+    app = create_app(private)
+    worker = Worker(private)
+    try:
+        with TestClient(app) as owner, TestClient(app) as other:
+            for client, name in [(owner, "hotel"), (other, "gym")]:
+                account = client.post("/v1/account/register", json={"workspace_name": name,
+                    "email": f"{name}@example.test", "password": "workspace-test-only"})
+                assert account.status_code == 201, account.text
+            _, layout = new_layout(owner)
+            place(owner, layout, [add("reception", "r", [5, 8.5], (2.4, .7)), add("booth", "a", [8, 4])])
+            queued = owner.post("/v1/simulation-batches", json={"layout_id": layout, "run_count": 1})
+            assert queued.is_success, queued.text
+            batch = "/v1/simulation-batches/" + queued.json()["id"]
+            assert other.get(batch).status_code == 404
+            assert worker.run_once()
+            output = owner.get(batch).json()
+            assert output["status"] == "succeeded", output
+            playback = "/v1/simulation-runs/" + output["runs"][0]["id"] + "/playback/"
+            manifest = owner.get(playback + "manifest.json").json()
+            assert manifest["n_agents"] == 12
+            chunk = playback + manifest["chunks"][0]
+            assert owner.get(chunk).is_success and other.get(chunk).status_code == 404
+            assert not worker.run_once()
+    finally:
+        worker.engine.dispose()
+        app.state.engine.dispose()
+
+
+def test_monthly_allowance_calendar():
+    boundary = datetime(2026, 12, 31, 15, tzinfo=UTC)
+    december = datetime(2026, 12, 1, tzinfo=KST)
+    january = datetime(2027, 1, 1, tzinfo=KST)
+    assert month_window(boundary - timedelta(microseconds=1)) == (december, january)
+    assert month_window(boundary, previous=True) == (december, january)
+    assert month_window(boundary) == (january, datetime(2027, 2, 1, tzinfo=KST))
+
+
+def test_workspace_monthly_allowance_is_atomic_and_counts_each_logical_run_once(settings, monkeypatch):
+    import edt_worker.main as worker_main
+
+    private = replace(settings, workspace_required=True, workspace_monthly_run_limit=4)
+    app = create_app(private)
+    worker = Worker(private)
+    usage_url = "/v1/workspace/simulation-usage"
+    try:
+        with TestClient(app) as owner, TestClient(app) as guest:
+            assert guest.get(usage_url).status_code == 401
+            for team, name in ((owner, "allowance"), (guest, "separate")):
+                team.post("/v1/account/register", json={"workspace_name": name, "email": name + "@example.test",
+                          "password": "monthly-quota-test"}).raise_for_status()
+            workspace = owner.get(usage_url).json()["workspace_id"]
+            endpoint = f"/v1/account/workspaces/{workspace}/simulation-budget"
+            def budget(client, old, new):
+                return client.put(endpoint, json={"previous_runs": old, "limit_runs": new})
+            assert budget(guest, None, 1).status_code == 403
+            assert budget(owner, None, 5).status_code == 422
+            budget(owner, None, 3).raise_for_status()
+            assert budget(owner, None, 2).status_code == 409
+            layouts = []
+            for _ in range(2):
+                _, layout = new_layout(owner, participants=3)
+                place(owner, layout, [add("booth", "booth", [8, 4])])
+                layouts.append(layout)
+
+            def enqueue(layout):
+                with TestClient(app, cookies=owner.cookies) as sender:
+                    return sender.post("/v1/simulation-batches", json={"layout_id": layout, "run_count": 3})
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                submissions = list(pool.map(enqueue, layouts))
+            assert sorted(r.status_code for r in submissions) == [201, 409]
+            accepted = next(i for i, response in enumerate(submissions) if response.is_success)
+            first = submissions[accepted].json()
+            assert "0회" in submissions[1 - accepted].json()["detail"]
+            assert owner.get(f"/v1/layouts/{layouts[1 - accepted]}/simulation-batches").json() == []
+            assert enqueue(layouts[accepted]).json()["id"] == first["id"]
+            assert owner.get(usage_url).json()["reserved"] == 3
+            assert guest.get(usage_url).json()["remaining"] == 4
+
+            # One worker retry, one completed run and two skipped runs release exactly two slots.
+            real_simulate = worker_main.simulate
+            def retry_once(*args, **kwargs):
+                monkeypatch.setattr(worker_main, "simulate", real_simulate)
+                raise OSError("temporary worker failure for quota test")
+            monkeypatch.setattr(worker_main, "simulate", retry_once)
+            monkeypatch.setattr(worker_main, "can_stop_early", lambda results: len(results) >= 1)
+            assert worker.run_once()
+            assert owner.get(usage_url).json()["reserved"] == 3
+            assert worker.run_once()
+            used = owner.get(usage_url).json()
+            assert (used["completed"], used["reserved"], used["skipped"], used["remaining"]) == (1, 0, 2, 2)
+            assert used["completed_wall_seconds"] > 0
+            assert max(r["attempts"] for r in owner.get("/v1/simulation-batches/" + first["id"]).json()["runs"]) == 2
+            budget(owner, 3, 0).raise_for_status()
+            assert enqueue(layouts[accepted]).json()["reused"]
+
+            with Session(scoped_engine(app.state.engine, uuid.UUID(workspace))) as db:
+                db.get(SimulationBatch, uuid.UUID(first["id"])).created_at = month_window(datetime.now(UTC))[0] - timedelta(seconds=1)
+                db.commit()
+            prior = owner.get(usage_url, params={"previous_month": True}).json()
+            assert (prior["completed"], prior["skipped"], prior["limit"]) == (1, 2, None)
+            assert owner.get(usage_url).json()["completed"] == 0
+            budget(owner, 0, None).raise_for_status()
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                duplicates = list(pool.map(enqueue, [layouts[1 - accepted]] * 2))
+            assert all(response.is_success for response in duplicates)
+            assert sorted(response.json()["reused"] for response in duplicates) == [False, True]
+            assert owner.get(usage_url).json()["reserved"] == 3
+            def invalid(*args, **kwargs):
+                raise ValueError("invalid test input")
+            monkeypatch.setattr(worker_main, "simulate", invalid)
+            while worker.run_once():
+                pass
+            used = owner.get(usage_url).json()
+            assert (used["failed"], used["remaining"], used["reserved"]) == (3, 4, 0)
+            invite = owner.post("/v1/account/invitations", json={"role": "viewer"}).json()
+            guest.post("/v1/account/invitations/accept", json={"token": invite["token"]}).raise_for_status()
+            assert guest.get(usage_url).json() == used
+            assert budget(guest, None, 0).status_code == 403
+    finally:
+        worker.engine.dispose()
+        app.state.engine.dispose()
+
+
 def test_batch_runs_to_completion_and_serves_playback(client, worker):
     while worker.run_once():
         pass
@@ -167,6 +362,49 @@ def test_batch_runs_to_completion_and_serves_playback(client, worker):
 
     assert client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1}).json()["reused"] is True
     assert client.get(f"/v1/layouts/{layout_id}/simulation-batches").json()[0]["id"] == batch["id"]
+
+
+def test_moved_reception_is_used_by_the_worker_after_the_editor_restores_its_prior_revision(client, worker):
+    run_all(worker)
+    _, layout_id = new_layout(client, participants=4)
+    layout_url = f"/v1/layouts/{layout_id}"
+    place(client, layout_id, [
+        add("reception", "desk", [8, 5], (2, 1)),
+        configure_booth("desk", service=(5, 5, 5)),
+        add("booth", "hall", [15, 10]),
+        {"op": "assign_staff", "staff": {"id": "operator", "role": "reception", "assigned_object": "desk",
+         "position": [8, 5.5], "shift": {"start": "13:30", "end": "15:30"}}},
+    ])
+    moved = client.post(layout_url + "/commands", json={"base_revision": 1, "commands": [
+        {"op": "move_object", "id": "desk", "center": [9, 5]},
+        {"op": "rotate_object", "id": "desk", "rotation_deg": 90},
+    ]})
+    moved.raise_for_status()
+    # The rotated queue touches the surveyed column. The same check must see its new position.
+    blocked = client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1})
+    assert blocked.status_code == 422 and "L-08" in blocked.json()["detail"]
+    corrected = client.post(layout_url + "/commands", json={"base_revision": 2, "commands": [
+        {"op": "move_object", "id": "desk", "center": [6, 5]},
+    ]})
+    corrected.raise_for_status()
+    saved = client.get(layout_url).json()["layout"]["doc"]
+    assert saved["objects"][0]["service"]["access_point"] == pytest.approx([6.8, 5])
+    batch = client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1})
+    assert batch.is_success, batch.text
+    restored = client.post(layout_url + "/commands", json={"base_revision": 3, "commands": [
+        {"op": "restore_revision", "number": 1},
+    ]})
+    restored.raise_for_status()
+    assert restored.json()["doc"]["objects"][0]["footprint"]["center"] == [8, 5]
+    assert client.get(layout_url + "/revisions/3").json()["doc"] == saved
+    run_all(worker)
+    result = client.get(f"/v1/simulation-batches/{batch.json()['id']}").json()["runs"][0]
+    assert result["status"] == "succeeded" and result["metrics"]["stations"]["desk"]["served"] == 4
+    manifest = client.get(f"/v1/simulation-runs/{result['id']}/playback/manifest.json").json()
+    scene = manifest["scene"]
+    assert next(o for o in scene["objects"] if o["id"] == "desk")["center"] == [6, 5]
+    assert next(q for q in scene["queues"] if q["id"] == "desk")["points"][0] == [7.3, 5]
+    assert next(s for s in scene["staff"] if s["id"] == "operator")["position"] == [5.5, 5]
 
 
 def test_narrow_doors_still_admit_everyone(client, worker):
@@ -222,6 +460,10 @@ def test_repeated_runs_are_aggregated_with_a_representative(client, worker):
     assert done["status"] == "succeeded"
     aggregate = done["aggregate"]
     assert aggregate["run_count_effective"] == 3
+    assert aggregate["slot_maps"]["slots"]
+    with worker.sessions() as db:
+        worker.finish_batch(db, uuid.UUID(done["id"]))
+    assert client.get(f"/v1/simulation-batches/{batch['id']}").json()["aggregate"] == aggregate
     wait = aggregate["objects"]["a"]["wait_mean_s"]
     assert wait["p10"] <= wait["mean"] <= wait["p90"]
 
@@ -231,6 +473,62 @@ def test_repeated_runs_are_aggregated_with_a_representative(client, worker):
     for run in done["runs"]:
         expected = 200 if run["id"] == representative else 404
         assert client.get(f"/v1/simulation-runs/{run['id']}/playback/manifest.json").status_code == expected
+
+
+def test_identical_restored_layout_has_its_own_simulation_revision(client):
+    _, layout_id = new_layout(client)
+    place(client, layout_id, [add("booth", "counter", [8, 4])])
+    body = {"layout_id": layout_id, "run_count": 1}
+    first = client.post("/v1/simulation-batches", json=body)
+    first.raise_for_status()
+    commands = f"/v1/layouts/{layout_id}/commands"
+    client.post(commands, json={"base_revision": 1, "commands": [
+        {"op": "move_object", "id": "counter", "center": [9, 4]},
+    ]}).raise_for_status()
+    client.post(commands, json={"base_revision": 2, "commands": [
+        {"op": "restore_revision", "number": 1},
+    ]}).raise_for_status()
+    restored = client.post("/v1/simulation-batches", json=body)
+    restored.raise_for_status()
+    assert restored.json()["layout_revision"] == 3 and restored.json()["id"] != first.json()["id"]
+    repeated = client.post("/v1/simulation-batches", json=body)
+    assert repeated.json()["reused"] and repeated.json()["id"] == restored.json()["id"]
+
+
+def test_worker_rejects_a_valid_input_file_with_a_different_digest(client, worker):
+    run_all(worker)
+    _, layout_id = new_layout(client)
+    place(client, layout_id, [add("booth", "counter", [8, 4])])
+    queued = client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1})
+    queued.raise_for_status()
+    with worker.sessions() as db:
+        batch = db.get(SimulationBatch, uuid.UUID(queued.json()["id"]))
+        payload = worker.storage.path(batch.input_uri).read_bytes()
+        batch.input_uri = f"test-archives/{batch.id}/changed.json"
+        worker.storage.write_bytes(batch.input_uri, payload + b"\n")
+        db.commit()
+    run_all(worker)
+    result = client.get(f"/v1/simulation-batches/{queued.json()['id']}").json()
+    assert result["status"] == "failed" and result["representative_run_id"] is None
+    assert "해시" in result["runs"][0]["error"]
+
+
+def test_next_worker_finalizes_last_run_after_an_interrupted_handoff(client, worker, monkeypatch):
+    run_all(worker)
+    _, layout_id = new_layout(client)
+    place(client, layout_id, [add("booth", "counter", [8, 4])])
+    queued = client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1})
+    queued.raise_for_status()
+    url = f"/v1/simulation-batches/{queued.json()['id']}"
+    with monkeypatch.context() as patch:
+        patch.setattr(worker, "finish_batch", lambda db, batch_id: None)
+        assert worker.run_once()
+    interrupted = client.get(url).json()
+    assert interrupted["status"] == "running" and interrupted["runs"][0]["status"] == "succeeded"
+    assert not worker.run_once()
+    restored = client.get(url).json()
+    assert restored["status"] == "succeeded" and restored["aggregate"]["slot_maps"]["slots"]
+    assert restored["runs"][0]["attempts"] == 1
 
 
 def test_stable_results_skip_the_remaining_runs(client, worker, monkeypatch):
@@ -301,6 +599,36 @@ def test_precheck_endpoint_uses_demand_and_capacity(client):
     assert report["entrance"]["capacity_per_min"] == 156.0
 
 
+def test_rehearsal_preview_and_execution(client, worker):
+    run_all(worker)
+    _, layout_id = new_layout(client)
+    place(client, layout_id, [add("booth", "a", [8, 4])])
+    body = {
+        "layout_id": layout_id, "run_count": 1,
+        "event_plan": {
+            "kind": "festival", "participants": 12, "staff_count": 2, "start": "14:00",
+            "end": "14:25", "program_target_id": "a",
+        },
+    }
+    url = "/v1/simulation-batches"
+    preview = client.post(url + "/preview", json=body)
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["demand"]["programs"][0]["object_id"] == "a"
+    assert preview.json()["staff_count"] == 2
+    body["preview_hash"] = preview.json()["preview_hash"]
+    body["event_plan"]["participants"] = 13
+    assert client.post(url, json=body).status_code == 409
+    assert client.get(f"/v1/layouts/{layout_id}/simulation-batches").json() == []
+    body["event_plan"]["participants"] = 12
+    batch = client.post(url, json=body).json()
+    assert batch["trust"]["event_plan"]["kind"] == "festival"
+    run_all(worker)
+    result = client.get(f"{url}/{batch['id']}").json()
+    assert result["status"] == "succeeded"
+    assert result["runs"][0]["metrics"]["participants"] == 12
+    assert client.post(url, json=body).json()["reused"]
+
+
 def test_scenario_changes_input_and_is_recorded(client, worker):
     run_all(worker)
     _, layout_id = new_layout(client)
@@ -334,12 +662,112 @@ def test_layouts_are_compared_on_the_same_seeds(client, worker):
     result = client.post("/v1/comparisons", json={"batch_a": first["id"], "batch_b": second["id"]}).json()
     assert result["paired_seeds"] == 3
     assert result["same_scenario"] is True
+    assert result["advice"]["paired_seeds"] == 3
+    assert result["advice"]["headline"]
+    assert result["advice"]["reasons"]
+    assert result["advice"]["actions"]
     wait = next(m for m in result["metrics"] if m["key"] == "wait_mean_s")
     assert wait["a"]["mean"] > wait["b"]["mean"], wait
     assert wait["b_better_runs"] == 3
     assert wait["difference"]["mean"] < 0
     listed = client.get(f"/v1/events/{event['id']}/simulation-batches").json()
     assert {x["id"] for x in listed} == {first["id"], second["id"]}
+
+
+def test_operating_alternatives_run_without_overwriting_the_source_and_expire_on_edit(client, worker):
+    run_all(worker)
+    _, layout_id = new_layout(client)
+    service = {**configure_booth("desk", service=(90, 120, 150)), "staff_required": 1}
+    place(client, layout_id, [add("booth", "desk", [8, 4]), service])
+    url = "/v1/simulation-batches"
+    plan = {"kind": "exhibition", "participants": 12, "staff_count": 1, "start": "14:00", "end": "14:15"}
+    source = client.post(url, json={"layout_id": layout_id, "run_count": 1, "event_plan": plan})
+    source.raise_for_status()
+    source_id = source.json()["id"]
+    run_all(worker)
+    source_url = f"{url}/{source_id}"
+    before = client.get(source_url).json()
+    assert before["status"] == "succeeded"
+    response = client.get(source_url + "/alternatives")
+    assert response.status_code == 200, response.text
+    choices = response.json()
+    assert any(option["participants"] < 12 for option in choices)
+    assert any(option["participants"] > 12 for option in choices)
+    assert any(option["request"]["run_count"] == 3 and option["participants"] == 12 for option in choices)
+    for choice in choices:
+        request = choice["request"]
+        assert choice["title"] and choice["detail"]
+        assert request["layout_id"] == layout_id
+        assert request["run_count"] == (1 if request["scenario"] else 3)
+        preview = client.post(url + "/preview", json=request)
+        assert preview.status_code == 200, preview.text
+        checked = preview.json()
+        assert checked["preview_hash"] == request["preview_hash"]
+        assert checked["demand"]["total_participants"] == choice["participants"]
+        assert checked["staff_count"] == choice["staff_count"]
+    assert len(client.get(f"/v1/layouts/{layout_id}/simulation-batches").json()) == 1
+
+    extra = next(choice for choice in choices if choice["staff_count"] == 2)
+    assert extra["participants"] == 12
+    alternative = client.post(url, json=extra["request"])
+    assert alternative.status_code == 201, alternative.text
+    other_id = alternative.json()["id"]
+    assert other_id != source_id
+    run_all(worker)
+    after = client.get(f"{url}/{other_id}").json()
+    assert after["status"] == "succeeded"
+    assert after["runs"][0]["metrics"]["participants"] == 12
+    assert client.get(source_url).json()["aggregate"] == before["aggregate"]
+    assert client.post(url, json=extra["request"]).json()["reused"]
+    compare = client.post("/v1/comparisons", json={"batch_a": source_id, "batch_b": other_id})
+    assert compare.status_code == 200, compare.text
+    result = compare.json()
+    assert result["paired_seeds"] == 1
+    assert result["layout_changes"] == []
+    assert result["advice"]["verdict"] == "insufficient"
+    assert result["advice"]["headline"]
+    assert client.post("/v1/comparisons", json={"batch_a": source_id, "batch_b": source_id}).status_code == 422
+
+    edit = client.post(f"/v1/layouts/{layout_id}/commands", json={
+        "base_revision": 1, "commands": [{"op": "move_object", "id": "desk", "center": [9, 4]}],
+    })
+    edit.raise_for_status()
+    assert client.get(source_url + "/alternatives").status_code == 409
+    assert client.post(url, json=extra["request"]).status_code == 409
+    assert len(client.get(f"/v1/layouts/{layout_id}/simulation-batches").json()) == 2
+
+
+def test_comparison_describes_physical_changes_and_rejects_other_events(client, worker):
+    run_all(worker)
+    event, original = new_layout(client)
+    place(client, original, [add("booth", "moved_desk", [8, 4]), add("booth", "old_desk", [14, 4])])
+    duplicate = client.post(f"/v1/events/{event['id']}/layouts", json={"name": "배치안 B", "copy_from_layout_id": original})
+    duplicate.raise_for_status()
+    edited = duplicate.json()["id"]
+    place(client, edited, [
+        {"op": "move_object", "id": "moved_desk", "center": [6, 4]},
+        {"op": "delete_object", "id": "old_desk"},
+        add("booth", "new_desk", [12, 4]),
+    ])
+    _, unrelated = new_layout(client)
+    place(client, unrelated, [add("booth", "moved_desk", [8, 4])])
+    plan = {"kind": "party", "participants": 6, "staff_count": 0, "start": "14:00", "end": "14:10"}
+
+    def submit(layout_id):
+        response = client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1, "event_plan": plan})
+        response.raise_for_status()
+        return response.json()["id"]
+
+    first, second, other_event = map(submit, [original, edited, unrelated])
+    run_all(worker)
+    compare = client.post("/v1/comparisons", json={"batch_a": first, "batch_b": second})
+    assert compare.status_code == 200, compare.text
+    changes = compare.json()["layout_changes"]
+    assert all(isinstance(item, str) for item in changes)
+    for name, action in (("moved_desk", "위치"), ("old_desk", "삭제"), ("new_desk", "추가")):
+        assert any(name in item and action in item for item in changes), changes
+    assert client.get(f"/v1/simulation-batches/{other_event}").json()["status"] == "succeeded"
+    assert client.post("/v1/comparisons", json={"batch_a": first, "batch_b": other_event}).status_code == 422
 
 
 def test_comparison_needs_finished_batches(client):
@@ -378,6 +806,51 @@ def test_claiming_is_exclusive_and_stale_runs_recover(client, worker):
         db.refresh(row)
         assert row.status == "queued"
     assert worker.run_once() is True
+
+
+@pytest.mark.parametrize("late_outcome", ["success", "input_error", "retry", "heartbeat"])
+def test_replaced_worker_cannot_change_another_attempts_usage_or_playback(client, worker, monkeypatch, late_outcome):
+    import edt_worker.main as worker_main
+
+    run_all(worker)
+    _, layout_id = new_layout(client, participants=3)
+    place(client, layout_id, [add("booth", "a", [8, 4])])
+    batch = client.post("/v1/simulation-batches", json={"layout_id": layout_id, "run_count": 1}).json()
+    run_id = uuid.UUID(batch["runs"][0]["id"])
+    playback = f"/v1/simulation-runs/{run_id}/playback/manifest.json"
+    before = client.get("/v1/workspace/simulation-usage").json()
+    real_simulate, accepted = worker_main.simulate, {}
+
+    def delayed(case, options, beat):
+        result = real_simulate(case, options, beat)
+        with worker.sessions() as db:
+            db.get(SimulationRun, run_id).heartbeat_at = datetime.now(UTC) - timedelta(minutes=5)
+            db.commit()
+        monkeypatch.setattr(worker_main, "simulate", real_simulate)
+        assert worker.run_scoped()
+        accepted["manifest"] = client.get(playback).content
+        accepted["seconds"] = client.get("/v1/simulation-batches/" + batch["id"]).json()["cpu_seconds"]
+        if late_outcome == "input_error":
+            raise ValueError("previous attempt")
+        if late_outcome == "retry":
+            raise OSError("previous attempt")
+        if late_outcome == "heartbeat":
+            beat(0.25)
+        result.summary["wall_s"] = 9000.0
+        return result
+
+    monkeypatch.setattr(worker_main, "simulate", delayed)
+    monkeypatch.setattr(worker_main, "HEARTBEAT_EVERY_S", 0)
+    assert worker.run_scoped()
+    done = client.get("/v1/simulation-batches/" + batch["id"]).json()
+    assert done["status"] == "succeeded" and done["cpu_seconds"] == accepted["seconds"] < 9000
+    assert (done["runs"][0]["attempts"], done["runs"][0]["error"]) == (2, None)
+    response = client.get(playback)
+    assert response.is_success and response.content == accepted["manifest"]
+    after = client.get("/v1/workspace/simulation-usage").json()
+    assert after["completed"] == before["completed"] + 1 and after["reserved"] == before["reserved"] - 1
+    assert after["completed_wall_seconds"] - before["completed_wall_seconds"] == pytest.approx(accepted["seconds"])
+    assert not worker.storage.path(f"simulations/runs/{run_id}/attempt-1").exists()
 
 
 @pytest.mark.slow
