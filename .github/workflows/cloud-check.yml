@@ -1,0 +1,65 @@
+name: Cloud development check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/cloud-check.yml
+      - .devcontainer/devcontainer.json
+      - scripts/cloud-dev.sh
+      - scripts/cloud_dev.py
+      - scripts/test_cloud_dev.py
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install from lockfiles
+        run: bash scripts/cloud-dev.sh setup
+      - name: Test web, API and database migrations
+        run: bash scripts/cloud-dev.sh check
+      - name: Test cloud settings and archive safeguards on synthetic data
+        run: bash scripts/cloud-dev.sh exec python -m pytest scripts/test_cloud_dev.py tools/test_cloud_*.py
+      - name: Start web, API and worker and check the preview
+        env:
+          CODESPACE_NAME: cloud-check
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/studio.log"
+          bash scripts/cloud-dev.sh start >"$log" 2>&1 &
+          pid=$!
+          finish() {
+            kill -TERM "$pid" 2>/dev/null || true
+            wait "$pid" || true
+            tail -n 60 "$log"
+          }
+          trap finish EXIT
+          for attempt in {1..90}; do
+            kill -0 "$pid"
+            if curl -fs --max-time 5 http://127.0.0.1:4310/api/v1/health >"$RUNNER_TEMP/health.json"; then
+              break
+            fi
+            sleep 2
+          done
+          jq -e '.status == "ok"' "$RUNNER_TEMP/health.json"
+          base=http://127.0.0.1:4310
+          preview="$CODESPACE_NAME-4310.app.github.dev"
+          curl -fsS --max-time 30 -H "Host: $preview" -H "Origin: https://$preview" \
+            "$base/api/v1/health" | jq -e '.status == "ok"'
+          status=$(curl -sS --max-time 120 -o "$RUNNER_TEMP/home.html" -w '%{http_code}' "$base/")
+          test "$status" = 200
+          test -s "$RUNNER_TEMP/home.html"
+          kill -0 "$pid"
+          echo "Home HTTP $status, API and preview proxy OK"

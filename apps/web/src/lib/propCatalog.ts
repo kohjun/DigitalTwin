@@ -87,7 +87,15 @@ export async function loadPropCatalog(forceReload = false): Promise<PropCatalogI
   if (!forceReload && cachedPromise) return cachedPromise;
   cachedPromise = fetch(PROP_CATALOG_URL, { cache: "no-store" })
     .then((res) => (res.ok ? (res.json() as Promise<PropCatalogDoc>) : null))
-    .then((doc) => buildCatalogIndex(doc))
+    .then((doc) => {
+      // Cloud checkouts may have only part of the private GLB catalog.
+      const missing = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_EDT_MISSING_PROPS;
+      if (doc && missing) {
+        const ids = new Set(missing.split(","));
+        return buildCatalogIndex({ ...doc, entries: doc.entries.filter(entry => !ids.has(entry.id)) });
+      }
+      return buildCatalogIndex(doc);
+    })
     .catch(() => EMPTY_INDEX);
   return cachedPromise;
 }

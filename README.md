@@ -1,5 +1,7 @@
 # DreyfussLab
 
+[클라우드 개발 시작과 로컬 자료 백업](docs/29-cloud-development.md)에서 Codespaces·Codex 설정, DB와 3D 자료의 일괄 백업, 격리 복원 및 검증 방법을 확인하세요.
+
 서비스 이름은 **DreyfussLab**이며, 정식 도메인은 **`DreyfussLab.com`**으로 계획하고 있습니다. 도메인 연결 전에는 현재 배포 주소를 사용합니다.
 
 [대화로 공간 설계하기](docs/18-space-assistant.md)에서 현재 사용할 수 있는 기능을, [다음 개발 계획](docs/19-dreyfusslab-next-phases.md)에서 배치안 저장부터 외부 에이전트 연동과 출시까지의 순서와 완료 기준을 확인할 수 있습니다.

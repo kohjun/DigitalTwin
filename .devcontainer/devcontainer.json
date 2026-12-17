@@ -1,0 +1,12 @@
+{
+  "name": "DreyfussLab",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:24-trixie",
+  "remoteUser": "node",
+  "postCreateCommand": ["bash", "scripts/cloud-dev.sh", "setup"],
+  "waitFor": "postCreateCommand",
+  "forwardPorts": [4310],
+  "portsAttributes": {
+    "4310": { "label": "DreyfussLab", "onAutoForward": "notify" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" }
+}
